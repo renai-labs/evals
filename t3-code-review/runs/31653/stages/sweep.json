@@ -1,0 +1,26 @@
+[
+  {
+    "file": "apps/web/src/components/chat/SecretRequestCard.tsx",
+    "line": 128,
+    "title": "Password-type secret field lets Chrome offer to save the agent secret in its password manager",
+    "body": "Trigger: in Chrome, the user types a secret and clicks 'Save securely'. On success, send() calls setSecret(\"\") and the card turns into the answered WorkLogRow, so the password field is cleared and removed. Chrome treats that as a successful login and may show 'Save password?'. Chrome's own manager does not always honour autocomplete=\"off\", and data-1p-ignore / data-lpignore / data-bwignore only cover extensions. Wrong result: the API key or token the agent asked for can end up in Google Password Manager (synced if sync is on), saved as a login for the T3 origin. That is the leak #15907 avoided by using a CSS-masked text field. The PR description admits the risk but leaves it in.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/chat/SecretRequestCard.tsx",
+    "line": 129,
+    "title": "Browsers can offer and fill saved site logins into the lone password field, sending the wrong secret to the agent",
+    "body": "Trigger: the user has a saved password for the T3 origin (localhost:<port>, app.t3.codes, a LAN or Tailscale host), which is common for localhost. A lone input[type=password] is treated as a login field, and browsers ignore autocomplete=\"off\" on password fields for autofill suggestions. Clicking anywhere on the card focuses the field (form onClick), which opens the credential suggestion list; Safari can also show keychain prompts. Wrong result: one click fills an unrelated login password, and 'Save securely' sends it to the server, which writes it to the file or env the agent asked for. The old type=text field never got credential suggestions. autoComplete=\"new-password\" or another mitigation was not considered.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/chat/SecretRequestCard.tsx",
+    "line": 128,
+    "title": "Password input triggers insecure-password warnings on plain-HTTP remote access",
+    "body": "Trigger: remote access is often over plain http:// (LAN IP or Tailscale 100.x without HTTPS), which the AGENTS.md 'remote ready' rule says must be supported. Once a pending secret request shows an input[type=password], Chrome marks the page 'Not secure' in the address bar and Firefox can show its 'connection is not secure' warning over the field when it gets focus. Wrong result: an alarming warning covers or sits next to the field during normal remote use, which the old type=text field did not cause.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

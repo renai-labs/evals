@@ -1,0 +1,20 @@
+[
+  {
+    "file": "apps/mobile/modules/t3-native-controls/android/src/main/java/expo/modules/t3nativecontrols/T3DpopKeys.kt",
+    "line": 24,
+    "title": "EC AlgorithmParameters may be unavailable below API 26 while minSdk is 24, breaking DPoP on Android 7.x",
+    "body": "The curve spec is built lazily with `AlgorithmParameters.getInstance(\"EC\").run { init(ECGenParameterSpec(CURVE)); getParameterSpec(ECParameterSpec::class.java) }`. Both `privateKey()` and `publicKey()` use it, so `dpopKeyMatches` and `signDpop` depend on it. `generate()` does not, because `KeyPairGenerator` takes `ECGenParameterSpec` directly. The app's minimum is `minSdkVersion: 24` (apps/mobile/app.config.ts:428). The verifier recalled from memory, without checking the docs or a device, that Android supports `AlgorithmParameters` \"EC\" only from API 26. If that is right, `getInstance` throws `NoSuchAlgorithmException` on API 24/25. Every existing key then fails the load check with \"Stored DPoP proof key is invalid.\" A fresh install still generates and stores a key, but every proof fails with \"Could not sign DPoP proof.\" Relay and DPoP-authorized requests stop working on Android 7.x, which the previous @noble/curves code supported. Fix: take the `ECParameterSpec` from a generated key's `(public as ECPublicKey).params` instead of `AlgorithmParameters`. Confirm on an API 24/25 emulator or in Android's AlgorithmParameters reference.",
+    "sources": [
+      0
+    ]
+  },
+  {
+    "file": "apps/mobile/src/features/cloud/dpop.ts",
+    "line": 87,
+    "title": "Relay tests that use the real proof key now reach an unmocked `expo` native module",
+    "body": "dpop.ts now imports `import { requireNativeModule } from \"expo\";` and resolves `const nativeDpopKeys = () => requireNativeModule<NativeDpopKeys>(\"T3NativeControls\");` whenever it generates, checks, or signs with a key. Only dpop.test.ts adds a `vi.mock(\"expo\", ...)` stand-in, and the unit project's vite.config.ts has no global expo mock. Two other tests use the real proof key but mock only `expo-crypto` and `expo-secure-store`. apps/mobile/src/features/cloud/managedRelayLayer.test.ts calls `signer.thumbprint` through `ManagedRelayLayer.layer(...)`. apps/mobile/src/features/agent-awareness/remoteRegistration.test.ts provides `Dpop.layer` and checks proofs with `verifyDpopProof`. In both, either the real `expo` import fails or the native module lookup fails on the first key load. The thumbprint retry test and the registration tests then fail. Fix: give these suites the same native DPoP stand-in, for example a shared mock of the `T3NativeControls` DPoP functions.",
+    "sources": [
+      1
+    ]
+  }
+]

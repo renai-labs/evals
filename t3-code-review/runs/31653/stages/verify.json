@@ -1,0 +1,26 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "plausible",
+    "file": "apps/web/src/components/chat/SecretRequestCard.tsx",
+    "line": 128,
+    "title": "Password-type secret field may make Chrome offer to save the agent secret as a site login",
+    "body": "The PR replaces the CSS-masked text input with `type=\"password\"` (line 128) and removes the old comment `// Password fields prompt to save credentials; this secret is not a login.`, which recorded why #15907 avoided password inputs. After a successful submit, send() calls `setSecret(\"\")` and the card is replaced by the answered WorkLogRow, so the field the user typed into is removed. Chrome's password manager ignores `autocomplete=\"off\"`, and `data-1p-ignore`/`data-lpignore`/`data-bwignore` only affect extensions. If Chrome treats this as a login submission, it offers to save the API key or token in Google Password Manager for the T3 origin.",
+    "reason": "The regression is real in the code, but whether Chrome detects a submission is unproven: the submit is preventDefault()ed and the answer goes over a WebSocket RPC, not the XHR/fetch Chrome uses to detect logins in single-page apps. Submitting a secret in Chrome and seeing whether a save prompt appears would confirm it."
+  },
+  {
+    "candidate": 1,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Chrome marks every plain-HTTP page 'Not secure' since v68, whether or not it has a password field, so the change does not alter that. Firefox's focus warning on an HTTP password field is an advisory, dismissible message, and the app already shows the same warning on existing password fields (e.g. ScheduledTasksSettings.tsx:1826 `type=\"password\"`, CodexSetupSection.tsx:708). This is not a functional defect."
+  },
+  {
+    "candidate": 2,
+    "verdict": "plausible",
+    "file": "apps/web/src/components/chat/SecretRequestCard.tsx",
+    "line": 128,
+    "title": "Lone password field may get saved-login suggestions, letting an unrelated password be sent as the secret",
+    "body": "With `type=\"password\"` (line 128) and only `autoComplete=\"off\"`, which browser password managers commonly ignore for password fields, a lone password input looks like a login field. The form's onClick focuses it (`document.getElementById(inputId)?.focus()`), which can open the saved-credential list for the T3 origin. If the user picks a suggestion and clicks 'Save securely', an unrelated site password is written to the file or env the agent asked for. The old type=text field got no credential suggestions.",
+    "reason": "This needs a saved login for the exact origin and the user choosing a suggestion; whether Chrome or Safari show the list for this field is browser behavior I can't check from the code. Focusing the field with a stored credential for the origin would confirm it. The fix (e.g. autoComplete=\"new-password\") differs from candidate 0."
+  }
+]

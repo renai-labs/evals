@@ -1,0 +1,20 @@
+[
+  {
+    "file": "apps/server/src/vcs/GitVcsDriverCore.ts",
+    "line": 2424,
+    "title": "Plain `git reset` stdout over the 1 MB default output cap now fails every selected-file commit",
+    "body": "Trigger: a repo with enough modified tracked files (roughly 20k+) that `git reset` without `-q` prints more than 1,000,000 bytes of 'Unstaged changes after reset:' / 'M\\t<path>' lines, followed by a commit with `stage.filePaths`. `yield* runGit(\"GitVcsDriver.commit.reset\", cwd, [\"reset\"]);` passes no options, so executeRaw falls back to `maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES` (1_000_000) and `appendTruncationMarker ?? false`. collectOutput then fails with `GitCommandError` (`Git output exceeded ${maxOutputBytes} bytes and was truncated.`), even though the reset itself worked. Before this PR, `Effect.catchTags({ GitCommandError: () => Effect.void })` swallowed this error and the commit went ahead. Now selected-file commits are impossible in that repo state. Fix: run `git reset -q` so stdout stays empty, or pass a larger `maxOutputBytes` for this call.",
+    "sources": [
+      0
+    ]
+  },
+  {
+    "file": "apps/server/src/vcs/GitVcsDriverCore.ts",
+    "line": 2424,
+    "title": "Reset that rewrote the index but failed the HEAD ref update now aborts a commit that could have succeeded",
+    "body": "A mixed `git reset` with no pathspec writes the index, then runs reset_refs and returns update_ref_status. If `refs/heads/<branch>.lock` is held, `yield* runGit(\"GitVcsDriver.commit.reset\", cwd, [\"reset\"]);` therefore fails after the index has already been reset. The selected-file commit now aborts, and the excluded staged files stay unstaged. Before the PR, the error was swallowed and the commit continued, so it could succeed if the ref lock was released before `git commit`. Excluded files also end up unstaged on success, and a lock that is still held would also fail `git commit`, so the regression is limited to that timing window. Fix: reset only the index (for example `git reset -q -- .` with a pathspec, which does not touch refs), so a ref-lock failure can't fail this step after the index was already rewritten.",
+    "sources": [
+      1
+    ]
+  }
+]

@@ -1,0 +1,74 @@
+[
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestCli.ts",
+    "line": 1134,
+    "title": "Bot detection stops before all displayed thread comments are covered",
+    "body": "GraphQL pagination stops after 1,000 notes, but the REST discussions endpoint pages by discussion and returns all notes within each discussion. For example, if an early discussion contains more than 1,000 notes and a bot first replies after the GraphQL cutoff, that reply can still appear in reviewThreads without isBot and remains visible when bot comments are hidden. The provider test uses a bot also present in the conversation, so it does not exercise this mismatch.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestProvider.ts",
+    "line": 340,
+    "title": "Match GitLab usernames without regard to case",
+    "body": "The bot-login lookup is case-sensitive even though the existing GitLab reaction test explicitly notes that GitLab is not consistent about username case. If REST returns an author's login with different casing from GraphQL's username, the set lookup fails and the bot's comment remains visible with the bot filter enabled. The new test uses identical casing in both responses.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestCli.ts",
+    "line": 1133,
+    "title": "Bot lookup can stop before comments returned by the discussions endpoint",
+    "body": "The GraphQL read stops after 1,000 notes, but REST discussions are paginated by discussion and return all notes within each discussion. For example, a bot reply after the first 1,000 notes can still appear in a returned review thread while its author is absent from botLogins, so the bot-comments filter leaves it visible. GitLab's GraphQL notes resolver also includes related commit notes, which can consume the limit before MR comments that REST returns. Neither case is represented by the mocked provider test.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestProvider.ts",
+    "line": 340,
+    "title": "Match GitLab bot usernames case-insensitively",
+    "body": "If REST and GraphQL spell the same bot username with different casing, the exact Set lookup misses and the bot's comments remain visible. The existing reaction decoder explicitly compares GitLab usernames case-insensitively because GitLab is not consistent about case, but this new cross-API join does not normalize either side.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestProvider.ts",
+    "line": 332,
+    "title": "A failed optional reaction read silently disables bot filtering",
+    "body": "If the GraphQL reactions request fails with a recoverable error, REST comments and discussions still load, but the fallback supplies an empty bot set. Consequently every bot comment remains visible even with bot comments disabled, with no indication that classification failed. The existing optional-read test exercises this failure path only with an authorless comment and therefore does not expose the new behavior.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestCli.ts",
+    "line": 1134,
+    "title": "Bot lookup stops before all returned thread comments are covered",
+    "body": "For a merge request with more than 1,000 notes, the GraphQL read stops after ten pages, but the REST discussion read pages discussions rather than individual notes and returns every comment in each fetched discussion. A bot whose only comment falls beyond the GraphQL limit can therefore still appear in a returned review thread without `isBot`, so the Bot comments filter leaves that thread visible. This can happen even when the discussion read itself is not truncated. The new provider test mocks the bot login as already known and does not exercise this mismatch.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestCli.ts",
+    "line": 1134,
+    "title": "Bot detection stops before all returned thread comments",
+    "body": "The GraphQL read stops after 1,000 individual notes, but the REST discussions read pages discussions rather than notes and returns all replies within each discussion. If an early review thread has a bot reply after the first 1,000 notes, that reply can be present in reviewThreads while its author is absent from botLogins, so the Bot comments filter leaves it visible. The provider does not indicate that bot classification was truncated.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestCli.ts",
+    "line": 1133,
+    "title": "A later GraphQL page failure discards bot authors already collected",
+    "body": "If the first GraphQL page succeeds and a subsequent page fails with a recoverable error, awardsPage fails instead of returning its accumulated botLogins. The provider's recoverRead then substitutes an empty set, so even bot comments from the successful first page become visible with Bot comments disabled. A failure fetching later reactions thus hides already-obtained author classifications.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestProvider.ts",
+    "line": 340,
+    "title": "Match GitLab usernames case-insensitively",
+    "body": "The bot set is populated from GraphQL usernames but matched exactly against REST usernames. If GitLab returns different casing for the same account across those reads, the author is not flagged and its comments remain visible. The existing reaction decoder explicitly compares usernames case-insensitively because GitLab is not consistent about case.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

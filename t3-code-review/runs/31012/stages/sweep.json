@@ -1,0 +1,18 @@
+[
+  {
+    "file": "apps/server/src/orchestration-v2/ProjectionStore.test.ts",
+    "line": 525,
+    "title": "Rewritten approval/run-control/rollback owner lookups have no test through the owner branch",
+    "body": "The PR changes the owner_node_id branch in three point lookups: getProviderControlContext (~5049), the run-control context (~5289) and getCheckpointRollbackContext (~5328). The only new assertion goes through getThreadRecords(threadId, ['providerThreads']), the full read. Nothing exercises a point lookup whose target provider thread is reached only through its owner node (thread_id belongs to another app thread and there is no subagents row). If one of those copies breaks, for example through a wrong bound parameter, nested-fragment placement or a later edit, approval, run control or checkpoint rollback would get providerThread undefined for a subagent-owned provider thread and fail, and no test would notice. I ran the existing tests and they pass, which is consistent with this branch not being exercised.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProjectionStore.ts",
+    "line": 1965,
+    "title": "No query-plan check guards the new owner-subquery plan the PR depends on",
+    "body": "The whole fix is a specific SQLite plan (force owner_idx, CROSS JOIN the nodes primary key). The provider-history read that uses the same pattern has a plan assertion in ProjectionRecovery.test.ts (~995) that rejects a 'SEARCH owner USING INDEX .*nodes_thread' plan. nodesOwningProviderThreads gets no such check. If someone removes the CROSS JOIN or INDEXED BY, or SQLite picks the old LIST SUBQUERY over every node of the thread, the 100 ms to 2.5 s MCP loadCaller reads come back with no test failing.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

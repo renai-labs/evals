@@ -1,0 +1,26 @@
+[
+  {
+    "file": "apps/server/src/vcs/GitVcsDriverCore.ts",
+    "line": 1496,
+    "title": "Fallback re-runs --show-toplevel, so bare-repo and Git-error requests spawn more processes than before",
+    "body": "Trigger: getReviewDiffPreview with a working-tree or commit file, or with commitSha, on a bare repository or a repo where rev-parse fails (dubious ownership, broken config, safe.bareRepository=explicit). resolveReviewWorktreeRoot runs readWorktreeRoot, sees null, and calls resolveRepositoryPathsUncached. If --git-common-dir succeeds there, that runs readWorktreeRoot (rev-parse --show-toplevel) a second time alongside symbolic-ref. Result: bare repositories spawn 4 Git processes instead of 3 and error cases spawn 2 instead of 1, the opposite of the PR's goal on these paths. Wrong result: extra subprocess work only, no wrong output. Evidence: lines 1492-1497 and 1456-1460.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/vcs/GitVcsDriverCore.ts",
+    "line": 1494,
+    "title": "Placeholder branch-range headRef in a working-tree file response depends on which lookup path ran",
+    "body": "Trigger: a working-tree file request whose first rev-parse --show-toplevel fails once (for example it hits the 5 s timeout) and whose fallback full discovery then succeeds. That response's branch-range placeholder carries headRef = the branch name. The normal path carries 'HEAD' (line 3534: repository.currentBranch ?? 'HEAD'). So the same request returns different metadata depending on timing. Clients currently only read the requested source (client-runtime review.ts:76), so this is cosmetic or latent.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/vcs/GitVcsDriverCore.test.ts",
+    "line": 626,
+    "title": "The new safety test does not cover what production hits: the bare case sets GIT_DIR and the commit case uses an invalid sha",
+    "body": "The spawner injects GIT_DIR=bareRoot for the bare directory. Production never sets GIT_DIR (ReviewService passes the plain cwd), so the normal bare-repository lookup is not tested here. The commit variant passes commitSha 'HEAD', which resolveReviewCommit (line 3218) always rejects as non-hex. So the commit variant can never reach a successful commit diff on the new root-only path; it only checks the empty and error results of discovery. A regression where a commit request in a bare repository got past discovery would therefore surface as a 'Selected commit is invalid' error, which this test does not check.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

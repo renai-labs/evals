@@ -1,0 +1,18 @@
+[
+  {
+    "file": "apps/mobile/modules/t3-native-controls/android/src/main/java/expo/modules/t3nativecontrols/T3DpopKeys.kt",
+    "line": 23,
+    "title": "AlgorithmParameters(\"EC\") only exists on API 26+, but minSdk is 24, so DPoP fails on Android 7.x",
+    "body": "The lazy `curve` uses `AlgorithmParameters.getInstance(\"EC\")`. Android's AlgorithmParameters reference lists `EC` as supported only on API 26+. The app's minSdkVersion is 24 (apps/mobile/app.config.ts:428, and T3SecretInputModule.kt notes \"minSdk is 24\"). On Android 7.0/7.1, `privateKey()` and `publicKey()` throw NoSuchAlgorithmException when they first touch `curve`. `dpopKeyMatches` then rejects, so an existing install fails every load with \"Stored DPoP proof key is invalid.\" On a fresh install, `generateDpopKey` succeeds because KeyPairGenerator with ECGenParameterSpec doesn't use `curve`, and the key is stored, but every `signDpop` fails with \"Could not sign DPoP proof.\" T3 Connect relay requests and DPoP-authorized environment HTTP requests stop working on those devices, where the noble implementation worked on any API level. The PR only tested Android 16. Fix: take the ECParameterSpec from a generated key's `(public as ECPublicKey).params`.",
+    "sure": 4,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/mobile/src/features/cloud/dpop.ts",
+    "line": 159,
+    "title": "Any native-module failure while checking the key is reported as an invalid stored key",
+    "body": "The `Effect.tryPromise` around `nativeDpopKeys().dpopKeyMatches(...)` maps every rejection to \"Stored DPoP proof key is invalid.\": `requireNativeModule` throwing, the function missing from an older binary, a JCA provider exception (such as the API 24/25 NoSuchAlgorithmException), or a real malformed key. Before this change, that message only meant malformed key data or a public-key mismatch. Now a platform failure with a valid stored key shows the same message, blaming the user's key and sending debugging in the wrong direction. Lower confidence; this is a misleading error, not a functional break.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

@@ -1,0 +1,26 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Needs a peer to send a reply with both `result` and `error`. The vendored Effect McpServer that every T3 peer uses never does. It sends either a JSON-RPC error or a `CallToolResult`. Handling a reply that breaks the JSON-RPC spec this way is extra robustness, not a defect this PR introduces."
+  },
+  {
+    "candidate": 1,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Deliberate. The PR made `if (body.error !== undefined) { return Result.fail(...) }` its own branch, separate from `if (body.result === undefined)`. The follow-up commit's test comment says: \"An answer with neither a result nor an error is the link's problem, not the call's.\" So an answer that carries an error counts against the call, not the link. `recordOutcome` is documented as \"so listing shows whether the peer answered last time\", and a peer that replies \"Tool 'x' not found\" did answer. The agent still gets that message. Version skew between environments is a limitation of the codebase in general."
+  },
+  {
+    "candidate": 2,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Deliberate. The PR routes the `isError` result that can't be decoded through `Result.fail` as well (`message: text || \"The linked environment refused the call.\"`), under the comment \"A refusal is still an answer: the link works, so only this call fails.\" A peer whose handler died still sent back a `CallToolResult` over a working, authenticated link. That matches `recordOutcome`'s documented meaning, \"whether the peer answered last time\", and the agent still gets the error."
+  },
+  {
+    "candidate": 3,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The race already existed and is a limitation of the design. `recordOutcome` is last-writer-wins per environment, so a late successful call could already clear a newer 401 error before this PR. Counting refusals as answers is the PR's stated intent. The next call through the revoked credential gets the 401 and records the error again, so nothing stays wrong for good."
+  }
+]

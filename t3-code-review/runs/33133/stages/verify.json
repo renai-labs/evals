@@ -1,0 +1,51 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Performance-only: inline children (`level={speechInput.level}`) do defeat memo on ComposerPrimaryActions, but each extra render is a bounded re-render of a small subtree. ChatComposer and the non-memo-skipping ComposerFooterPrimaryActions already re-render at the same rate. Not unbounded and does not block a hot path."
+  },
+  {
+    "candidate": 1,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Cosmetic: in the pending branch the controls sit in `<div className={cn(\"flex items-center justify-end\", compact ? \"gap-1.5\" : \"gap-2\")}>`, so at compact width they get the same 6px gap as the sibling Stop/Previous/Submit buttons. A 2px spacing difference that matches the group's own spacing is a visual nit, not a functional defect."
+  },
+  {
+    "candidate": 2,
+    "verdict": "confirmed",
+    "same_as": null,
+    "file": "apps/web/src/components/chat/ComposerPrimaryActions.tsx",
+    "line": 188,
+    "title": "Dictation controls remount when the primary action switches branches, resetting the recording timer",
+    "body": "Trigger: the user is recording dictation (footer shows ComposerSpeechRecordingPill) and the agent emits a user-input request, so `pendingPrimaryAction` becomes non-null. The same happens when the resume-compaction offer (`compactBeforeSendTokens`) appears or disappears. ComposerPrimaryActions then switches from returning an unkeyed fragment (`<>{children}{submit}</>`) to `<div className={cn(\"flex items-center justify-end\", ...)}>...{children}<button type=\"submit\"...`, or to the `data-chat-composer-compact-send` div. The parent type changes, so React unmounts and remounts `children`. RecordingStatus restarts its timer on mount (`const startedAt = Date.now();` in a mount-only useEffect), so the elapsed display jumps back to 0:00 while the same recording continues. Before the PR, `{props.children}` was a fixed sibling in ComposerFooterPrimaryActions outside these branches and stayed mounted.",
+    "reason": "Reparenting children across the div/fragment branches changes the React tree position, which remounts RecordingStatus and resets its timer."
+  },
+  {
+    "candidate": 3,
+    "verdict": "confirmed",
+    "same_as": 2,
+    "reason": "Same remount/timer-reset defect as candidate 2."
+  },
+  {
+    "candidate": 4,
+    "verdict": "confirmed",
+    "same_as": 2,
+    "reason": "Same remount/timer-reset defect as candidate 2 (pending-question and compact-and-send branches)."
+  },
+  {
+    "candidate": 5,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The fragment/div switch happens on mic start and cancel, but the dictation controls mount or unmount at those moments anyway. ComposerSpeechButton already returns null once dictation is preparing (`if (presentation.showsConfirm || props.state.phase === \"error\") return null;`). The recording pill was null while idle and mounts fresh; on cancel it unmounts and the mic button returns as it would anyway. `startRecording` already sets `open: false` on the setup dialog in the same update. The mic button's focus and tooltip disappear before and after this PR alike, and the recording timer starts after the switch, so nothing visible is lost."
+  },
+  {
+    "candidate": 6,
+    "verdict": "confirmed",
+    "file": "apps/web/src/components/chat/ComposerPrimaryActions.tsx",
+    "line": 389,
+    "title": "Compaction offer appearing mid-recording remounts dictation controls and resets the recording timer",
+    "body": "Trigger: the user is recording dictation on an idle thread. voiceInputActive makes hasSendableContent true, so showResume is false and compactTokens just follows compactBeforeSendTokens. ChatView recomputes resumeCompactionTokens every minute via shouldOfferResumeCompaction({... promptCacheTtlMs, now: `${nowMinute}:00.000Z`}). When the prompt cache TTL expires during recording it changes from null to a number. The component then switches from `if (compactTokens === null) { return (<>{children}{submit}</>); }` to `<div data-chat-composer-compact-send=\"true\" ...>... {children}{submit}</div>` (line 389). Because the element type changes, React unmounts and remounts the children: the recording pill, the mic button and VoiceInputSetup. RecordingStatus keeps its timer in local state (`const [elapsedSeconds, setElapsedSeconds] = useState(0)` with `const startedAt = Date.now()` in a mount effect), so the elapsed time jumps back to 0:00 while recording continues, and the elapsed/limit display understates how long the user has recorded. Before this PR the children were rendered as siblings outside ComposerPrimaryActions in ComposerFooterPrimaryActions, so this switch never remounted them.",
+    "reason": "PR moved children inside branches whose wrapper type changes (fragment vs div) on a minute-based offer change during recording"
+  }
+]

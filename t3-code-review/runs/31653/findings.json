@@ -1,0 +1,12 @@
+[
+  {
+    "file": "apps/web/src/components/chat/SecretRequestCard.tsx",
+    "line": 128,
+    "title": "type=\"password\" makes browser password managers treat the agent secret as a site login (save prompts and autofill suggestions)",
+    "body": "The PR replaces the CSS-masked text input with `type=\"password\"` (line 128). It also deletes the comment that explained why #15907 avoided password inputs: `// Password fields prompt to save credentials; this secret is not a login.` A lone password input looks like a login field to the browser's built-in password manager. That manager ignores `autoComplete=\"off\"` on password fields (also set on the form at line 104), and `data-1p-ignore` / `data-lpignore` / `data-bwignore` only affect extensions. This causes two problems:\n\n1. On submit: after a successful save, `send()` calls `setSecret(\"\")` and the card is replaced by the answered WorkLogRow, so the password field disappears. Chrome can read this as a successful login and offer to save the API key or token in Google Password Manager for the T3 origin.\n2. On focus: the form's onClick handler runs `document.getElementById(inputId)?.focus()`, which can open the saved-credential list for the T3 origin. If the user picks a suggestion and clicks 'Save securely', an unrelated site password is written to the file or env var the agent asked for.\n\nThe old `type=\"text\"` field caused neither problem. Keep the field out of password-manager handling, for example by fixing the screen-reader exposure without making the input `type=\"password\"`.",
+    "sources": [
+      0,
+      1
+    ]
+  }
+]

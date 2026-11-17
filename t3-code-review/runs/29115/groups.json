@@ -1,0 +1,12 @@
+{
+  "judge": "gateway-codex/openai/gpt-6-astra#high",
+  "question": "You compare code review findings on pull request #29115 in pingdotgg/t3code (\"perf(server): loading a file's diff skips unused repository lookups\"). Several reviewers reviewed this pull request, some of them more than once. Different reviewers often report the same defect in different words, and one reviewer can report the same defect twice. Some findings can be wrong. A later step checks each defect in the code.\n\n# Findings\n\n[0] apps/server/src/vcs/GitVcsDriverCore.ts:3662 \n`apps/server/src/vcs/GitVcsDriverCore.ts:3662`\n** Minor** · **Functional Correctness** · **Quick win**\n\n**Preserve the repository root when expanding preview files.**\n\nWhen the root ends in a newline and space, as in `GitVcsDriverCore.test.ts` Line 2192, `value.trim()` changes its pathname. `readWorkingTreeReviewFile` then cannot resolve a file shown by the new scoped preview. Use the whitespace-preserving root resolution here too, and extend the nested-path test to expand a preview file.\n\n# Task\n\nPut the findings into groups, one group per distinct defect. A defect is one root cause: one code change fixes it.\n\n- Findings with the same root cause are one defect, even when they describe different triggers, symptoms, files or lines.\n- A finding about a cause and a finding about one of its effects are one defect.\n- Findings that need different fixes are different defects, even in the same file or function.\n- When you are unsure, keep the findings in separate groups.\n\nDecide from the text only.\n\n# Output\n\nEnd your answer with one JSON code block, and nothing after it. Put every finding index in exactly one group:\n\n```json\n{\"groups\": [{\"findings\": [0, 3], \"defect\": \"one line\"}, {\"findings\": [1], \"defect\": \"one line\"}]}\n```\n",
+  "answers": [
+    {
+      "findings": [
+        0
+      ],
+      "defect": "Trimming the repository root alters paths ending in whitespace, preventing preview files from being resolved when expanded."
+    }
+  ]
+}

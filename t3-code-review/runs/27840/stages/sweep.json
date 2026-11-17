@@ -1,0 +1,26 @@
+[
+  {
+    "file": "packages/source-control-core/src/server/discovery.ts",
+    "line": 296,
+    "title": "Sequential retry doubles the worst-case delay for every provider in Settings",
+    "body": "Trigger: glab's default host reports signed out after nearly the full probe timeout (for example a slow 401 or connection error from a VPN-only host just under 5 s). The `--all` retry then starts only after that answer and can take up to another 5 s. probeSourceControlProvider is used by SourceControlProviderRegistry.discover, which SourceControlDiscovery.discover combines with Effect.all. The server.discoverSourceControl RPC therefore returns nothing (Git, GitHub, GitLab, etc.) until the slowest provider finishes. The worst case for the whole Settings → Source control list goes from about 5 s to about 10 s. In the single-host case the retry finds nothing new because it checks the same host again. Before this change, one `glab auth status` bounded the GitLab item at probeTimeoutMs. Nothing bounds the combined first check plus retry.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabSourceControlProvider.ts",
+    "line": 153,
+    "title": "New-project and publish owner are prefilled from another host's account",
+    "body": "Trigger: the default glab host (self-hosted) is signed out and gitlab.com is signed in as `gitlab-user`. The retry returns account `gitlab-user` from the gitlab.com entry. getNewProjectPublishTargets (packages/client-runtime/src/operations/projects.ts:239-241) and GitActionsControl's publishRepositoryPrefill (apps/web/src/components/GitActionsControl.tsx:497-498) build `gitlab-user/<folder>` from that account. The create call still goes through glab's default host, so the repository is requested under a namespace taken from a different host's identity. That fails, or lands in an unrelated namespace if a user or group with that name exists on the self-hosted host. This differs from the listed host-routing candidates: the wrong value is the owner/namespace the UI computes from the retry's account.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/source-control-core/src/server/discovery.ts",
+    "line": 300,
+    "title": "`--all` checks every host on each discovery and may race OAuth token refresh with other glab processes",
+    "body": "Trigger: the default host is signed out, so every discovery refresh (each Settings open or revalidate) now runs `glab auth status --all`. That calls the API on every configured host, not just the current one. If glab refreshes expired OAuth tokens during this check and writes config.yml, it can do so at the same time as another glab process for the same host, such as the agent's own glab commands in a project. GitLab refresh tokens rotate and can only be used once, so the losing process gets invalid_grant and can leave an invalid token behind, signing the user out of a host that was fine. GitLabCli.ts:415 already handles invalid_grant refresh failures. Before this change, discovery only touched the current host. Unverified: I did not check glab's source to confirm that auth status refreshes tokens.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

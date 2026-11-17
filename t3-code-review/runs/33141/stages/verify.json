@@ -1,0 +1,26 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Outcome is unchanged: a timed-out or failed resolve_commit both block release (`needs.resolve_commit.result == 'success'`), and before the PR the same degradation failed with no retries. The job timeout bounds the run; a clearer log is optional hardening, not a wrong result."
+  },
+  {
+    "candidate": 1,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Deliberate and asserted: comment `// Auth, permission, validation, and GraphQL query errors fail at once.` and the test `fails at once without retrying: GraphQL query error`. The old REST path retried nothing, so not a regression; retrying GraphQL-level timeouts would be optional hardening."
+  },
+  {
+    "candidate": 2,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Speculative, with no evidence that GitHub's cursors skip ties. GitHub's v2 cursors appear to encode the sort value plus the record id, so ties are broken. The old REST page-number paging also relied on stable order, so this is not new."
+  },
+  {
+    "candidate": 3,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Retry depends only on `!(error?.status >= 500)`. The fakes match real Octokit errors on that field: `new Error(\"GraphQL query error\")` has no status like GraphqlResponseError, and `httpError(status)` has a numeric status like RequestError. Which error classes the tests use is a coverage choice."
+  }
+]

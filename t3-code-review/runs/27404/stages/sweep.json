@@ -1,0 +1,34 @@
+[
+  {
+    "file": "packages/client-runtime/src/state/shellReducer.ts",
+    "line": 129,
+    "title": "Keeping the projects array does not let shell persistence skip a rewrite on reconnect, despite the PR's claim",
+    "body": "persistLatest in shell.ts (lines 128-140) skips saveShell only when projects, threads AND archivedThreads all equal lastPersisted's by reference. On every full reload the threads array is new: reuseUnchangedThreadShells always maps to a new array, or returns next whose threads come fresh from the HTTP response. The socket snapshot path never reuses threads. So after a reconnect where nothing changed, the cache is still rewritten, which contradicts the PR description's justification for keeping the array. Mostly a wrong claim; no stored data is wrong.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/state/session.ts",
+    "line": 96,
+    "title": "Other session hooks still re-render on every revalidation",
+    "body": "The fix only adds a selector to useEnvironmentScope. useEnvironmentSessionState (web session.ts:96) still subscribes to the whole sessionStateAtom. useEnvironmentsWithScope builds a new Set on each session emission: on web through environmentsWithScopeAtom, on mobile through a useMemo'd Atom.make. Raw useAtomValue(sessionStateAtom) calls also remain in mobile EnvironmentRoutesSection and SettingsEnvironmentDetailRouteScreen. A resume revalidates twice (waiting result, then an equal new session), so these consumers still re-render with unchanged output. This is the defect the PR targets, left on sibling paths.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/client-runtime/src/state/shellReducer.ts",
+    "line": 124,
+    "title": "An optional field set to undefined in one copy and missing in the other makes the equality check fail every time",
+    "body": "A throwaway probe showed Schema.toEquivalence(OrchestrationProjectShell) returns false for {autoPull: undefined} vs {} (no autoPull key). If the cached snapshot (after encode/decode) and the server's snapshot differ only in whether an optional field is present but undefined, prior is never reused and the first reload after launch still gives every row a new project object. Performance only.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/ServerUpdateAction.tsx",
+    "line": 251,
+    "title": "No web test checks the new selector path for useEnvironmentScope",
+    "body": "The PR says ServerUpdateAction.browser.test.tsx passes 'with the session mock updated to apply selectors', but the diff doesn't touch that file; it uses the real RegistryContext. No web test checks that useEnvironmentScope's selector form still returns false on Failure/Initial and true when the grant is present. Only mobile session.test.ts runs it, through a hand-written mock that applies the selector itself, so it never runs atom-react's selector code.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

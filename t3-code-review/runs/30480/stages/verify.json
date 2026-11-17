@@ -1,0 +1,86 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "file": "apps/server/src/cli/up.test.ts",
+    "line": 224,
+    "title": "Changed assertion fails on Windows",
+    "reason": "Test-harness portability that already exists, not something this PR introduces. The same table already has `prints: \"Run \\`t3 pair --base-dir <baseDir>\\`.\"`, which fails on Windows the same way, and .github/workflows/windows-tests.yml says \"Manual only: nothing in the suite passes on Windows yet\", so regular CI does not run this test on Windows."
+  },
+  {
+    "candidate": 1,
+    "verdict": "refuted",
+    "same_as": 0,
+    "reason": "Same Windows-quoting test portability issue as candidate 0."
+  },
+  {
+    "candidate": 2,
+    "verdict": "refuted",
+    "same_as": 0,
+    "reason": "Same Windows-quoting test portability issue as candidate 0."
+  },
+  {
+    "candidate": 3,
+    "verdict": "refuted",
+    "same_as": 0,
+    "reason": "Same Windows-quoting test portability issue as candidate 0."
+  },
+  {
+    "candidate": 4,
+    "verdict": "refuted",
+    "same_as": null,
+    "file": "apps/server/src/cli/up.ts",
+    "line": 370,
+    "title": "Retry hint loses the requested access changes",
+    "reason": "Already there before this PR: the old hint was the fixed text \"Fix that, then run `t3 up` again.\", which dropped every user flag, including --no-lan and the Connect choices. The PR only adds --base-dir back via resolveHostCliCommand(\"up\", baseDirArgs), so the hint is strictly better. Keeping the other flags would be a further improvement, not a regression."
+  },
+  {
+    "candidate": 5,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Deliberate, existing design: resolveHostCliCommand documents 'Arguments are quoted for POSIX shells or PowerShell on Windows' and on main already formats the pair and serve hints (up.ts:204, 334) with powershellWord. The PR reuses the shared formatter. Before the PR these hints dropped --base-dir entirely and always targeted the default home, so the PR does not make it worse."
+  },
+  {
+    "candidate": 6,
+    "verdict": "refuted",
+    "same_as": 5,
+    "reason": "Same deliberate PowerShell-targeted formatting as candidate 5, including the documented '// PowerShell runs a quoted path only through the call operator.' `& ` prefix in invocation.ts:170-172. The pair and serve hints already behave this way on main."
+  },
+  {
+    "candidate": 7,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Existing pattern: on main, baseDirArgs = Option.match(flags.baseDir, { onSome: (dir) => [\"--base-dir\", dir] }) already passes the raw flag to the pair and serve hints. Relative to the cwd it resolves the same as the command the user just typed. Surviving a later cd would be hardening; it was strictly worse before the PR (no --base-dir at all)."
+  },
+  {
+    "candidate": 8,
+    "verdict": "refuted",
+    "same_as": 5,
+    "reason": "Same PowerShell-escaping-in-cmd.exe issue as candidate 5; deliberate in resolveHostCliCommand and already applied to the pair and serve hints on main."
+  },
+  {
+    "candidate": 9,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Pre-existing: main already printed \"Fix that, then run `t3 up` again.\" for this branch, also when it was reached from connectCommand. The PR only adds --base-dir to the same fixed `up` subcommand, so it introduces no new or worse behavior."
+  },
+  {
+    "candidate": 10,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Pre-existing: the hint before this PR was the fixed text \"Fix that, then run `t3 up` again.\", which already dropped --headless, --connect and every other flag. The PR only adds --base-dir and does not make this worse. restoreServiceEnv also keeps the sign-in (\"A new T3 Connect link is undone too ... The sign-in stays.\"), so a retry does not need a new browser flow."
+  },
+  {
+    "candidate": 11,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Deliberate, pre-existing behaviour: suggestedPackageSpec is documented with \"The original package spec is unavailable at startup; infer its channel from the version.\" The pair and serve hints already used it, and the old fixed hint `t3 up` kept no pinned version either. This is a general limitation of how hints are resolved, not something this PR creates."
+  },
+  {
+    "candidate": 12,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Pre-existing pattern: formatNextSteps already prints ``Run \\`${pairCommand}\\`. Use the code on your other device.`` (up.ts:179), where pairCommand = resolveHostCliCommand(\"pair\", baseDirArgs), so the same backtick wrapping of a user base dir was already reachable. It only affects how the plain terminal message looks; the printed command is still correct."
+  }
+]

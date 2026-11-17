@@ -1,0 +1,18 @@
+[
+  {
+    "file": "apps/mobile/src/features/cloud/dpop.test.ts",
+    "line": 60,
+    "title": "The native key-check mock accepts short private scalars",
+    "body": "If a stored JWK contains a short private scalar, the mock passes it to Node's ECDH implementation, which accepts and left-pads it. For example, a one-byte scalar of 1 produces the same public key as the 32-byte encoding of 1. Android's actual native implementation requires exactly 32 bytes and rejects that key. A test using such a stored key can therefore pass with the mock while the app fails with 'Stored DPoP proof key is invalid.'",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/mobile/src/features/cloud/dpop.ts",
+    "line": 131,
+    "title": "Existing relay tests cannot load the new native key provider",
+    "body": "The Node-based mobile unit tests in `managedRelayLayer.test.ts` and `remoteRegistration.test.ts` exercise the real `loadOrCreateProofKey` through the relay layer, but neither mocks `expo` or provides `T3NativeControls`. After the first SecureStore read succeeds, key generation now calls `requireNativeModule(\"T3NativeControls\")`, which is unavailable in the Node test environment. Consequently the retry test cannot obtain its thumbprint and registration tests cannot issue their DPoP-authorized requests. The mock added in `dpop.test.ts` is local to that test file and does not fix these callers. I could not run the tests here because `vp` and the linked dependencies were unavailable.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  }
+]

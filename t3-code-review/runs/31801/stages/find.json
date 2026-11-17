@@ -1,0 +1,74 @@
+[
+  {
+    "file": "apps/mobile/src/native/voiceTranscription.ios.test.ts",
+    "line": 231,
+    "title": "Wait for the cancelled native request before checking for a late commit",
+    "body": "In the cancellation cases, the test resolves the first native preparation and immediately checks `dictation.commits`. Promise continuations run in later microtasks, so a regression that transcribes and commits after that resolution can still pass this assertion. The test needs to await the late continuation or another observable completion before asserting that the discarded clip never reaches the draft.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/mobile/src/native/voiceTranscription.ios.test.ts",
+    "line": 224,
+    "title": "The second preparation mock does not model an in-progress model download",
+    "body": "The retry test makes the second `prepare` resolve immediately while the first request for the same language remains pending. The real native implementation consults the shared Apple asset inventory and may encounter `.downloading`, then await an installation request or resolve if no request is returned. Consequently this mock cannot establish what happens when the second recording stops during the first download, including whether transcription starts before the model is installed or waits for that download.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/mobile/src/native/voiceTranscription.ios.test.ts",
+    "line": 231,
+    "title": "Wait for the cancelled native request before asserting no late commit",
+    "body": "The cancellation cases resolve the first native preparation request and immediately assert that no text was committed. Promise continuations run after those synchronous assertions, so an implementation that incorrectly commits the cancelled clip when preparation eventually resolves can still pass this test. Await the relevant continuation or another deterministic completion signal before checking the draft.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/client-runtime/src/voice-input/controller.ts",
+    "line": 142,
+    "title": "Avoid inserting a space before dictated punctuation in newly supported locales",
+    "body": "For a non-English space-separated locale, dictating punctuation at the end of an existing word now inserts a space before it: for example, a French draft `Bonjour` and transcript `.` become `Bonjour .`. Previously non-English locales did not take this spacing path, so the same insertion produced `Bonjour.`. The new boundary check examines the existing text but not whether the replacement begins with punctuation.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/mobile/src/native/voiceTranscription.ios.ts",
+    "line": 115,
+    "title": "A second preparation can report ready while the first download is still running",
+    "body": "If a user cancels while the first speech-model download is pending and immediately records again, the new request is independent at the JavaScript level, but it still targets the same native AssetInventory. The bundled AppleTranscription implementation handles `.downloading` by requesting an installation and resolving even if `assetInstallationRequest` returns nil; it does not verify that the assets are installed before resolving. In that case the second clip can reach native transcription before its model is ready and fail. The new test mocks the second `prepare` as immediately successful and `transcribe` as always successful, so it cannot detect this native behavior.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/mobile/src/native/voiceTranscription.ios.ts",
+    "line": 67,
+    "title": "A second preparation can overlap the cancelled native download",
+    "body": "Cancel while a model download is pending, then immediately start and stop another recording in the same language. Cancellation releases the JavaScript wait but does not cancel Apple's native preparation, so the second prepare can encounter the first request's `.downloading` state. The native implementation resolves preparation even if `assetInstallationRequest` returns nil in that state; the second recording can then attempt transcription before the model is installed. The test mocks the second prepare as immediately successful and therefore cannot establish that this works with the native implementation.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/mobile/src/native/voiceTranscription.ios.ts",
+    "line": 24,
+    "title": "The fallback locale is not necessarily the app language",
+    "body": "When none of the preferred languages has a speech model, the documented fallback is the app's English language. `Intl.DateTimeFormat().resolvedOptions().locale` instead reflects the runtime's formatting locale, which can also be an unsupported device locale. In that configuration the list contains no English fallback and dictation fails even though English is available. The test explicitly mocks this value as `en-US`, so it does not exercise that configuration.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "packages/client-runtime/src/voice-input/controller.ts",
+    "line": 140,
+    "title": "Known-language spacing now inserts spaces at mixed-script boundaries",
+    "body": "With an English transcription locale, append an English word to a draft ending in Chinese or Japanese text. The new Unicode `leftEdge` matches the existing CJK character and inserts a space; previously the English spacing rule only matched ASCII boundaries, preserving the adjacent scripts. The same applies on the right side of the caret and affects shared web and mobile insertion, not just the new iPhone path.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/mobile/src/native/voiceTranscription.ios.test.ts",
+    "line": 231,
+    "title": "The late-result assertion runs before the late result is handled",
+    "body": "The cancellation cases resolve the first native preparation and immediately assert that no first-recording commit occurred, without yielding or awaiting the promise reactions caused by that resolution. A regression that commits in a continuation of the late native result can therefore occur after the assertion and after the test returns. The test needs to wait for the first request's continuation to settle before checking for a late commit.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

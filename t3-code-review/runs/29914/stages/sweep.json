@@ -1,0 +1,18 @@
+[
+  {
+    "file": "apps/server/src/peer/PeerMcpClient.ts",
+    "line": 214,
+    "title": "Version-mismatch JSON-RPC errors (unknown tool, invalid params) now clear the link's error and mark it reached",
+    "body": "Trigger: the linked peer runs a different T3 Code version, so a forwarded tool doesn't exist there or its parameter schema differs. Effect's McpServer answers HTTP 200 with a JSON-RPC error (InvalidParams: \"Tool 'x' not found\" / \"Invalid parameters for tool 'x': ...\"). The new `body.error !== undefined` branch returns Result.fail without looking at the error code. The outer wrapper therefore calls recordOutcome({error: null}), which clears last_error and updates last_reached_at. Verified with a throwaway test against a real servePeer /mcp: after recordOutcome({error: 'earlier outage'}), calling a missing tool or passing mismatched params gave lastError === null (on main the error was recorded). That contradicts the PR's own rule that an answer which doesn't match this version is a link problem ('Update both environments'). Only the response direction is still treated that way. PeerLinks.resolve checks only mcpModeLimitHeader/linkFence, not tool sets, so Settings → Connections and t3_environment_links show a healthy link while every call to that tool fails. The same branch also accepts protocol-level JSON-RPC errors (MethodNotFound, ProtocolError, 'Invalid request metadata') as refusals. The JSON-RPC error.code is decoded but never used to tell a tool refusal from a protocol or compatibility failure.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/peer/PeerMcpClient.ts",
+    "line": 226,
+    "title": "Peer-side crashes (isError internal error / JSON-RPC 'Internal error') are recorded as a healthy answer",
+    "body": "Trigger: a tool handler on the peer dies, for example from a storage failure, a bug, or a request interrupted while the peer shuts down. Effect's registerToolkit turns a die into CallToolResult{isError:true, text:'Tool execution failed due to an internal server error.'}. A failure without a Fail reason, such as an interrupt, is sent as JSON-RPC InternalError 'Internal error'. Both now go through Result.fail, so the wrapper records {error: null}. Verified with a throwaway test: a peer tool `Effect.die('kaboom')` returned code orchestration_error with that message, and the link's stored 'earlier outage' became lastError null. On main this set last_error. These are malfunctions of the environment, not refusals of one request (the PR's own justification is that 'a refusal is an answer'). A peer whose storage is broken, or one shutting down, will show as a healthy, reached link while every call fails. The isError branch can't tell a declared refusal (decodeFailure succeeds with a contract code) from the server's undeclared internal-error text. Only the decodeable case is a real refusal.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

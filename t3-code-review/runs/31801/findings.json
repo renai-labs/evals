@@ -1,0 +1,47 @@
+[
+  {
+    "file": "apps/mobile/src/native/voiceTranscription.ios.ts",
+    "line": 67,
+    "title": "Cancel-then-retry starts a second native prepare while the first model download is still running",
+    "body": "On main, `prepareVoiceTranscription` awaited `AppleTranscription.prepare` inside `runTranscriptionOperation`. That kept the operation busy and the session unreleased until the native call settled, so a restart after cancelling during preparation waited on `previousSession.released` or got 'voice-operation-busy'. Two native prepares never overlapped. Now `const model = prepareLocales(locales, signal).then(...)` runs detached and `prepare` returns at once. `start` and `transcribe` only do `await Promise.race([model, cancelled.promise])`, so a cancel releases the operation and session immediately while the first native `prepare` (and its `downloadAndInstall`) keeps running. A new start then calls `AppleTranscription.prepare` again right away. Natively, the asset is `.downloading`, and `assetInstallationRequest(supporting:)` may return nil for an in-flight download. In that case the second prepare resolves before the model is installed, and the second recording's `transcribe` fails.",
+    "sources": [
+      0
+    ]
+  },
+  {
+    "file": "apps/mobile/src/native/voiceTranscription.ios.ts",
+    "line": 106,
+    "title": "An unsupported regional variant of the primary language falls through to a different language's model",
+    "body": "`prepareLocales` moves on to the next preferred locale whenever the error is unsupported-locale: `if (!isVoiceTranscriptionError(error) || error.code !== \"unsupported-locale\") throw error;`. Natively, that code means `SpeechTranscriber.supportedLocale(equivalentTo:)` returned nil. With AppleLanguages = [\"en-SE\", \"sv-SE\"], if Apple does not map en-SE to a supported English locale, the loop prepares sv-SE, and English speech is transcribed with the Swedish model, producing a wrong-language transcript. The appended app locale comes last and would usually be en-SE as well, so it does not help. On main, the single device locale gave a clear 'unsupported' error instead. The fallback should not switch to a different language just because a regional variant of the same language is unsupported.",
+    "sources": [
+      1
+    ]
+  },
+  {
+    "file": "packages/client-runtime/src/voice-input/controller.ts",
+    "line": 110,
+    "title": "Automatic word spacing is applied to Tibetan and other spaceless languages missing from WORD_SPACELESS_LANGUAGES",
+    "body": "Before this PR, only en and auto locales got automatic spacing. Now spacing applies to every language except those in `const WORD_SPACELESS_LANGUAGES = new Set([\"ja\", \"zh\", \"yue\", \"th\", \"lo\", \"km\", \"my\"]);`, through `if (isEmptySelection && !WORD_SPACELESS_LANGUAGES.has(language))`. Tibetan ('bo') is in apps/server/src/speech/catalog.json and can be the effective speech language of an environment transcriber, but it is missing from the set. When a user dictates at a caret right after a Tibetan letter, with nothing or whitespace to the right, the left-edge regex `/(?:\\p{L}|\\p{M}|\\p{N}|...)$/u` matches. A stray space is then inserted between Tibetan syllables, which are not separated by spaces.",
+    "sources": [
+      2
+    ]
+  },
+  {
+    "file": "packages/client-runtime/src/voice-input/controller.ts",
+    "line": 140,
+    "title": "Known-locale spacing now inserts a space at CJK–Latin script boundaries",
+    "body": "With a known locale such as en-US, dictating \"world\" at the caret in the draft \"你好|\" now commits \"你好 world\" (main gave \"你好world\"). Dictating \"Hello\" in \"|世界\" now commits \"Hello 世界\". The cause is `const leftEdge = auto ? /[A-Za-z0-9.!?,:;)\\]}'\"]$/ : /(?:\\p{L}|\\p{M}|\\p{N}|[.!?,:;)\\]}'\"])$/u;` together with `const rightEdge = auto ? ... : /^[\\p{L}\\p{M}\\p{N}([{'\"]/u;`. Han and Kana count as \\p{L}, so a boundary space is added next to characters from scripts that do not use spaces. Main's English path matched only ASCII. The auto path still preserves script boundaries (the existing test expects Hello + 世界 -> Hello世界). This insertion logic is shared by web and mobile.",
+    "sources": [
+      3
+    ]
+  },
+  {
+    "file": "packages/client-runtime/src/voice-input/controller.ts",
+    "line": 142,
+    "title": "A transcript that starts with punctuation gets a space before it in newly spaced locales",
+    "body": "`leftNeedsBoundary = (!auto || ...) && leftEdge.test(left) && (!right || /^\\s/.test(right))` never checks whether the replacement itself starts with punctuation. In fr, de, and other locales that now get spacing, a transcript of \".\" dictated after \"Bonjour\" commits \"Bonjour .\". English already behaved this way on main; this PR extends the behavior to every space-separated language. The left boundary should be skipped when the replacement starts with closing punctuation.",
+    "sources": [
+      4
+    ]
+  }
+]

@@ -1,0 +1,34 @@
+[
+  {
+    "file": "apps/server/src/orchestration-v2/ProjectionStore.ts",
+    "line": 1967,
+    "title": "Point lookups scan every owned provider thread",
+    "body": "When a provider thread belongs to another app thread and is found through its owner, each control or checkpoint point lookup now scans every non-null provider-thread owner in the database, even though the target provider-thread ID is already known. On a host with many owned provider threads but a short caller history, this reverses the intended optimization: a synthetic SQLite test with 200,000 owned rows and one caller node took about 55 ms for the new query versus 0.08 ms for the old query. The point lookups can instead check the target row's owner directly by node ID, avoiding work proportional to unrelated threads.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProjectionStore.ts",
+    "line": 1968,
+    "title": "Point lookups scan every owned provider thread in the environment",
+    "body": "When an approval, run-control, or checkpoint lookup targets a provider thread whose thread_id differs from the caller, the new IN subquery scans every non-null owner in the database and looks up each owner node, even though the outer query has already identified one provider thread by primary key. On an environment with many owned provider threads across unrelated threads, these operations now scale with global history rather than the caller's node count. In an in-memory SQLite reproduction with 100,000 owned rows and one node in the caller's thread, the old point lookup took about 0.03 ms and the new one 26.71 ms; EXPLAIN confirms the global owner-index scan. The canonical read has the same global-scaling tradeoff, but the point lookups can instead check the selected row's owner directly by node primary key.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProjectionStore.ts",
+    "line": 1969,
+    "title": "Owner lookup now scans owned provider threads across the entire environment",
+    "body": "On an environment with substantial OpenCode subagent history, even a short, unrelated thread's provider-history read scans every non-null owner and looks up each node. Point reads have the same problem when their target's app thread differs from the caller: approval, checkpoint capture, and rollback already know the provider-thread ID, but this subquery still scans all owners. Previously the work was bounded by the caller's node history. In an in-memory SQLite reproduction with 100,000 owned provider threads and one node in the queried thread, a point lookup rose from 0.09 ms to 26.3 ms; the new plan scans the owner index and probes every node. This can make MCP calls and controls progressively slower as unrelated subagent history accumulates. Point lookups can check the target row's owner directly; unfiltered reads need a strategy that also accounts for environments with many owners.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProjectionStore.ts",
+    "line": 1967,
+    "title": "Owned-thread lookups now scan owners across the entire environment",
+    "body": "When an environment accumulates many owned provider threads, each execution scans every non-null owner and looks up its node, even if the requested thread has only one node. This also affects approval and checkpoint point lookups when the provider thread's app thread differs from the caller: those queries have already identified one provider thread by primary key, but still materialize the global owner list. In a synthetic SQLite test with 100,000 owned threads and one node in the requested thread, the point lookup rose from 0.03 ms to 27.81 ms warm; the new plan visits all 100,000 owners. The cost grows with unrelated threads and can delay controls and MCP reads on delegation-heavy environments. Point lookups can instead check the selected row's owner directly by node primary key.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

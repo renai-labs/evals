@@ -1,0 +1,98 @@
+[
+  {
+    "file": "apps/server/src/orchestration-v2/RestartContinuation.ts",
+    "line": 276,
+    "title": "Parent-stop check only inspects the run that launched the task, missing Stops on later parent runs",
+    "body": "The check reads task.runId (the parent run that created the delegated task) and looks for a run_interrupt_request only on that run. But thread.stop's delegated-tasks.stop fan-out (ThreadManagementService.stopDelegatedTasks) stops every app-owned child of the parent thread regardless of which run launched it, and dispatchThreadStop marks only the target/latest executed run. Scenario: parent run P1 launches a background child (completionWake), P1 completes, the parent later runs P2 (user message or another delivery), the user stops P2 and immediately updates; the restart cuts the delegated-tasks.stop effect. The child's continuation checks P1, finds no interrupt request, and resumes the child although the user's Stop was meant to stop it. This is the incident's own failure mode whenever the stopped parent run is not the task's launching run.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RestartContinuation.ts",
+    "line": 277,
+    "title": "Any run_interrupt_request on the parent run is treated as a Stop that ends its delegated children",
+    "body": "run_interrupt_request is also written by run.interrupt without holdQueue: ThreadManagementService.interrupt (agent/MCP interrupt of a thread) and stopRunForQueuedCommand (a queued goal command interrupting the running turn). Those paths do not enqueue delegated-tasks.stop (only holdQueue === true or thread.stop with stopDelegatedTasks !== false does), so the delegated children are intentionally left running. If a server update then cuts such a child, the new check finds the interrupt request on the owning parent run and returns, and recoverDelegatedTask settles the task as cancelled. The children are never continued even though nobody stopped them.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RestartContinuation.ts",
+    "line": 265,
+    "title": "User's own follow-up runs in a child thread are suppressed by an old parent stop",
+    "body": "For a run started by the user typing directly in a child thread, the follow-up binding (Orchestrator ~7597) assigns the new task to owner = blocking parent run ?? latestExecutedRun(parent.runs). If the parent is idle and its latest run was stopped earlier, the follow-up task's runId is that stopped run. If the original task has no result (for example it was cancelled by the stop), no task is bound and the fallback forkedFrom.nodeId points to the original task, whose run is also the stopped one. Either way, after a restart cuts the user's explicit follow-up in the child, the continuation finds the old interrupt request and stands down, and the task is settled cancelled. The user's post-stop work is never continued.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RestartBackgroundNote.ts",
+    "line": 209,
+    "title": "Deterministic start failures are classed provider_error and get retried",
+    "body": "ProviderTurnStartService.settleStartFailure always records class \"provider_error\", including a session-open failure with requiresSignIn, WorktreeRecreateNoBaseError, and provider-thread load failures. The retry filter only excludes usage_limit, permission_error and validation_error, and it ignores failure.retryable === false. A continuation whose provider needs sign-in, or whose worktree cannot be recreated, is retried twice over four minutes. Each retry creates a new run, a new 'T3 Code restarted and resumed this turn' notification and a new error, keeps the delegated task open, and fails the same way.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ThreadManagementService.ts",
+    "line": 899,
+    "title": "waitForThread can settle on the transient continuation failure before the retry effect exists",
+    "body": "waitForThread re-evaluates on every run.updated with restartContinuationOfRunId and treats a terminal run as settled unless restartContinuationPending(run) finds effect:restart-continuation:<run> pending. The retry effect is written later by the asynchronous handleRunUpdate reactor (retryContinuationStart), not in the transaction that commits the failure. A waiting agent (MCP wait/settle tools, settleAfterRun) that evaluates the failed continuation in that gap gets pending=false and returns the transient MCP-timeout failure as the final outcome, although a retry is scheduled moments later. This is a different consumer from the finalizeAppOwnedSubagent races already listed.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 10444,
+    "title": "Stop during backoff leaves the task and waiters 'working' until the backoff expires",
+    "body": "Stop only writes an interrupt request on the failed continuation; the pending effect:restart-continuation:<failed run> stays pending with its future availableAt (Stop's cancelUnsettledEffects covers only provider-turn.start/restart). childAwaitsRestartContinuation, delegatedTaskResultPending and restartContinuationPending all treat a pending effect as 'continuation coming', so after the user stops, the parent's delegated task stays running and thread waiters keep waiting for up to 3 minutes, until the effect fires and declines. This is the 'stuck in Working' symptom the PR set out to remove.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 13163,
+    "title": "A successful retry leaves the user's queued messages held by the transient failure",
+    "body": "When the continuation fails with provider_error on the same instance, startNextQueuedRun(failedRunId) holds every queued run, including the user's. The retry is dispatched start_immediately and runs past the held queue. When it completes, releaseUnattendedHolds releases only agent/scheduled messages, so the user's queued message stays queueHeld. The thread now shows a completed latest run with no error, yet the user's message silently waits for a manual resume. The runtime test's 'Queued behind the continuation' user message ends up in exactly this state.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RestartContinuation.ts",
+    "line": 313,
+    "title": "Retry announces 'T3 Code restarted and resumed this turn' though no restart happened",
+    "body": "The backoff retry reuses continueRestartedRun unchanged, so every retry posts a system notification with the summary 'T3 Code restarted and resumed this turn' (detail = continue prompt). The retry happens 1 or 3 minutes after a failed start, not after a restart. The user sees up to three 'restarted' notices for one update, which misstates what happened.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 13153,
+    "title": "A failure in retry scheduling aborts queue promotion and delegated finalization",
+    "body": "retryContinuationStart runs inside handleRunUpdate without its own error handling, before finalizeDelegatedCompletionDelivery, startNextQueuedRun and finalizeAppOwnedSubagent. Unlike the startNextQueuedRun step, which has catchCause, any projection-read or write error here propagates to the handler's outer catchCause. That skips every later step for this terminal event, so the parent never gets the child's outcome and the next queued run never starts. Before the change those steps always ran.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RestartBackgroundNote.ts",
+    "line": 192,
+    "title": "'No provider turn recorded' is used as proof the prompt never reached the provider",
+    "body": "continuationFailedBeforePrompt treats a missing provider-turn row for the attempt as 'the provider never accepted the prompt'. Provider turns are recorded from ingested provider events, so a failure after the adapter sent the prompt but before the turn-started event was ingested (process crash, transport error, timeout waiting on the response) also has no provider turn. The retry then sends 'Continue where you left off.' again, duplicating a turn the provider may already be running or have run.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 10441,
+    "title": "Stop now does one outbox lookup per historical failed run",
+    "body": "holdStoppedThread iterates every run in the thread and, for each cancelled or (newly) failed run, awaits effectOutbox.get(effect:restart-continuation:<id>) inside the thread dispatch lock. Long threads with many historical failed runs now pay one SQLite read per failed run on every Stop/run.interrupt(holdQueue), although only continuation runs can have such an effect. Filtering on restartContinuationOfRunId first would avoid it. This is a performance regression on a hot user action.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RestartContinuation.ts",
+    "line": 240,
+    "title": "Loop guard counts start-failure retries and can block the promised second retry",
+    "body": "The crash-loop guard counts consecutive runs with restartContinuationOfRunId requested within 5 minutes of the source's completion. Retries are now part of that chain. If the cut run was itself a continuation (two updates within five minutes) and the continuation fails quickly, the second retry sees chain = C2, C1, X = 3 >= MAX_CONTINUATION_CHAIN and declines with a 'restarted too many times' warning. Transient start failures are counted as crash-loop evidence, and the documented second retry silently never happens.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

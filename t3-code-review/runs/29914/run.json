@@ -1,0 +1,25 @@
+{
+  "settings": {
+    "finder": "ren-codex/openai/gpt-6.1-terra#high",
+    "sweeper": "ren/anthropic/claude-opus-5-5#high",
+    "verifier": "ren/anthropic/claude-opus-5-5#high",
+    "merger": "ren/anthropic/claude-opus-5-5#high",
+    "groupSize": 5,
+    "verifiersAtOnce": 10,
+    "historyCutoff": "2026-10-27"
+  },
+  "seconds": 869,
+  "sessions": 6,
+  "tokens": {
+    "input": 145421,
+    "output": 19588,
+    "cached": 2057669
+  },
+  "cost": 0.87,
+  "candidates": 4,
+  "leaks": [],
+  "refused": [],
+  "errors": [
+    "Connection lost while reading the response: ECONNRESET: The socket connection was closed unexpectedly. For more information, pass `verbose: true` in the second argument to fetch()"
+  ]
+}

@@ -1,0 +1,34 @@
+[
+  {
+    "file": ".github/scripts/check-nightly-release.cjs",
+    "line": 15,
+    "title": "Transient GraphQL failures delivered as GraphQL errors (no HTTP status) are not retried",
+    "body": "Trigger: the scheduled check now reads releases through github.graphql. When GitHub's GraphQL endpoint times out or hits an internal error, it can answer with an `errors` array (for example \"Something went wrong while executing your query. This may be the result of a timeout\" or a RATE_LIMITED error) in a response that @octokit/graphql turns into a GraphqlResponseError. That error has no `status` field, so `!(error?.status >= 500)` rethrows on the first attempt. Wrong result: the resolve_commit job fails on exactly the kind of transient server problem the PR meant to absorb, and scheduled nightlies keep failing intermittently. The comment on line 8 treats all GraphQL query errors as permanent, and the test 'fails at once without retrying: GraphQL query error' locks that in. Evidence: from reading the @octokit/graphql behavior (an errors payload throws GraphqlResponseError with no status). I could not confirm whether GitHub currently sends these timeouts with HTTP 200 or 502.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": ".github/scripts/check-nightly-release.cjs",
+    "line": 3,
+    "title": "Retry budget per request can exceed the resolve_commit job's 5-minute timeout, so failures show up as cancellations",
+    "body": "Trigger: GitHub is degraded and returns slow 504s (about 10 s each) during a full scan once the gap has passed (about 8 pages today, growing with every release), on a stable promotion, or on the compare calls. Each page and each compare gets a fresh budget: 2+5+10 s of waits plus 4 requests, close to 1 minute in the worst case. assertReleaseSource compare + 8 pages + final compare can add up to more than `timeout-minutes: 5` on resolve_commit in release.yml. Wrong result: GitHub cancels the job instead of failing it with the error the PR describes ('Then the job fails'), and the log ends mid-retry with no final error message. No release runs (preflight needs result == 'success'), so the impact is diagnostic, but the bound is not enforced and grows as the release count grows.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": ".github/scripts/check-nightly-release.cjs",
+    "line": 68,
+    "title": "Cursor paging over CREATED_AT, where many releases share a value, may skip releases at page boundaries",
+    "body": "Trigger: release createdAt follows the tagged commit's date, and several releases can share it (a stable release promoted from a nightly tags the same commit, and nightlies from one commit). The query pages with `orderBy: {field: CREATED_AT}` and `after: endCursor`. If GitHub's cursor does not break ties deterministically, a release that straddles a page boundary can be skipped. Wrong result: the full scan (shouldReleaseNightly once the gap has passed, or resolveLatestNightlyCommit) misses the actual newest nightly. Stable promotion then builds an older nightly's commit, or the gap check compares against an older tag and releases inside six hours. The old REST paginate path did not depend on this ordering. Unverified, low confidence.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": ".github/scripts/check-nightly-release.test.cjs",
+    "line": 198,
+    "title": "Test fakes do not use Octokit's real error types, so the retry decision is never checked against them",
+    "body": "The no-retry case uses `new Error(\"GraphQL query error\")`, and the retry cases use plain errors with a numeric `status`. Neither is the RequestError or GraphqlResponseError that github.graphql actually throws. A GraphQL timeout or rate-limit error arriving as GraphqlResponseError without `status` (candidate 1) cannot fail any test, and the suite claims retry coverage the real client does not get. The fake does not behave like the thing it replaces in the one way the retry tests depend on: the shape of the error.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

@@ -1,0 +1,50 @@
+[
+  {
+    "file": "packages/shared/src/t3McpToolPresentation.ts",
+    "line": 392,
+    "title": "Bound the size of cached input strings, not just their count",
+    "body": "The cache retains each raw input string until 10,000 distinct inputs have been inserted, including strings that are not tool names. Work-entry presentation passes provider titles and labels such as todo text to this resolver, and those strings are not length-bounded here. Opening threads with many large, distinct titles can therefore retain hundreds of megabytes after the threads are closed, potentially exhausting memory on mobile; the entry-count limit does not bound the retained bytes. Avoid caching oversized inputs or bound the cache by retained size.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "packages/shared/src/t3McpToolPresentation.ts",
+    "line": 392,
+    "title": "Bound cached tool names by size, not only by count",
+    "body": "The cache retains every input string, including unrecognized names, until 10,000 distinct strings have been seen. These inputs are not necessarily short tool names: web work entries pass provider titles and labels, and ACP terminal titles can be the full command. A thread containing large, distinct commands or tool titles can therefore leave substantial memory retained after the thread is closed or deleted, particularly on mobile. The entry-count limit does not bound the size of the retained strings; skip caching oversized inputs or impose a byte budget.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/shared/src/t3McpToolPresentation.ts",
+    "line": 392,
+    "title": "Bound cached input by bytes, not just entry count",
+    "body": "The cache retains each entire input string, including failed lookups, until 10,000 distinct values have been inserted. These inputs are not limited to tool identifiers: workEntryToolName also passes provider-supplied titles and labels, and the ACP terminal adapter can set the title to the full command. A thread containing large, distinct commands can therefore leave hundreds of megabytes retained after the thread is closed; the contract does not impose a length limit on these titles. The count limit does not bound memory for arbitrary-length strings.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/shared/src/t3McpToolPresentation.ts",
+    "line": 391,
+    "title": "Whole-cache eviction thrashes on very long threads",
+    "body": "A timeline with more than 10,000 distinct tool titles or labels can exceed the cache capacity in a single derivation. SummarizeToolGroup resolves names again on subsequent streamed updates, in timeline order; clearing the entire map when it fills means the next traversal misses the names evicted on the previous traversal and repeatedly reparses them. For sufficiently large threads this defeats the tool-name optimization precisely on streaming updates, while adding Map operations and repeated whole-cache clears. The reported 2,000-item benchmark does not exercise this boundary.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/shared/src/t3McpToolPresentation.ts",
+    "line": 392,
+    "title": "Bound cached string bytes, not just the number of names",
+    "body": "The cache stores every input, including unrecognized strings, until 10,000 distinct values have accumulated. These inputs are not necessarily short tool names: workEntryToolName falls back to provider-supplied titles and labels, and command-execution titles can contain the command. The turn-item schema does not impose a length limit on titles or tool names. Opening or streaming threads with many distinct large titles can therefore retain hundreds of megabytes or more even after those threads are closed, potentially exhausting memory on mobile. The entry-count limit does not bound this retention.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "packages/shared/src/t3McpToolPresentation.ts",
+    "line": 391,
+    "title": "Whole-cache eviction thrashes on a working set over the limit",
+    "body": "When a long timeline has more than 10,000 distinct names or provider-supplied titles, deriving it in the same order on each streamed update repeatedly fills and clears the entire cache. The next traversal starts with entries that were just evicted, so they miss and evict the remainder in turn. This removes the intended parsing savings for the long-thread case while adding map operations and repeated full clears. The shared cache can reach the same state through activity in other threads as well.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

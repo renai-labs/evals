@@ -1,0 +1,34 @@
+[
+  {
+    "file": "apps/web/src/components/chat/ComposerPrimaryActions.tsx",
+    "line": 188,
+    "title": "Keep dictation controls mounted across primary-action changes",
+    "body": "If an agent asks a question while the user is recording, the composer switches to the pending-action branch and moves the dictation controls under a different parent. React unmounts and remounts them, so `RecordingStatus` restarts its elapsed timer at 0:00 even though the same recording is still in progress. The same remount can occur when a compaction offer appears or disappears during recording. Previously the dictation controls remained outside these conditional branches.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/web/src/components/chat/ComposerPrimaryActions.tsx",
+    "line": 188,
+    "title": "Preserve the recording timer when the primary action changes",
+    "body": "If an agent asks a pending question while the user is recording a follow-up, the primary action switches to the pending-action branch and reparents the dictation controls. React unmounts and remounts the recording pill, whose RecordingStatus initializes its elapsed timer on mount, so the displayed duration resets to 0:00 even though the recording continues. Previously the controls were outside ComposerPrimaryActions and survived this transition.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/web/src/components/chat/ComposerPrimaryActions.tsx",
+    "line": 389,
+    "title": "Preserve dictation controls when the compaction offer appears",
+    "body": "If a user is recording on an idle Claude thread when its prompt cache expires, the minute-based compaction check can change compactTokens from null to non-null. This replaces the fragment containing the dictation controls with a div, so React unmounts and remounts them. Recording continues in the parent hook, but RecordingStatus restarts its elapsed timer at 0:00, giving the user an incorrect recording duration. The same remount can interrupt the voice setup dialog if it is open when the offer appears.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/web/src/components/chat/ComposerPrimaryActions.tsx",
+    "line": 188,
+    "title": "Keep dictation controls mounted when the primary action changes",
+    "body": "If an agent requests user input while the user is recording a dictation, the primary action switches to the pending-question branch and moves the dictation controls into a different parent. React remounts them, including RecordingStatus, whose timer starts from zero on mount. The recording continues, but its displayed duration resets mid-recording. Similar remounts can occur when entering or leaving the compact-and-send branch; previously the controls remained outside these conditional branches.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

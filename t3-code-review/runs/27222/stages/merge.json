@@ -1,0 +1,105 @@
+[
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 13153,
+    "title": "Continuation retry effect is written asynchronously after the failure commits, leaving a gap where the failure looks final",
+    "body": "The failed continuation run is committed by its own write. The `effect:restart-continuation:<run>` retry is only written later by the detached run.updated reactor: `yield* threadDispatch.withLock(threadId, retryContinuationStart(threadId, run.id));`. Several symptoms come from this gap. (1) Not durable: if the process exits before the reactor runs, startup subscribes from `eventSink.latestSequence()` and never replays the failed event. `restartContinuationRun` returns early for failed runs, and recoverDelegatedTasks/finalizeAppOwnedSubagent finds no pending effect via `childAwaitsRestartContinuation`, so the parent task settles with the transient failure and nothing retries. (2) Concurrent settlement: the provider-thread.updated/subagent.updated stream calls `threadDispatch.withLock(parentThreadId, finalizeAppOwnedSubagent(childThreadId))` under the parent lock, which does not serialize with the child lock. If an unrelated settling event is handled in the gap, `childAwaitsRestartContinuation` (which only checks `effectOutbox.get(`effect:restart-continuation:${run.id}`)`) returns false. The guard at ~11965 passes and the parent is told the task failed, while the retry is still scheduled and later runs the child again. (3) waitForThread (ThreadManagementService.ts:899): `const pending = isTerminalRunStatus(run.status) && (yield* orchestrator.restartContinuationPending(run));` is false in the gap, so MCP wait/settle callers get the temporary failure as the final result. The retry write emits no event (`writeSystemEvents([], [...])`), so nothing corrects that answer. Fix: write the retry effect in the same write as the failure, or treat a failed continuation that still qualifies for a retry as pending.",
+    "sources": [
+      5,
+      6,
+      7,
+      14
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 2223,
+    "title": "Future-dated continuation retry effect blocks every later effect on the thread for 1-3 minutes",
+    "body": "retryContinuationStart enqueues `request: { type: \"provider-runtime.continue\", sourceRunId: run.id }` with `availableAt: DateTime.add(yield* DateTime.now, { milliseconds: delayMs })` (60s or 180s). The normal worker claims with excludeRestartContinuations=false, and EffectOutbox.claimableCandidatePredicate (EffectOutbox.ts:331-338) blocks any later non-title candidate on the same thread via `active.status = 'pending' AND active.rowid < candidate.rowid`, without looking at the blocking row's available_at. If the user sends a start_immediately message during the backoff, the run is committed as starting, but its provider-turn.start and any other later effects (e.g. from a Stop) cannot be claimed until the retry's available_at passes. Before this PR the orchestrator never enqueued future-dated effects.",
+    "sources": [
+      0
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 10444,
+    "title": "Stop during continuation backoff does not cancel the pending retry, so the task and waiters stay pending until it fires",
+    "body": "If the user or a parent stops the thread while the `effect:restart-continuation:<run>` retry waits out its 60s/180s backoff, holdStoppedThread only calls `markStoppedRun({ ...input, thread, run })`. dispatchThreadStop has no live target, returns `undefined` and cancels nothing; the only cancel set is [\"provider-turn.start\", \"provider-turn.restart\"]. The effect stays `pending`, and `awaitsRestartContinuation` treats `effect.status === \"pending\"` as a continuation still coming. As a result, finalizeAppOwnedSubagentTask returns early on `childAwaitsRestartContinuation(...)`, delegatedTaskResultPending stays true, and waitForThread (`restartContinuationPending`) keeps waiting. The parent's task stays 'running' for up to 3 minutes after Stop, until the effect fires, declines and runs recoverDelegatedTask.",
+    "sources": [
+      4
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 2243,
+    "title": "releaseUnattendedHolds releases Stop-created holds because it only checks the completed run for a stop",
+    "body": "releaseUnattendedHolds only checks `turnItemRunIds: [completedRunId]` / `if (turnItems.length > 0) return;` before emitting `payload: { ...run, queueHeld: false }` for agent and scheduled messages, so it releases holds that some other run's Stop created. (1) Earlier Stop: holdStoppedThread holds all queued runs, including agent and scheduled ones. The thread is then idle, so a scheduled tick sent as queue_after_active starts immediately (the PR test says 'A scheduled tick finds the thread idle and starts past the held queue'). When the tick completes it has no interrupt request, so the Stop-held unattended runs are released and startNextQueuedRun starts them without the user resuming. Before this PR, nextQueuedRun skipped held runs. (2) Later Stop: handleRunUpdate runs off a detached stream and can lag. If run A completes, then run B starts and is stopped (holding the queue) before A's update is handled, A's handler finds no interrupt on A and releases the holds B's Stop created. The existing preparation-retry release path guards against this with `failureOwnsQueue = latestExecutedRun(projection.runs)?.id === state.run.id` ('A hold from a later run (a stop, say) is not this failure's to release'); the new path has no such ownership guard.",
+    "sources": [
+      1,
+      2
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 2247,
+    "title": "releaseUnattendedHolds clears worktree-protection holds while the worktree is still missing",
+    "body": "After a failed worktree preparation, startNextQueuedRun holds the queue (`worktreeMissing = failedRun?.id === options?.endedRunId && failedRun?.workspacePreparation?.type === \"worktree\" && projection.thread.worktreePath === null`). An unattended start_immediately dispatch (a restart continuation or an agent send) still starts, because worktreeMissingRun only applies to `queue_after_active`. When it completes, releaseUnattendedHolds releases held runs based only on origin (`message.createdBy !== \"user\" || message.scheduledTaskId !== undefined`) and never checks worktreeSetupUnresolved. The following startNextQueuedRun computes worktreeMissing as false because the ended run has no workspacePreparation, so the formerly protected runs start in the project checkout. The client release path guards this case: `sentByUserFromClient && startsOrQueuesRun && !worktreeSetupUnresolved`.",
+    "sources": [
+      3
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RestartBackgroundNote.ts",
+    "line": 192,
+    "title": "A missing provider-turn row is treated as proof the provider never took the prompt",
+    "body": "continuationFailedBeforePrompt uses `!providerTurns.some((turn) => turn.runAttemptId === run.activeAttemptId)`. Provider turns only come from ingested adapter events. In RunExecutionService's start-failure catchCause, the provider event fiber is interrupted (`Fiber.interrupt(providerEventFiber)`) and the run fails as provider_error. CodexAdapterV2.startNativeTurn only registers the turn after `yield* client.request(\"turn/start\", turnStartParams)` returns. If that request fails or times out after Codex has started the turn, no provider turn is recorded, and the retry sends another continuation turn on the same native thread. The codebase already has a precise predicate (`refusedBeforePrompt` with PROMPT_REFUSAL_TAGS) for failures known to happen before the prompt, but the retry does not use it.",
+    "sources": [
+      8
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RestartBackgroundNote.ts",
+    "line": 209,
+    "title": "Deterministic start failures (sign-in required, worktree recreate failure) are classed provider_error and retried twice",
+    "body": "ProviderTurnStartService.settleStartFailure always uses `class: \"provider_error\"`, including for worktree recreate failures (WorktreeRecreateNoBaseError), provider-thread load failures and session-open failures. Sign-in errors skip the willRetry path (`if (input.willRetry === true && !requiresSignIn) return yield* failure;`) and still settle as provider_error. continuationStartRetryDelayMs only excludes `usage_limit`/`permission_error`/`validation_error` and ignores `retryable`, so it returns 60_000 and then 180_000. continueRestartedRun has no sign-in or worktree guard, so such a continuation creates two more runs. Each adds a new 'T3 Code restarted and resumed this turn' notification and a new error, keeps the delegated task open for about 4 minutes, and fails the same way.",
+    "sources": [
+      9
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RestartContinuation.ts",
+    "line": 240,
+    "title": "Crash-loop guard counts failed-start retries, so the promised second retry is skipped",
+    "body": "Trigger: run X is itself a restart continuation (X.restartContinuationOfRunId = W) and was requested less than 5 minutes before a second restart cut it. The restart creates C1; C1 fails before the prompt, so C2 is scheduled after 60s; C2 fails the same way. continuationStartRetryDelayMs returns 180_000 for a second retry, but when that effect runs, continueRestartedRun walks C2 -> C1 -> X inside `CONTINUATION_LOOP_WINDOW_MS`. chainLength reaches MAX_CONTINUATION_CHAIN = 3 and it declines with `\"Not continuing a run restarted too many times in a row\"`. Failed starts that never reached the provider count as crash-loop evidence, so the documented second retry never happens and the task is settled instead. Before this PR, failed continuations were never continuation sources.",
+    "sources": [
+      10
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RestartContinuation.ts",
+    "line": 265,
+    "title": "A parent's earlier stop blocks continuing the user's later follow-up in the child thread",
+    "body": "The user stops parent run P, which leaves a run_interrupt_request on P, and P is the parent's latest executed run. The user then types in the delegated child thread. recordSubagentFollowup binds the new task with `latestExecutedRun(parent.runs)` as owner (`runId: owner.id` = P), and the fallback `forkedFrom.nodeId` task also has runId P. A restart then cuts the user's run R. continueRestartedRun resolves `taskId = source.delegatedTaskId ?? (forkedFrom?.type === \"node\" ? forkedFrom.nodeId : undefined)`, gets parentRunId = P, sees P's old interrupt request (`turnItems.length > 0`) and returns. recoverDelegatedTask then settles the task, so the user's new work, started after the stop, is never continued. The check does not compare the stop with when the child's work began.",
+    "sources": [
+      11
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RestartContinuation.ts",
+    "line": 276,
+    "title": "Parent-stop check only looks at the task's launching run and misses a Stop on a later parent run",
+    "body": "The check uses `parentRunId = (...subagents...).find((task) => task.id === taskId)?.runId` (the parent run that created the task) and looks for `run_interrupt_request` only there (`turnItemRunIds: [parentRunId]`). A thread Stop fans out to every app-owned child (`stopDelegatedTasks` loops over all `subagents`), but `dispatchThreadStop` writes the interrupt request only on the running target or `latestExecutedRun`. Trigger: parent run P1 launches a background child and completes; the user sends P2 and presses Stop, and a restart cuts the delegated-tasks.stop effect. The child's continuation checks P1, finds no interrupt request, and resumes the child against the user's Stop.",
+    "sources": [
+      12
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RestartContinuation.ts",
+    "line": 277,
+    "title": "A plain parent interrupt (not Stop) cancels its delegated children after a restart",
+    "body": "`run_interrupt_request` is also written by `run.interrupt` without `holdQueue`: by `ThreadManagementService.interruptThread` (MCP `t3_thread_interrupt` without `stop`) and by the queued-command interrupt (`dispatchRunInterrupt({type: \"run.interrupt\", ..., reason})`). Neither enqueues `delegated-tasks.stop`, and the contract says only `stop` mode will 'stop every task it delegated'. If a restart then cuts such a child, `turnItemTypes: [\"run_interrupt_request\"], turnItemRunIds: [parentRunId]` finds the interrupt and returns, and `recoverDelegatedTask` settles the task as cancelled. Before this PR the child continued. The check cannot tell a Stop from a plain interrupt.",
+    "sources": [
+      13
+    ]
+  }
+]

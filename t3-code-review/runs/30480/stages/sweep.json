@@ -1,0 +1,34 @@
+[
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 370,
+    "title": "Retry hint always says `t3 up`, even when the failed run was `t3 connect`",
+    "body": "`connectCommand` (up.ts ~460) calls `setUp({ ...flags, connect: Option.some(true), lan: none, yes: false })`. When the service update fails with an installed service, the new hint is resolved with the hard-coded subcommand \"up\", so `t3 connect --base-dir X` prints `Fix that, then run `t3 up --base-dir X` again.` `restoreServiceEnv` has just undone the new T3 Connect link (the `disconnectCloud` / `setCliDesiredCloudLink` branch). The suggested `t3 up --base-dir X` therefore starts from Connect off. Without a terminal and with the service installed, planRoutes keeps the current routes and does not turn Connect on. With a terminal it asks again with Connect off as the starting point. The original request (`t3 connect` = `t3 up --connect`) is not retried. This differs from [0]: the entry point is the `t3 connect` command and its fixed `up` subcommand, not a dropped flag on `t3 up`.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 370,
+    "title": "Retry hint drops --headless, so retrying the Connect link opens a browser flow",
+    "body": "`baseDirArgs` carries only `--base-dir`. A failed update during `t3 up --base-dir X --connect --headless` (or `t3 connect --headless`) on a headless box rolls back the new link via `restoreServiceEnv`. It then prints `t3 up --base-dir X`. If the user retries with the Connect route, `linkEnvironmentForConnect` runs with `headless: false` and tries the browser sign-in flow, which fails or stalls on a machine with no browser. The trigger is the `--headless` flag rather than a route choice ([0]).",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 370,
+    "title": "Runner-form retry hint drops the pinned version, so `up` installs a different service version",
+    "body": "`resolveHostCliCommand` builds the runner form with `suggestedPackageSpec`, which keeps only `t3`, `t3@nightly` or `t3@preview`. A user who ran `npx t3@<older-version> up --base-dir X` and hit a failed update is told to run `npx t3 up --base-dir X`, which fetches the latest release. For `pair` or `serve` that is harmless. `up` installs the background service from the CLI that runs, so following the hint installs and starts a different version than the one the user pinned. The `newer`/`compareExactServiceVersions` logic then treats the versions differently.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 392,
+    "title": "Hints wrapped in backticks break when the quoted command itself contains backticks",
+    "body": "Both new hints put the resolved command inside backtick delimiters (\"run `${command}` again\", \"Run `${command}` to turn...\"). `resolveHostCliCommand` can produce backticks inside the command. On POSIX, `shellWord` single-quotes a base dir containing a backtick, e.g. '/data/a`b'. On Windows, `powershellWord` escapes `$` and backticks with backticks, e.g. \"C:\\T3`$work\", even for PowerShell users. The closing delimiter becomes ambiguous, and copying the code span up to the next backtick gives a cut-off command with an unclosed quote. The old fixed hints never contained the user's text, so this is new with the change. It differs from [1]/[4]/[8], which are about cmd.exe treating PowerShell escapes literally.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

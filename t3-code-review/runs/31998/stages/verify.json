@@ -1,0 +1,32 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "plausible",
+    "file": "apps/mobile/modules/t3-native-controls/android/src/main/java/expo/modules/t3nativecontrols/T3DpopKeys.kt",
+    "line": 24,
+    "title": "EC AlgorithmParameters may be missing below API 26 while minSdk is 24, breaking DPoP on Android 7.x",
+    "body": "The lazy curve is built with `AlgorithmParameters.getInstance(\"EC\").run { init(ECGenParameterSpec(CURVE)); getParameterSpec(ECParameterSpec::class.java) }`. privateKey() and publicKey() use it, so dpopKeyMatches and signDpop both depend on it. generate() does not, because KeyPairGenerator takes ECGenParameterSpec directly. The app sets `minSdkVersion: 24` (apps/mobile/app.config.ts:428), and T3SecretInputModule.kt notes that minSdk is 24. From memory, and not checked against the documentation page or a device here, Android's AlgorithmParameters reference lists EC as API 26+. If so, on API 24/25 getInstance throws NoSuchAlgorithmException. Existing keys then always fail the check with \"Stored DPoP proof key is invalid.\", and fresh installs store a key whose every proof fails with \"Could not sign DPoP proof.\". Relay and DPoP-authorized requests stop working on Android 7.x, which the previous @noble/curves code supported. Fix: take the ECParameterSpec from a generated key's `(public as ECPublicKey).params`. Confirm it on an API 24/25 emulator or from Android's AlgorithmParameters reference.",
+    "reason": "The dependency on AlgorithmParameters(\"EC\") is in the code; that it is missing on API 24/25 rests on recalled Android docs and needs a device or the reference to confirm."
+  },
+  {
+    "candidate": 1,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "No test stores a short `d`; every fixture uses 32-byte scalars, e.g. `d: \"mzWsJz_1-NerI3_NPtF_hcQhQrXnEITcNEmu5BzaDK4\"`. The mock's leniency changes no test result, so it is only fixture strictness."
+  },
+  {
+    "candidate": 2,
+    "verdict": "confirmed",
+    "file": "apps/mobile/src/features/cloud/dpop.ts",
+    "line": 87,
+    "title": "Relay tests that use the real proof key now hit an unmocked `expo` native module",
+    "body": "dpop.ts now has `import { requireNativeModule } from \"expo\";` and `const nativeDpopKeys = () => requireNativeModule<NativeDpopKeys>(\"T3NativeControls\");`, which generateDpopProofKeyPair calls. managedRelayLayer.test.ts (it calls `signer.thumbprint` through `ManagedRelayLayer.layer(...)`) and remoteRegistration.test.ts (it provides `Dpop.layer` and checks the proofs with verifyDpopProof) mock expo-crypto and expo-secure-store but not `expo`. The vite.config.ts unit project has no global expo mock. The import fails, or the native module lookup does on the first key load, so the thumbprint retry test and the registration tests fail. Only dpop.test.ts got the `vi.mock(\"expo\", ...)` stand-in.",
+    "reason": "The new static import and native call are reachable from existing tests that lack the expo mock."
+  },
+  {
+    "candidate": 3,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "This is only the message wording. `catch: cloudDpopError(\"Stored DPoP proof key is invalid.\")` keeps the original error as `cause`, no caller branches on the message (only tests check it), and behavior is unchanged."
+  }
+]

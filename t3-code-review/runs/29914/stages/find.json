@@ -1,0 +1,18 @@
+[
+  {
+    "file": "apps/server/src/peer/PeerMcpClient.ts",
+    "line": 260,
+    "title": "A late refusal can hide a newer revoked-link failure",
+    "body": "A long-running call can be authorized before the peer revokes the credential, while a subsequent call receives HTTP 401 and records the revoked-link error. If the older call then finishes with a tool refusal, the new success-path recording clears that error even though new calls cannot authenticate. The outcome is keyed only by environment ID, with no attribution to the request or credential lifetime. Successful old calls already have a similar race; this change adds refusals to the set of responses that can incorrectly clear the failure.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/peer/PeerMcpClient.ts",
+    "line": 214,
+    "title": "A response containing both result and error now clears link health",
+    "body": "ToolCallResponse allows both fields to be present, although a JSON-RPC response must contain one or the other. If a broken or incompatible peer returns both, the error branch now records a healthy answer without considering the contradictory result. Previously this response recorded an error. This can mask an invalid peer response as a healthy link.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

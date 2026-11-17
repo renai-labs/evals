@@ -1,0 +1,330 @@
+[
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 74,
+    "title": "A LAN-only flag enables T3 Connect on a new machine",
+    "body": "On a new machine in a cloud-enabled build, `t3 up --lan` sets the unnamed Connect route to true because no service is installed. It therefore downloads the relay client and starts authorization instead of setting up LAN alone. The same applies to `--no-lan`. Route flags are supposed to preserve unnamed routes; the new-machine Connect default should apply to the unflagged choice, not these invocations.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 205,
+    "title": "A declined restart is forgotten on the next run",
+    "body": "For an installed service, the new LAN setting is written before the restart confirmation. If the user declines, the running server keeps its old listener, but status reports the new setting. Running the same `t3 up` command again compares against the already-written file and does not offer or perform a restart. In particular, declining `--no-lan` can leave the server exposed on the network while subsequent status says LAN is off.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 245,
+    "title": "Explicit route flags still prompt for a restart",
+    "body": "In an interactive terminal, `t3 up --lan`, `--no-lan`, or `--connect` prompts for confirmation whenever an installed service needs restarting. The route flags are documented as asking nothing, so an agent or script run in a terminal can block waiting for input despite specifying the route.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 189,
+    "title": "Disabling Connect is skipped when no service is installed",
+    "body": "If Connect was linked for a manually run server but no background service is installed, `t3 up --no-connect` reaches this early return before `disconnectCloud`. It prints that no other device can reach the machine, but the desired link and potentially the live tunnel remain active.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 51,
+    "title": "Publish-only Connect links cannot be disabled by up",
+    "body": "A link created by `t3 connect publish` has desired mode `publish_only`, so `readSetup` reports Connect as false even though the link is enabled. Consequently `t3 status` reports it off and `t3 up --no-connect` never calls `disconnectCloud`, leaving the published link registered and active.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 193,
+    "title": "Running connect again cannot repair a revoked link",
+    "body": "When the relay has revoked an existing managed link, its desired-link secret remains set, so `current.connect` is true. The new `t3 connect` alias skips `linkEnvironmentForConnect`, including its `dropRevokedCloudLink` repair, and does not restart the service. Previously `t3 connect` ran that relink path even when a desired link already existed.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 215,
+    "title": "Manual fallback loses the selected base directory",
+    "body": "On Windows or when service prerequisites fail, `t3 up --base-dir <dir> --connect` stores the link under that base directory but prints only `t3 serve`. Following that instruction starts the default home instead, so it does not use the newly configured identity or projects. The printed command needs to preserve the selected base directory.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 231,
+    "title": "A broken newer service is treated as usable",
+    "body": "If a newer service is installed but not current because its unit, runtime, or startup prerequisites need repair, this branch skips reconciliation regardless of `before.service.current` and its problems. With unchanged routes it neither starts nor repairs the service and prints normal connection instructions, even though the machine may not be reachable. The previous onboarding path explicitly left a newer broken service unchanged without claiming it was ready.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 243,
+    "title": "A handed-off installation is treated as already started",
+    "body": "When installation is invoked from inside the service, `service.install` can return a handed-off plan whose restart is only queued. This sets `started` to true anyway and immediately runs the reachability check for a new Connect link. The old server has not yet restarted to establish that link, and the command can be interrupted or report a failed reachability check instead of reporting the pending handoff.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 257,
+    "title": "A skipped restart is reported as successful",
+    "body": "`BootService.restart` can return `skipped` when the unit is absent or belongs to a different base directory. This branch prints `Restarted the T3 Code service` for every outcome other than `queued`, so a concurrent uninstall or a unit belonging to another home produces a false success and leaves the changed setting unapplied.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 268,
+    "title": "Next steps describe requested routes even when they cannot apply",
+    "body": "If `service.env` sets `T3CODE_HOST`, the server ignores `T3CODE_LAN`, but the final instructions still use the requested `routes`. For example, `t3 up --no-lan` with `T3CODE_HOST=0.0.0.0` warns about the host and then says no other device can reach the machine, although the explicit host still exposes it. The same requested-route output is used after a declined restart or failed background setup.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/cli/service.ts",
+    "line": 50,
+    "title": "Updating LAN can corrupt a multiline environment value",
+    "body": "`NodeUtil.parseEnv`, which the launcher uses, accepts quoted multiline values. The line-by-line rewrite does not track quotes, so a line such as `T3CODE_LAN=secret` inside another variable's quoted value is replaced as though it were an assignment. This changes the unrelated value and, if that line contains its closing quote, can also corrupt parsing of subsequent settings.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 74,
+    "title": "A route flag enables an unnamed T3 Connect route on a new machine",
+    "body": "On a cloud-enabled build with no installed service or existing link, `t3 up --lan` defaults `connect` to true because `keep.connect` treats every new machine as opting into Connect. It therefore installs the relay client and starts authorization instead of leaving the unnamed route off. The flow test misses this because it runs without cloud public configuration.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 189,
+    "title": "Turning Connect off does nothing when there is no service",
+    "body": "If a machine has a manually running T3 Connect server but no background service, `t3 up --no-connect` reaches this early return before `disconnectCloud`. It reports that no other device can reach the machine while the existing link remains enabled.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 193,
+    "title": "The connect alias no longer repairs a revoked link",
+    "body": "After the relay revokes an environment, the desired managed-link secret can remain set alongside the revoked marker. `readSetup` consequently reports Connect as on, so rerunning `t3 connect` skips `linkEnvironmentForConnect` and its `dropRevokedCloudLink` recovery. Previously the bare connect command always ran that recovery, allowing the next start to relink.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 205,
+    "title": "A declined or failed restart is forgotten on the next run",
+    "body": "The new LAN setting and Connect desired state are persisted before the restart. If the user declines the confirmation or the restart fails, a subsequent `t3 up --lan` or `t3 up --connect` reads those persisted values as the current running settings and `needsRestart` returns false. The service can therefore continue using the old configuration indefinitely, including continuing to listen on LAN after `--no-lan`.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 245,
+    "title": "Explicit route flags still prompt before restarting",
+    "body": "With a terminal and an installed service, `t3 up --lan`, `--no-lan`, or a newly enabled `--connect` reaches the restart confirmation because `interactive` only checks `--yes` and TTY state. This violates the advertised no-questions behavior for route flags and can block terminal-driven scripts or agents.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 231,
+    "title": "A newer but broken service is treated as ready",
+    "body": "When a newer installed service is stopped, disabled, or otherwise needs repair, the `newer` branch unconditionally pretends reconciliation succeeded. If routes are unchanged, no restart or fallback is attempted, and the final output presents the routes as available. This reintroduces the previously guarded case of a newer but non-current service being unusable during onboarding.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 234,
+    "title": "Background setup failures no longer get the manual-server fallback",
+    "body": "Only prerequisite and unsupported errors are caught. An install, service-manager command, pending-update, or downgrade-race error now aborts setup without printing the `t3 serve` fallback, although the old onboarding recovery handled those errors. For example, a service-manager activation failure after Connect authorization leaves the user without the instruction needed to start the server manually.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 215,
+    "title": "The manual fallback loses the selected base directory",
+    "body": "When `t3 up --base-dir <dir>` cannot install a service, it saves Connect authorization and settings under that directory but prints plain `t3 serve` or `t3 serve --lan`. Running the suggested command uses the default base directory instead, so it starts a different environment without the configured link or data.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 256,
+    "title": "A skipped service restart is reported as successful",
+    "body": "`BootService.restart` can return `skipped`, for example when the installed unit points at a different base directory. This branch prints `Restarted the T3 Code service` for every outcome other than `queued`, even though no restart occurred and the requested route settings were not applied.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 47,
+    "title": "Route detection ignores settings inherited by the service launcher",
+    "body": "`readSetup` parses only `service.env`, but the launcher starts with its inherited environment and overlays that file. If the service manager supplies `T3CODE_HOST` or `T3CODE_LAN` outside `service.env`, status and restart planning can disagree with the actual listener. In particular, an inherited `T3CODE_HOST` overrides a newly written `T3CODE_LAN=false`, so `t3 up --no-lan` can report LAN off while the service still listens on the network.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 74,
+    "title": "A LAN-only flag enables T3 Connect on a new machine",
+    "body": "On a fresh machine with a cloud-enabled build, `t3 up --lan` sets the unnamed Connect route to true because no service is installed. It then installs the relay client and starts authorization instead of setting up LAN alone. The same happens with `--no-lan`. Route flags are supposed to leave unnamed routes as they are; the existing flow test misses this because its build has no cloud public config.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 245,
+    "title": "Route flags still prompt for a restart",
+    "body": "On a terminal, `t3 up --lan` or `t3 up --no-lan` prompts for confirmation when the setting changes. `interactive` depends only on `--yes` and TTY state, not on whether a route flag was supplied. This contradicts the documented noninteractive behavior of route flags and can block automation that has a TTY.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 205,
+    "title": "A declined or failed restart is forgotten on the next run",
+    "body": "The command saves the new LAN setting before asking to restart. If the user declines, or the restart fails, the running service retains the old setting but the next `t3 up` reads the saved value as its current state and sees no change to restart for. Status also reports the saved setting rather than what the running server uses, potentially saying LAN is off while it remains exposed.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 189,
+    "title": "Cannot disable Connect when no background service is installed",
+    "body": "On Windows, or after a manual-server setup on a machine without a service, `t3 up --no-connect` reaches this early return when LAN is also off. It never calls `disconnectCloud`, so the existing desired link and running tunnel remain enabled even though the output says no other device can reach the machine.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 193,
+    "title": "The connect alias cannot repair a revoked link",
+    "body": "If a managed Connect link has been revoked, its desired-link flag remains set. `t3 connect` now treats that flag as proof Connect is already on and skips `linkEnvironmentForConnect`, including its `dropRevokedCloudLink` repair. Previously `t3 connect` always ran that repair, so rerunning the advertised setup command now leaves the revoked machine unreachable.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 51,
+    "title": "Publish-only links are reported off and cannot be disabled",
+    "body": "A machine configured by the retained `t3 connect publish` subcommand has a desired cloud link in `publish_only` mode. `readSetup` classifies it as Connect off, so `t3 status` misreports it and `t3 up --no-connect` never invokes the disconnect path. The published environment remains registered despite the explicit off request.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 231,
+    "title": "A broken newer service is treated as ready",
+    "body": "When an older CLI finds a newer installed service that is stopped, disabled, or otherwise not current, this branch skips reconciliation solely because its version is newer. If routes did not change, it also skips restart and prints normal setup instructions, although the service is unusable. The previous onboarding flow explicitly avoided reporting a broken newer service as ready.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 215,
+    "title": "The manual fallback loses the selected base directory",
+    "body": "If background setup is unavailable and `t3 up --base-dir <dir>` was used, the printed `t3 serve` command omits `--base-dir`. Running it starts a server with the default state and credentials rather than the environment that was just linked or configured, so Connect and the expected projects can be missing.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 74,
+    "title": "A LAN-only request also enables Connect on a fresh machine",
+    "body": "On a machine without a service or Connect link, `t3 up --lan` sets the unnamed Connect route to true. It consequently downloads the relay client and starts Connect authorization instead of setting up LAN only. This also affects `--no-lan`; the route-flag contract says unnamed routes stay as they are. The flow test does not catch this because its build has no cloud public configuration.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 205,
+    "title": "Persisting settings before restart loses pending changes",
+    "body": "If a user declines the restart, the restart fails, or the process exits after this write, `service.env` already contains the requested LAN setting while the running server still has the old one. A subsequent `t3 up` compares against that saved value and does not restart, and status reports the new value as applied. In particular, `--no-lan` can leave the server exposed on the LAN indefinitely.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 245,
+    "title": "Route flags still prompt for a restart",
+    "body": "With a TTY and an installed service, `t3 up --lan` or `t3 up --no-lan` prompts for restart confirmation whenever the route changes. The documented contract says any route flag asks nothing, so scripts run under a terminal can block awaiting input. The flow tests use non-TTY streams and do not exercise this branch.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 51,
+    "title": "A revoked Connect link is treated as already working",
+    "body": "When the relay has revoked a managed link, the desired-link secret remains set alongside `CLOUD_LINK_REVOKED`. `readSetup` reports Connect on, so `t3 up --connect` and its `t3 connect` alias skip `linkEnvironmentForConnect`, including its `dropRevokedCloudLink` recovery. The command leaves the machine unreachable and reports Connect on; the previous `t3 connect` path always attempted the relink.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 231,
+    "title": "A broken newer service bypasses both repair and fallback",
+    "body": "If a newer installed service is stopped, disabled, or otherwise not current, this branch treats it as unchanged solely because its version is newer. When routes have not changed it neither restarts the service nor prints a manual `serve` fallback, yet proceeds to show the setup and next steps. `BootService.status` explicitly reports these problems through `current` and `problems`; the previous onboarding flow did not treat a newer broken service as ready.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 243,
+    "title": "A handed-off service switch is treated as already started",
+    "body": "When installation is initiated inside the service, `service.install` can return `plan.handedOff`, meaning the separate systemd unit has only been queued. Setting `started` true immediately runs the reachability check against the old or shutting-down server and can report a false failure or success before the new service starts. The existing `formatServiceChange` explicitly describes this result as a handoff.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 215,
+    "title": "Manual fallback drops the selected base directory",
+    "body": "For `t3 up --base-dir <dir>` on Windows or when service prerequisites fail, the printed `t3 serve` command omits `--base-dir`. Running it starts the default environment rather than the one just authorized and configured, so the new Connect link and projects are not available. Paths also need appropriate shell quoting.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 234,
+    "title": "Common service installation failures do not get the manual fallback",
+    "body": "Only prerequisite and unsupported errors are recovered. A service manager command failure, installation error, pending update, or downgrade race propagates instead of printing the matching `t3 serve` command. The removed onboarding recovery handled these error types, so for example a failed systemd activation now leaves a successfully authorized Connect setup without actionable manual-server instructions.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/cli/service.ts",
+    "line": 50,
+    "title": "Updating LAN can modify a multiline environment value",
+    "body": "The line-oriented rewrite treats every line resembling an assignment as a top-level key, but Node's `parseEnv`, which the launcher uses, permits quoted multiline values. For example, a token containing a line `T3CODE_LAN=do-not-touch` is rewritten to `T3CODE_LAN=true` when LAN is enabled, corrupting the token. I reproduced this with `parseEnv` before and after the rewrite.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/cli/service.ts",
+    "line": 81,
+    "title": "Concurrent setup commands can overwrite unrelated service settings",
+    "body": "`writeServiceEnv` reads the entire file and later overwrites it without synchronization or an atomic compare-and-swap. If two `t3 up` or service-install processes overlap, both can read the same old contents and the later write silently discards the other's update, including unrelated settings written in between. The launcher subsequently reads the lost-update result on restart.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 112,
+    "title": "Status hides a stopped or disabled background service",
+    "body": "For an installed service, `formatSetup` prints only `installed` and the version even when `service.problems` reports `service-stopped` or `service-disabled`. Thus `t3 status` can show Connect and LAN on while no background server is running, without directing the user to repair it. The real status implementation explicitly checks both states.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

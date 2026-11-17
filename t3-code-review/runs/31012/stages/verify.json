@@ -1,0 +1,38 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Test-coverage gap only. No wrong behavior is identified, and the three lookups embed the same nodesOwningProviderThreads(threadId) fragment as getThreadRecords. Which cases a suite covers is a test-harness convention."
+  },
+  {
+    "candidate": 1,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Asks for a missing plan-regression assertion. The code works as intended; `INDEXED BY orchestration_v2_projection_provider_threads_owner_idx CROSS JOIN ...` is in place. A missing guard test is test-suite coverage, not a defect."
+  },
+  {
+    "candidate": 2,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Deliberate performance trade-off, stated in the comment `Start from the few owned provider threads; a thread can have a large settled node history.` The same global owner-index scan already runs on main in the recovery read (ProjectionStore.ts:4741-4747), and ProjectionRecovery.test.ts:994-1000 checks its plan. The point lookups are infrequent user actions (approval, run control, rollback), not a hot path. The cost is a one-off subquery of tens of milliseconds, and checking the owner by node ID directly is an optional improvement."
+  },
+  {
+    "candidate": 3,
+    "verdict": "refuted",
+    "same_as": 2,
+    "reason": "Same global owner scan in the point lookups as candidate 2."
+  },
+  {
+    "candidate": 4,
+    "verdict": "refuted",
+    "same_as": 2,
+    "reason": "Same global owner scan in the point lookups as candidate 2."
+  },
+  {
+    "candidate": 5,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "This is a deliberate performance tradeoff, not a correctness bug or an unbounded hot-path stall. The PR comment ('Start from the few owned provider threads; a thread can have a large settled node history.') and the commit message choose the owner-first scan on purpose, and the same INDEXED BY/CROSS JOIN pattern already exists in the recovery read (ProjectionStore.ts:4741-4747). The old subquery was also a linear scan, over every node of the thread. The new one scans only provider threads with an owner, which come from subagents and forks. The reported ~26 ms at 100k owned rows is a modest slowdown in an extreme environment. Checking the owner directly in point lookups would be an optional improvement."
+  }
+]

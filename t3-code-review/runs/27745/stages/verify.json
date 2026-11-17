@@ -1,0 +1,20 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "About which cases the test suite covers (a test-harness concern), not a code defect. The mapping is correct as written: `case \"max20\": return \"Ultra\";`"
+  },
+  {
+    "candidate": 1,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Pre-existing. The output for bare `max` is the same before and after the PR (`case \"max\": case \"maxplan\": case \"max5\": return \"Max\";`). It returned \"Max\" before too, so an Ultra user reported as `max` was already labelled Max. The PR doesn't change or newly reach this; reading rateLimitTier would be a separate improvement."
+  },
+  {
+    "candidate": 2,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Pre-existing. Unmatched spellings like `max_20x` reach the untouched `default: return toTitleCaseWords(subscriptionType!);` and gave the same 'Max 20x' label before the PR. Covering more spellings would be an extension, not a regression."
+  }
+]

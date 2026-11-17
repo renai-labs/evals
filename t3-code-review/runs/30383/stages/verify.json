@@ -1,0 +1,74 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Version skew, not created by this PR. UserCore.bot is an old field, and the same query already required Note.awardEmoji (`nodes { id awardEmoji { nodes { name user { username } } } }` before this PR), which is likely newer. An instance without `bot` would already fail this query on main. The trigger is unverified, as the candidate admits."
+  },
+  {
+    "candidate": 1,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "From knowledge of GitLab (not checked against its source here), GraphQL `bot` maps to User#bot?, which covers only real bot account types (project_bot, support_bot, service_account, etc.). Placeholder, import_user and ghost are internal users but not bots, so `node?.author?.bot === true` does not catch the human stand-ins described. The trigger is speculative."
+  },
+  {
+    "candidate": 2,
+    "verdict": "confirmed",
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestCli.ts",
+    "line": 1134,
+    "title": "Bot logins come only from the first 1,000 GraphQL notes, but review threads can show notes beyond that",
+    "body": "Bot logins are collected only from the GraphQL notes connection, which stops after CONVERSATION_PAGES (10) pages of 100: `return decoded.success.nextCursor === null || input.page >= CONVERSATION_PAGES ? Effect.succeed(collected)`. Review threads come from REST discussionsPage, which pages by discussion (up to 10x100 discussions) and returns every note in each one. On a merge request with more than 1,000 notes, a bot reply after the GraphQL cutoff, from a bot with no earlier note, still appears in reviewThreads. `withBotFlag` does not mark it (`awards.botLogins.has(author.login)` is false), so the Bot comments filter leaves it visible.",
+    "reason": "The GraphQL note cap and the REST discussion paging cover different sets of notes, so some displayed thread comments are never classified."
+  },
+  {
+    "candidate": 3,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Existing behavior: on main, a failure on a later awardsPage page already discarded the reactions collected so far, and recoverRead fell back to empty. The PR adds botLogins to the same pattern without making it worse. Keeping partial results would be hardening."
+  },
+  {
+    "candidate": 4,
+    "verdict": "confirmed",
+    "same_as": 2,
+    "reason": "Same defect as [2]: the 1,000-note GraphQL cap and REST discussion paging disagree, so thread comments go unclassified."
+  },
+  {
+    "candidate": 5,
+    "verdict": "confirmed",
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestCli.ts",
+    "line": 1134,
+    "title": "Bot logins come from at most 1,000 GraphQL notes, but review threads can carry later replies",
+    "body": "awardsPage stops after CONVERSATION_PAGES (10) GraphQL pages of `notes(first: 100)`: `return decoded.success.nextCursor === null || input.page >= CONVERSATION_PAGES ? Effect.succeed(collected) : ...`. discussionsPage pages REST /discussions with per_page=100, which counts discussions rather than notes, and each discussion carries all of its replies. Trigger: a merge request with more than 1,000 notes but at most 1,000 discussions, for example 600 discussions of 2 notes each. The discussions read finishes with truncated=false, and the GraphQL read stops at note 1,000. A bot whose only notes come after note 1,000, such as a reply in an early positioned thread, never enters botLogins. In GitLabPullRequestProvider `awards.botLogins.has(author.login)` is false, so that thread comment has no isBot and the bot-comments filter leaves it visible. Nothing reports that the bot classification was cut short.",
+    "reason": "The note-based GraphQL bound and the discussion-based REST bound differ, so returned thread comments can fall outside bot classification."
+  },
+  {
+    "candidate": 6,
+    "verdict": "confirmed",
+    "same_as": 5,
+    "reason": "Same defect: GraphQL bot lookup capped at 1,000 notes while REST discussions return later replies."
+  },
+  {
+    "candidate": 7,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "recoverRead deliberately degrades optional reads to a fallback. An empty botLogins set just means no GitLab comment is flagged, which matches behavior before this PR (GitLab had no bot flag). The change does not make anything worse."
+  },
+  {
+    "candidate": 8,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Both sides read the same GitLab username field, trimmed: REST `toActor` uses `trimmed(raw?.username)` and the GraphQL decoder uses `trimmed(node?.author?.username)`. Nothing shows the APIs returning different case for the same user, and generated bot usernames (project_<id>_bot_<hash>) are lowercase. The case-insensitive check elsewhere compares the current user against award users, which is a different pair."
+  },
+  {
+    "candidate": 9,
+    "verdict": "refuted",
+    "same_as": 8,
+    "reason": "Same case-sensitivity claim as candidate 8."
+  },
+  {
+    "candidate": 10,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Both sides use the raw GitLab username with the same normalization: GraphQL `trimmed(node?.author?.username)` (gitLabMergeRequestJson.ts:902) and REST `trimmed(raw?.username)` (gitLabMergeRequestJson.ts:215). Both come from the same stored user record, and bot names are generated lowercase (project_N_bot_hex). No trigger exists where the reads differ in case. The case-insensitive precedent at line 863 covers the viewer's username against reaction usernames, not note authors, and its test is synthetic. Lowercasing the bot match would be optional hardening."
+  }
+]

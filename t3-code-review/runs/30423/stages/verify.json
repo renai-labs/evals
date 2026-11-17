@@ -1,0 +1,116 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "confirmed",
+    "file": "packages/source-control-gitlab/src/server/gitLabMergeRequestJson.ts",
+    "line": 87,
+    "title": "Partial or empty diff_refs make the whole merge request detail fail to decode",
+    "body": "The PR adds `diff_refs: Schema.optional(Schema.NullOr(RawDiffRefs))` to RawMergeRequestSchema, and RawDiffRefs requires `base_sha: Schema.String, head_sha: Schema.String, start_sha: Schema.String`. GitLab's MergeRequestDiff#diff_refs only returns nil when both start and base SHAs are missing (`return unless start_commit_sha || base_commit_sha`). Otherwise it builds the object with whatever SHAs exist, and they can be null: find_base_sha returns nil when the branches have no merge base, and head_commit_sha can be missing. A detail response such as `diff_refs: {base_sha: null, start_sha: \"…\", head_sha: \"…\"}`, or an empty object, now fails decodeMergeRequestDetailJson for the whole merge request. Before this PR the field was not in the schema and Struct ignored it, so the merge request decoded fine. The detail view breaks instead of the refs being treated as unavailable.",
+    "reason": "New strict field on the shared merge request schema turns partial or null refs into a failure of the whole decode; this regression is new in the PR."
+  },
+  {
+    "candidate": 1,
+    "verdict": "confirmed",
+    "same_as": 0,
+    "reason": "Same defect: strict RawDiffRefs on RawMergeRequestSchema line 87 rejects the whole merge request."
+  },
+  {
+    "candidate": 2,
+    "verdict": "confirmed",
+    "same_as": 0,
+    "reason": "Same defect: strict RawDiffRefs on RawMergeRequestSchema line 87."
+  },
+  {
+    "candidate": 3,
+    "verdict": "confirmed",
+    "same_as": 0,
+    "reason": "Same defect: strict RawDiffRefs on RawMergeRequestSchema line 87."
+  },
+  {
+    "candidate": 4,
+    "verdict": "plausible",
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestProvider.ts",
+    "line": 101,
+    "title": "Threads created in GitLab's merged-results view may be flagged outdated immediately",
+    "body": "isOutdated compares the thread position's base/start/head SHAs exactly against the merge request's diff_refs, which come from the regular merge_request_diff. In GitLab's merged-results view (diff_head=true), DiffsController serves `@merge_request.merge_head_diff` and each diff file exposes its own `diff_refs`, which are where new comment positions come from. GitLab's CaptureDiffNotePositionService builds merge-ref-head refs (`base_sha: start_sha, start_sha: start_sha, head_sha: merge_ref_head.id`) separately from `merge_request.diff_refs`. A note stored with those refs would never match and would show as outdated right away. Confirm by commenting on a real GitLab merge request in merged-results mode and comparing the discussion position SHAs with the merge request's diff_refs.",
+    "reason": "The mechanism is real in the comparison, but whether GitLab saves new notes with merge-ref-head refs depends on GitLab frontend and server behavior that this code cannot show."
+  },
+  {
+    "candidate": 5,
+    "verdict": "plausible",
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestProvider.ts",
+    "line": 101,
+    "title": "Activity read during GitLab's diff reload marks every surviving thread outdated",
+    "body": "getChangeRequestActivity reads the MR's diff_refs (via mergeRequestDetail) alongside the discussions and flags any thread whose position refs differ: `(thread.baseSha !== current.baseSha || thread.startSha !== current.startSha || thread.headSha !== current.headSha)`. If GitLab exposes the new merge_request_diff (new MR diff_refs) before it finishes rewriting each discussion's position to the new refs, a read in that window marks every live thread outdated. The result is then cached in PullRequestService's activityCache for the detail TTL. Before this PR, isOutdated was always false, so this is a new wrong-result path. To confirm it, check that GitLab's ReloadDiffsService creates the new diff and then updates discussion positions outside one transaction that readers can't see into, so that the API can return new diff_refs together with old note positions.",
+    "reason": "The mechanism is in the PR, but the trigger depends on GitLab's server-side update order and timing, which can't be checked from this repo"
+  },
+  {
+    "candidate": 6,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Deliberate: recoverRead documents that rate-limited, unauthenticated or missing-tool errors must propagate: \"Optional endpoints may lose part of the activity, but an unusable CLI or account must reach the caller so it can report authentication failures and pause a throttled host.\" The existing optional reads (listDiscussions, listReactions) behave the same way. Other failures still fall back to undefined."
+  },
+  {
+    "candidate": 7,
+    "verdict": "refuted",
+    "same_as": 6,
+    "reason": "Same as 6: propagating rate limits is the documented recoverRead policy"
+  },
+  {
+    "candidate": 8,
+    "verdict": "refuted",
+    "same_as": 6,
+    "reason": "Same as 6: propagating rate-limit, auth and missing-tool errors is the documented recoverRead policy"
+  },
+  {
+    "candidate": 9,
+    "verdict": "confirmed",
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestProvider.ts",
+    "line": 350,
+    "title": "Stale cached MR diff_refs misclassify freshly read thread positions after an external push",
+    "body": "The current refs come from the shared detail cache (`mergeRequestDetail(input).pipe(Effect.map((mergeRequest) => mergeRequest.diffRefs))`), which has a TTL of `MERGE_REQUEST_DETAIL_TTL = Duration.minutes(1)`. It is cleared only by T3 writes (`writing`) or by PullRequestService invalidation and refreshAfterTurn (forgetChangeRequestReads), not by a push made outside T3. The cache also stays warm from getChangeRequest and getChangeRequestChecks, which the activity cache does not track. Trigger: the detail is cached at t=0, someone pushes from outside T3 at t=20, and an uncached activity read happens at t=40. listDiscussions returns positions GitLab has already moved to the new diff_refs, while `current` is still the old cached refs. isOutdated then marks every surviving thread outdated, and threads GitLab left on the old diff, whose refs equal the stale ones, show as current. That inverted result is then cached in activityCache.",
+    "reason": "Fresh discussions are compared with refs from the 1-minute detail cache, which outside pushes don't clear, so the outdated flags come out inverted"
+  },
+  {
+    "candidate": 10,
+    "verdict": "confirmed",
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestProvider.ts",
+    "line": 350,
+    "title": "Outdated flag compares freshly fetched discussion positions against diff refs from a 1-minute provider cache",
+    "body": "getChangeRequestActivity fetches discussions fresh (`recoverRead(cli.listDiscussions(input), ...)`) but takes the MR's current diff refs from the provider's shared detail cache: `mergeRequestDetail(input).pipe(Effect.map((mergeRequest) => mergeRequest.diffRefs))`, where `mergeRequestDetail` is `Cache.get(mergeRequestDetails, detailKey(input))` with `MERGE_REQUEST_DETAIL_TTL = Duration.minutes(1)`. The checks poll keeps that entry warm through `getChangeRequestChecks -> mergeRequestDetail(input)`, and only a refresh or a finished turn invalidates it through forgetChangeRequestReads. Trigger: a push from outside T3 Code (a collaborator, CI or the terminal) lands after the detail entry was cached, and an activity read happens within the TTL. Wrong result: discussions whose lines survived carry the new diff's base/start/head SHAs, so `isOutdated(discussions.diffRefsByThreadId.get(thread.id), diffRefs)` (line 368) marks them outdated against the stale refs, and mobile drops them from the diff (`if (thread.isOutdated) continue;`). Threads GitLab left on the old diff match the stale refs and show as current. The service's activityCache then holds the result for 60s, or 10 minutes for merged MRs, beyond the detail cache's mismatch. Before this PR every GitLab thread was `isOutdated: false`. Fix: read the current diff refs fresh, for example with cli.getDiffRefs, alongside the discussions.",
+    "reason": "Fresh discussions are compared against diff refs that can be up to a minute stale, so the outdated flags invert after an external push."
+  },
+  {
+    "candidate": 11,
+    "verdict": "confirmed",
+    "same_as": 10,
+    "reason": "Same stale cached refs vs fresh discussions defect as candidate 10."
+  },
+  {
+    "candidate": 12,
+    "verdict": "confirmed",
+    "same_as": 10,
+    "reason": "Same stale cached refs vs fresh discussions defect as candidate 10."
+  },
+  {
+    "candidate": 13,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Performance only: on a cold provider cache an activity read adds one full detail read (`recoverRead(mergeRequestDetail(input)...)`), which is then cached for a minute. That is bounded and not a hot path, so the performance exclusion applies."
+  },
+  {
+    "candidate": 14,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Pre-existing: on main, decodeDiscussionsJson already returned the position's line with `isOutdated: false`, and PullRequestCodeTab placed threads using only `thread.line !== null && isLineInFileDiff(file, thread.side, thread.line)`, so threads left on an old diff were already drawn at stale lines. The PR does not change `line` or the web placement; it only adds the flag."
+  },
+  {
+    "candidate": 15,
+    "verdict": "confirmed",
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestProvider.ts",
+    "line": 368,
+    "title": "Threads left on a single commit's diff are labelled Outdated as soon as they are created",
+    "body": "Trigger: in a GitLab MR with several commits, a user picks an earlier commit in the Changes tab and comments on a line. GitLab stores that thread's position against the commit's own diff (base_sha/start_sha = the commit's parent, head_sha = the commit), not the MR's diff_refs. decodeDiscussionsJson copies those SHAs into diffRefsByThreadId for every text thread and does not read commit_id, so it cannot tell a commit thread from one on an older version of the diff. The provider then sets `isOutdated: isOutdated(discussions.diffRefsByThreadId.get(thread.id), diffRefs)`, and `thread.headSha !== current.headSha` is true, so the thread is labelled \"Outdated\" in the timeline, summary and code annotations even though nothing changed. GitLab's own DiffNote#active? returns true early for commit notes (recalled from GitLab's source, not checked here). Before this PR isOutdated was always false. Fix: decode the note's commit_id and skip the outdated comparison for commit threads. The candidate's second point (the line uses the commit's numbering on the full MR diff) is a separate problem that already existed and is not counted here.",
+    "reason": "The new SHA comparison ignores that commit-specific positions never carry the MR diff_refs, so these threads are marked outdated at once."
+  }
+]

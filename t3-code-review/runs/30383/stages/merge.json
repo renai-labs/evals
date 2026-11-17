@@ -1,0 +1,12 @@
+[
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestCli.ts",
+    "line": 1134,
+    "title": "Bot logins come only from the first 1,000 GraphQL notes, so later bot replies in review threads are not flagged",
+    "body": "Bot logins are collected only from the GraphQL `notes(first: 100)` connection in awardsPage. That read stops after CONVERSATION_PAGES (10) pages: `return decoded.success.nextCursor === null || input.page >= CONVERSATION_PAGES ? Effect.succeed(collected) : awardsPage(...)`. Review threads come from REST discussionsPage, which pages by discussion (per_page=100, up to 10 pages) and returns every note in each discussion. Trigger: a merge request with more than 1,000 notes but at most 1,000 discussions, for example 600 discussions of 2 notes each. The discussions read finishes with truncated=false, but the GraphQL read stops at note 1,000. A bot whose only notes come after that cutoff, such as a reply in an early positioned thread, never enters botLogins. In GitLabPullRequestProvider, `withBotFlag` checks `awards.botLogins.has(author.login)`, which is false, so that thread comment gets no isBot and the Bot comments filter leaves it visible. Nothing reports that the bot classification was cut short.",
+    "sources": [
+      0,
+      1
+    ]
+  }
+]

@@ -1,0 +1,28 @@
+{
+  "settings": {
+    "finder": "ren-codex/openai/gpt-6.1-terra#high",
+    "sweeper": "ren/anthropic/claude-opus-5-5#high",
+    "verifier": "ren/anthropic/claude-opus-5-5#high",
+    "merger": "ren/anthropic/claude-opus-5-5#high",
+    "groupSize": 5,
+    "verifiersAtOnce": 10,
+    "historyCutoff": "2026-10-27"
+  },
+  "seconds": 580,
+  "sessions": 9,
+  "tokens": {
+    "input": 261661,
+    "output": 62947,
+    "cached": 5194398
+  },
+  "cost": 2.11,
+  "candidates": 14,
+  "leaks": [],
+  "refused": [],
+  "errors": [],
+  "mergedAgain": {
+    "at": "2026-11-17T12:46:32.394Z",
+    "model": "gateway/anthropic/claude-opus-5-5#high",
+    "findingsBefore": 5
+  }
+}

@@ -1,0 +1,12 @@
+[
+  {
+    "file": "apps/web/src/components/chat/ComposerPrimaryActions.tsx",
+    "line": 188,
+    "title": "Dictation controls remount when the primary action switches branches, resetting the recording timer",
+    "body": "The PR moves the footer's dictation controls (`children`) into every return branch of ComposerPrimaryActions. Each branch puts them under a different parent: the pending-action `<div className={cn(\"flex items-center justify-end\", ...)}>` (`{children}` at line 188), unkeyed fragments in the Refine, Implement, stop and plain-submit branches (`return (<>{children}{submit}</>)` at line 382, also lines 219/234/284), and the `<div data-chat-composer-compact-send=\"true\" ...>` (line 389, `{children}` at line 419). When the component switches branches during a recording, the parent element type changes, so React unmounts and remounts the recording pill, the mic button and VoiceInputSetup.\n\nTriggers: (1) the agent emits a user-input request while the user is dictating, so `pendingPrimaryAction` becomes non-null; (2) the resume-compaction offer appears or disappears mid-recording. `voiceInputActive` makes `hasSendableContent` true, so `compactTokens` follows `compactBeforeSendTokens`. ChatView recomputes `resumeCompactionTokens` every minute via `shouldOfferResumeCompaction({... now: `${nowMinute}:00.000Z`})`, so when the prompt cache TTL expires it goes from null to a number. The branch switches from the fragment to the compact-send div.\n\nWrong result: RecordingStatus keeps its timer in local state (`const [elapsedSeconds, setElapsedSeconds] = useState(0)` and `const startedAt = Date.now();` in a mount-only effect). After the remount, the elapsed display jumps back to 0:00 while the same recording continues, so the elapsed/limit readout understates how long the user has recorded. Before this PR, `{props.children}` was a fixed sibling in ComposerFooterPrimaryActions outside these branches and stayed mounted. Fix: render `children` once, in a position that doesn't change across branches (for example, back in the parent, or as one stable wrapper around all branches).",
+    "sources": [
+      0,
+      1
+    ]
+  }
+]

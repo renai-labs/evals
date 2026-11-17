@@ -1,0 +1,194 @@
+[
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 13153,
+    "title": "Persist retry scheduling with the failed run",
+    "body": "If the server exits after the failed run is committed but before this asynchronous run-update handler enqueues its retry, the retry is lost. On startup, the run-update stream starts after the latest persisted sequence, and restartContinuationRun does not select failed runs. Thus neither the retry nor its delegated-task hold is recovered.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 13153,
+    "title": "Stop can arrive before the retry exists",
+    "body": "A user can stop the thread after the continuation failure commits but before this handler acquires the thread lock. holdStoppedThread marks a failed run stopped only when awaitsRestartContinuation already finds an outbox effect. The subsequent handler then schedules the retry without checking for a stop, so the continuation can start despite the user's Stop.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 2220,
+    "title": "Delayed retries block newer effects on the thread",
+    "body": "The retry is inserted as a pending effect with a future availableAt. EffectOutbox's normal claim predicate blocks later non-title effects behind any earlier pending effect on the same thread, even when it is not yet available. If a user sends a new message during backoff, its provider-turn.start can therefore wait one or three minutes; only then does the retry notice the newer run and stand down.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 2248,
+    "title": "A later completion releases work held by an earlier Stop",
+    "body": "This checks only whether the run that just completed was stopped, not why each queued run was held. For example, Stop can hold an agent message, then a scheduled run can start independently and complete without an interrupt request. Its completion clears queueHeld on the stopped message and starts it, despite the earlier Stop. The added test covers a completion with its own stop request, but not a later independent completion.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RestartContinuation.ts",
+    "line": 271,
+    "title": "A stopped grandparent does not prevent grandchild recovery",
+    "body": "For a nested delegation, if the grandparent's Stop commits but its recursive delegated-tasks.stop effect is cut by restart, the intermediate parent's run has no interrupt request yet. The grandchild checks only that immediate parent, so it can resume even though the ancestor's Stop was intended to stop the whole subtree. The delayed recursive fan-out may eventually stop it, but it can run in the meantime.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 13153,
+    "title": "Persist retry intent with the failed run",
+    "body": "If the server exits after the failed run commits but before this asynchronous run-update handler writes the retry effect, the retry is lost. On startup the handler explicitly skips historical terminal events, and restartContinuationRun does not select failed runs, so recovery does not reconstruct the missing effect. A delegated child can instead be finalized with the transient failure.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 10442,
+    "title": "Honor Stop before the retry effect has been scheduled",
+    "body": "A Stop can acquire the thread lock after a continuation's failure commits but before the run-update reactor schedules its retry. At that point awaitsRestartContinuation is false, so Stop writes no interrupt marker for the failed run. The reactor can then schedule the retry, and the continuation starts despite Stop. The added test waits until the queue is held, which also waits until after retry scheduling and misses this ordering.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RestartContinuation.ts",
+    "line": 271,
+    "title": "Serialize the parent-stop check with starting the child",
+    "body": "The parent can commit Stop after this read finds no interrupt request but before the child continuation dispatches. Restart continuations are excluded from mayStartSubagentFollowup, so dispatch does not acquire the parent lock or repeat this check. The child can therefore start after its parent's Stop; the stop fan-out may reach it only later.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RestartContinuation.ts",
+    "line": 280,
+    "title": "Settle a stopped parent’s retrying child as cancelled",
+    "body": "If a child's continuation has already failed and is waiting for its retry when the parent is stopped, this branch declines the retry, but recoverDelegatedTask finalizes the latest child run using its failed outcome. The parent task is consequently reported as failed rather than cancelled. The added parent-stop test covers a restart-cancelled source, not a failed retry source.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 2243,
+    "title": "Do not release holds owned by a later Stop",
+    "body": "Run-update handling is asynchronous. If a completed run's event is delayed while a newer run starts and the user stops it, this handler checks only the earlier completed run for an interrupt and then releases all held agent and scheduled messages. Those messages can start despite the later Stop that held them. The existing limit-recovery release path explicitly checks that its run still owns the queue; this new path has no equivalent check.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 13153,
+    "title": "Prevent other completion paths from racing retry scheduling",
+    "body": "A failed child run is committed before this reactor creates its pending retry effect. The separate subagent/background-work event stream and delegated-task recovery can call finalizeAppOwnedSubagent during that gap. Since childAwaitsRestartContinuation sees no effect yet, they can publish the transient failure to the parent before this handler schedules a retry, defeating the intended open-task guard.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 13153,
+    "title": "A crash before the terminal-event reactor runs loses the retry",
+    "body": "The failed run is committed before handleRunUpdate enqueues its retry. If the server exits in that interval, startup deliberately skips historical terminal events, and restartContinuationRun rejects failed runs. No pending retry exists to recover, so the continuation is never retried; a delegated task can also be settled with the transient failure. The retry needs durable recovery across the failure-to-enqueue gap.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 2222,
+    "title": "A delayed retry blocks later work on the thread",
+    "body": "The retry is inserted as a pending effect with a future availableAt, but EffectOutbox's per-thread ordering blocks every later non-title effect behind an earlier pending effect, even before it is eligible. If a user sends a new message or stops during the one- or three-minute backoff, its provider start, interrupt, or delegated-stop effects wait behind the retry. Marking the failed source stopped does not remove that pending effect, so even a retry that will decline still delays subsequent work.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 13153,
+    "title": "A child can be finalized before its retry is enqueued",
+    "body": "The retry is scheduled by an asynchronous run-update subscriber, not in the transaction that records the failed run. The separate provider-thread/subagent subscriber can run finalizeAppOwnedSubagent after the failure is projected but before this subscriber inserts the effect. childAwaitsRestartContinuation then finds no pending effect and can deliver the transient failure to the parent, even though this handler subsequently schedules a retry.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 2245,
+    "title": "An older completion can release holds created by a later Stop",
+    "body": "Run updates are processed asynchronously. If a run completes, another run starts and the user stops it before the older completion is handled, releaseUnattendedHolds checks only for an interrupt on the older completed run. It then clears queueHeld on unattended messages that the later Stop just held, allowing them to run despite that Stop.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 10444,
+    "title": "Stopping a failed child during backoff still reports failure to its parent",
+    "body": "For a failed continuation, markStoppedRun adds an interrupt-request item but leaves the run's status as failed. When the pending retry eventually declines because of that item, delegated recovery computes the task outcome from runOutcome(resultRun), which remains failed. Thus stopping a child during backoff cancels the retry but reports the transient start error as the child's final failure rather than a stopped outcome.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 13153,
+    "title": "Persist the retry with the failure, not in a later event reaction",
+    "body": "If the process exits after the failed run is committed but before handleRunUpdate enqueues its retry, the retry is lost. The reactor subscribes only after the latest sequence on startup and does not replay historical terminal events, while runtime recovery selects live runs rather than this already-failed run. A delegated child can consequently be settled as failed without the promised retries.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 10442,
+    "title": "Stop can arrive before the failure reactor creates the retry",
+    "body": "A continuation can commit its failed status, then receive thread.stop before the asynchronous run-update reactor acquires the thread lock. At that point awaitsRestartContinuation is false, so Stop writes no interrupt request for the failed run. The reactor subsequently schedules the retry and it can start after the user stopped the thread. The test waits until the reactor has held the queue before issuing Stop, so it does not cover this ordering.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 2219,
+    "title": "Backoff blocks later effects on the same thread",
+    "body": "A pending continuation retry is inserted into the ordinary per-thread effect lane with an availableAt one or three minutes in the future. EffectOutbox.claimableCandidatePredicate blocks later effects behind any earlier pending effect, even when it is not yet available. Thus a user message sent during backoff can be recorded as starting but its provider start, and other later thread effects, cannot execute until the backoff expires. The recovery-only exclusion does not apply to the normal worker.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RestartContinuation.ts",
+    "line": 271,
+    "title": "Serialize the parent-stop check with starting the child",
+    "body": "The parent stop check and the later child message.dispatch are separate operations without the parent dispatch lock. If the parent Stop commits after this read but before the continuation dispatch, the child still starts even though its owning run is stopped. Restart continuation dispatch is explicitly excluded from mayStartSubagentFollowup's parent-lock path, and the child-side continuation guard checks only the child's stop marker.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RestartContinuation.ts",
+    "line": 280,
+    "title": "A parent stop during retry backoff settles the child as failed",
+    "body": "If a delegated continuation has already failed to start and its retry is pending when the parent is stopped, this check declines the retry, but recoverDelegatedTask derives the task outcome from the failed child run. Unlike the test's restart-cancelled source, that run has status failed, so the task is finalized as failed rather than cancelled if the parent's stop fan-out has not already settled it. The transient start error is reported as the outcome of work the parent stopped.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 2251,
+    "title": "Do not release worktree-protection holds after an unrelated success",
+    "body": "A failed worktree preparation holds queued runs specifically to prevent them from running in the project checkout. If an unattended run later starts past that queue and completes while the worktree is still absent, releaseUnattendedHolds clears those holds solely based on message origin. startNextQueuedRun's worktreeMissing check only examines the just-ended run, so the formerly protected agent or scheduled message can then run in the project checkout. The existing client-message release path explicitly checks worktreeSetupUnresolved; this new path does not.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 2247,
+    "title": "A later completion can undo a user's earlier stop hold",
+    "body": "Stop holds queued unattended messages as well as user messages. If a later automatic run starts past that held queue and completes without its own interrupt request, this check sees no stop on the completed run and releases all held unattended messages, including messages held by the earlier Stop. Those messages can execute without the user resuming them; checking only the completed run loses the reason and lifetime of the existing holds.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 13153,
+    "title": "Another child-settlement path can observe failure before the retry is pending",
+    "body": "The failed run is committed before the run-update reactor enqueues the retry. A concurrent provider-thread or subagent settlement event is handled by a separate stream that calls finalizeAppOwnedSubagent under the parent lock. If that stream observes the failed child during this window, childAwaitsRestartContinuation finds no outbox effect and the parent task can be finalized and delivered as failed before the retry is scheduled. Scheduling first inside handleRunUpdate does not serialize this other settlement path.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

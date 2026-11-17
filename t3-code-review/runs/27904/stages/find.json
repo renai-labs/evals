@@ -1,0 +1,98 @@
+[
+  {
+    "file": "packages/shared/src/observability.ts",
+    "line": 545,
+    "title": "Percent-encoded credential parameter names bypass redaction",
+    "body": "A valid request such as `/ws?ws%54icket=secret&%64pop=proof` is accepted by the authentication code because URLSearchParams decodes the names to `wsTicket` and `dpop`. The trace URL preserves their encoded spelling, however, so this literal-name regex leaves both values in `url.full` and `url.query` for the local trace and OTLP delegate. I checked that the URL parser returns both credentials while the replacement leaves the URL unchanged.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/config.ts",
+    "line": 199,
+    "title": "Continue serving with exposed state when chmod fails",
+    "body": "If the state directory is writable through group permissions but owned by another account, the server can create its directories and files but cannot chmod the state directory. The error is reduced to a warning and startup continues, leaving the database and historical traces accessible to the other accounts despite the intended owner-only protection.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/config.ts",
+    "line": 179,
+    "title": "Restrict an existing state directory before creating its children",
+    "body": "On an upgrade, the existing state directory can already be world-readable and contain the database and old traces with credentials. This code waits for all eleven concurrent directory operations to finish before chmod runs, leaving those files accessible during that interval on every startup; another local process can open them before the restriction is applied and retain access afterward.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "packages/shared/src/observability.ts",
+    "line": 545,
+    "title": "Percent-encoded parameter names bypass credential redaction",
+    "body": "A WebSocket request such as `/ws?%77sTicket=secret&%64pop=proof` is accepted by authentication because URLSearchParams decodes the parameter names, but the redaction regex matches only their literal spellings. Both credentials remain in `url.full` and `url.query` in the local trace and OTLP export. I verified that URLSearchParams reads the encoded ticket while the replacement leaves the URL unchanged.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/config.ts",
+    "line": 181,
+    "title": "Create the state directory privately before creating its children",
+    "body": "On a fresh installation with a permissive umask, recursive mkdir creates `stateDir` with permissions such as 0755, and the concurrent child-directory operations run before chmod. Another local user can access files placed there during that window; on a restart with an existing permissive directory, they can open existing database or trace files before chmod runs and retain those open descriptors afterwards. Creating or restricting the state directory before the parallel operations would close this window.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/config.ts",
+    "line": 199,
+    "title": "Do not continue silently with an unrestricted state directory",
+    "body": "If the state directory is writable but owned by another account, POSIX chmod can fail even though the server can create and update files there. This catch only logs a warning and startup continues, leaving existing and future traces, logs, and database files accessible through the directory's original permissions. The new owner-only guard therefore does not hold for that supported filesystem configuration.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/shared/src/observability.ts",
+    "line": 545,
+    "title": "Percent-encoded credential names bypass redaction",
+    "body": "A client can connect using `/ws?%77sTicket=<ticket>&%64pop=<proof>`. Authentication parses the URL with `URL.searchParams`, which decodes those names and accepts them as `wsTicket` and `dpop`, but the regex matches neither encoded name. The request span therefore records and exports both credentials unchanged. A Node reproduction confirmed that `searchParams` reads both values while this replacement leaves the URL unchanged.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/config.ts",
+    "line": 199,
+    "title": "Continue serving when state-directory restriction fails",
+    "body": "If the state directory is writable through group permissions but owned by another account, `chmod` can fail with EPERM while the process can still use the directory. The catch only logs a warning, so startup continues with the database and historical traces accessible to other accounts, contrary to the owner-only protection this change intends.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/config.ts",
+    "line": 197,
+    "title": "Custom trace files remain outside the protected directory",
+    "body": "When `T3CODE_TRACE_FILE` points outside `stateDir`, restricting `stateDir` does not protect that trace file or its rotated backups. In particular, an existing custom trace can still contain the reusable tickets recorded before this update and remain readable to other local users after restart. The CLI explicitly supports this override and creates its parent separately.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/shared/src/observability.ts",
+    "line": 545,
+    "title": "Percent-encoded parameter names bypass redaction",
+    "body": "A client can connect with `?w%73Ticket=<ticket>` or `?dp%6Fp=<proof>`. Authentication uses URLSearchParams, which decodes those names and accepts the credentials, but the regular expression matches only their literal spellings. Effect's URL tracing preserves the encoded spelling, so the usable ticket or proof is still recorded locally and exported.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "packages/shared/src/observability.ts",
+    "line": 611,
+    "title": "Failed request span exits can still contain the ticket",
+    "body": "Redaction applies only to span attributes. If a ticket-bearing request receives a 5xx response, Effect's HTTP middleware can end the span with a ResponseError whose message includes the request URL. Effect's default URL-redacted names do not include wsTicket or dpop, and LocalFileSpan.end forwards and serializes that failure unchanged. The credential can therefore appear in the local span exit or exported exception even though url.full is redacted.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/config.ts",
+    "line": 199,
+    "title": "Continue with exposed state when chmod fails",
+    "body": "If an existing state directory is writable but owned by another user, such as a group-writable directory provisioned by a container host, chmod can fail with EPERM while the server can still write its database and traces. This handler only logs a warning and continues, leaving existing and newly written state accessible under the old permissions despite the intended owner-only protection.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

@@ -1,0 +1,10 @@
+[
+  {
+    "file": "packages/shared/src/observability.ts",
+    "line": 616,
+    "title": "Span events (log-derived) bypass redaction; ticket URLs in logged causes still reach trace file and OTLP",
+    "body": "Redaction is applied only in LocalFileSpan.attribute; LocalFileSpan.event stores and forwards event attributes unchanged. Effect's default tracerLogger turns every Effect.log* inside a span into span.event(message, attrs) with attrs['effect.cause'] = causePretty(cause). With logWebSocketEvents enabled (default when devUrl is set, or T3CODE_LOG_WS_EVENTS), HttpRouter.serve installs HttpMiddleware.logger inside HttpMiddleware.tracer (HttpEffect: tracer(middleware(app))), and on a failed exit it logs cause.value inside the server request span. HttpServerError reasons (RequestParseError, RouteNotFound, ResponseError, etc.) format their message as `${method} ${UrlParams.redactUrl(request.url)}`, which uses only Effect's default redacted names (AWSAccessKeyId, Signature, sig, X-Goog-Signature), so wsTicket/dpop survive. Example: a reverse proxy that drops the Upgrade header forwards GET /ws?wsTicket=...; request.upgrade fails with RequestParseError('not an upgradeable ServerRequest'); the response is a 400, so the span exit is success (not the 5xx case in [10)], but the logger records an event whose effect.cause contains 'GET /ws?wsTicket=<live ticket>&...'. That event is written to server.trace.ndjson and exported to the OTLP delegate unredacted, as is the same message in the server log and OTLP logs. Fix: redact event attributes too, or add wsTicket/dpop to UrlParams.CurrentRedactedNames in httpObservability.layer so Effect redacts them everywhere (spans, errors, logs).",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

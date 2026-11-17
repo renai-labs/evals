@@ -1,0 +1,26 @@
+[
+  {
+    "file": "apps/server/src/provider/ClaudeProvider.ts",
+    "line": 93,
+    "title": "Bare `max` subscriptionType (what the Claude CLI actually reports for both tiers) now labels Ultra users as the lower 'Max' tier",
+    "body": "Trigger: an Ultra (former Max 20x) user signed in through Claude Code OAuth. To my knowledge the CLI reports `account.subscriptionType` as plain `max` for both old tiers, and the tier exists only in a separate rateLimitTier field (`default_claude_max_5x` / `default_claude_max_20x`). The probe at ClaudeProvider.ts:373-384 reads only subscriptionType and never the tier. Before this PR, 'Max' was the family name, so 'Claude Max Subscription' was right for every Max user. After the rename, 'Max' means only the lower tier (5x), so Ultra users are shown 'Claude Max Subscription': the wrong plan in provider settings (providerStatus.ts / ProviderInstanceCard via auth.label) and in usage-limit account cards (packages/shared/src/usageLimits.ts:326 and :813, `plan: provider.auth.label`). The `max5`/`max20`/`claude_max_20x_subscription` cases that the PR renamed are probably never hit in practice, so the PR's fix doesn't reach the real input. The same applies to `maxplan` and `claude_max_subscription`. I could not confirm against the CLI because it isn't installed here; the SDK types declare `subscriptionType?: string`. Safer choices: a neutral label for a bare max, or reading the rate-limit tier.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/provider/ClaudeProvider.ts",
+    "line": 107,
+    "title": "Tier spellings not matched exactly (max_20x, max20x, claude_max_20x, max_5x) still show the stale 'Max 20x' / 'Max 5x' names",
+    "body": "Normalization only lowercases and removes spaces, underscores and hyphens, then the switch matches exact strings. `max20` and `max5` are handled, but `max_20x` normalizes to `max20x`, which matches nothing. It goes through the default branch, toTitleCaseWords('max_20x') = 'Max 20x', and formatClaudeSubscriptionAuthLabel outputs 'Claude Max 20x Subscription'. In the same way, `claude_max_20x` gives 'Claude Max 20x Subscription', `max_5x` gives 'Claude Max 5x Subscription', and the rate-limit-tier style `default_claude_max_20x` gives 'Claude Default Claude Max 20x Subscription'. So the old names still show for formats next to the ones the PR handled, which defeats its goal. Matching `max20x`/`claudemax20x`/`max5x`/`claudemax5x` (or a pattern on `max.*20`) would cover them.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/provider/ClaudeProvider.ts",
+    "line": 80,
+    "title": "Plan-label mapping changed with no test; the validation tests listed in the PR don't exercise these cases",
+    "body": "No test anywhere passes a Max-family subscriptionType. Searching for `subscriptionType: \"max` / `claude_max` finds nothing; ProviderInstanceRegistry.test.ts only uses `pro`, and ProviderRegistry.test.ts uses undefined. So the renamed values (and the fall-through ordering in the switch, where `claudemaxsubscription` and `max` now fall into the 5x case) are unverified. A later edit that reorders the cases, or a regression back to the old strings, would pass CI. A row in an existing ClaudeProvider status test that asserts auth.label for max5/max20/max would cover it.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

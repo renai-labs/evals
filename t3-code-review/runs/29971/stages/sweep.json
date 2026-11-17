@@ -1,0 +1,10 @@
+[
+  {
+    "file": "packages/shared/src/t3McpToolPresentation.ts",
+    "line": 384,
+    "title": "Tool-name cache also lives in the long-running server process, shared across all threads and providers",
+    "body": "The PR presents the cache as a client timeline optimization, but resolveT3McpToolName also runs in the server and desktop host process: resolveT3McpToolId is called from provider-acp/src/server/adapter.ts:3995, provider-opencode/src/server/toolItems.ts:16, shared/src/orchestrationV2PendingBackgroundWork.ts:73 and shared/src/toolOutput.ts:189, and resolveT3McpToolDefinition from provider-core/src/server/mcpToolPresentation.ts:41. The module-level Map therefore lasts as long as the server, across every environment, thread and provider session, keeping every distinct tool name a provider reports (including names that are not T3 tools) until it reaches 10,000 and is cleared all at once. Trigger: a long-running `npx t3` or desktop host serving many sessions with many distinct MCP server.tool names. Result: memory that lives for the whole server process and an occasional full clear, a cost the PR's client-only benchmarks do not cover. Server inputs are usually short names, so the impact is likely small.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

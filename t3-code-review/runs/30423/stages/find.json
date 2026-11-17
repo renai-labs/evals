@@ -1,0 +1,90 @@
+[
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestProvider.ts",
+    "line": 350,
+    "title": "Cached diff refs can misclassify threads after an external push",
+    "body": "If the MR detail was cached before a push and activity is read again within the one-minute TTL, discussions contain positions from the new diff but the comparison uses the old cached refs. Threads GitLab moved to the new diff are marked outdated, while threads left on the old diff can appear current. A push outside T3 Code does not invoke the cache invalidation.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/gitLabMergeRequestJson.ts",
+    "line": 87,
+    "title": "An empty diff_refs object rejects the entire merge request",
+    "body": "GitLab can return empty diff refs while it computes a newly created MR's diff asynchronously. The new schema accepts null or a complete three-string object, but not an empty object. Consequently, detail decoding fails instead of treating refs as unavailable; because the same schema decodes list entries, the MR can also disappear from listings until its refs are populated.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestProvider.ts",
+    "line": 350,
+    "title": "Cached detail and fresh discussions can describe different diffs",
+    "body": "If a push occurs after the detail was cached but before activity is read, the discussions contain positions from the new diff while the comparison uses the old cached refs. Threads whose lines survived are marked outdated, while a thread left on the old diff can be marked current. The resulting activity is itself cached, so the incorrect classification can persist beyond the detail cache's expiration.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/gitLabMergeRequestJson.ts",
+    "line": 87,
+    "title": "Incomplete diff refs make the entire merge request unreadable",
+    "body": "When GitLab returns an empty or partially populated diff_refs object while preparing a merge request, RawDiffRefs requires all three strings and rejects the entire detail response rather than treating refs as unavailable. This also affects the shared list decoder, which skips that merge request entirely. Before this change the field was ignored, so the rest of the merge request remained readable.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestProvider.ts",
+    "line": 349,
+    "title": "A failed optional detail read can fail all activity",
+    "body": "If the new detail request alone returns a rate-limit, authentication, or missing-tool error, recoverRead propagates it instead of falling back to undefined. Consequently comments, commits, and discussions that were successfully fetched are all lost, contrary to the stated fallback for a failed detail read. This can occur on an uncached activity read even when the other endpoints succeeded.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestProvider.ts",
+    "line": 350,
+    "title": "Fresh discussion positions can be compared against stale cached refs",
+    "body": "If a push arrives after the detail has been cached but before the next activity read, listDiscussions fetches positions on the new diff while mergeRequestDetail can return the previous diff's refs for up to a minute. Surviving current threads are then marked outdated, while threads left on the old diff can be marked current. The activity result has its own cache, so the incorrect classification can persist beyond the detail-cache mismatch. On mobile, falsely outdated threads are also omitted from the diff.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/gitLabMergeRequestJson.ts",
+    "line": 87,
+    "title": "Unavailable diff refs can invalidate the entire merge request",
+    "body": "GitLab can return an empty diff_refs object while a newly created merge request's diff is being prepared. The new field uses a schema requiring all three strings, so that response now fails the whole merge-request decoder instead of treating refs as unavailable. This breaks detail reads and other callers of the shared merge-request schema, rather than merely leaving thread status unchanged. A focused decoder test with diff_refs: {} failed on this commit.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestProvider.ts",
+    "line": 349,
+    "title": "A rate-limited optional detail read fails the whole activity",
+    "body": "If the new detail request receives a rate-limit error while the notes, commits, discussions and reactions requests succeed, recoverRead propagates that error instead of using undefined. Effect.all therefore discards the otherwise available activity and returns a rate-limit failure. The PR specifies that a failed detail read should leave threads current; this also adds a new failure path to activity reads that previously did not need the detail endpoint.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestProvider.ts",
+    "line": 350,
+    "title": "Compare fresh discussions against fresh merge request refs",
+    "body": "If an external push lands while the one-minute detail cache still contains the previous diff refs, discussions are fetched fresh but compared with the old refs. Threads whose lines survive and move onto the new diff are marked outdated, while threads left behind on the old diff are marked current. On mobile, the incorrectly outdated threads are also omitted from the diff. The cached detail and fresh discussions do not necessarily describe the same diff.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/gitLabMergeRequestJson.ts",
+    "line": 87,
+    "title": "Accept incomplete diff refs without rejecting the merge request",
+    "body": "GitLab can return an empty diff_refs object while it prepares a newly created merge request. RawDiffRefs requires all three strings, so this now rejects the entire detail response instead of treating refs as unavailable. Because the field was added to the shared merge request schema, a list response containing such an MR can also skip that MR. Before this change the unrecognized field did not affect decoding.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestProvider.ts",
+    "line": 349,
+    "title": "Do not let the optional refs read discard successful activity",
+    "body": "If notes, commits, discussions, and reactions succeed but the newly added detail request is rate-limited, unauthenticated, or fails because the CLI becomes unavailable, recoverRead propagates that error and Effect.all fails the entire activity read. The stated fallback is to keep threads current when detail cannot be read; instead all successfully retrieved activity disappears. This is especially relevant when activity is read independently and the detail cache is cold.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

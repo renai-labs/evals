@@ -1,0 +1,114 @@
+[
+  {
+    "file": "packages/source-control-core/src/server/discovery.ts",
+    "line": 301,
+    "title": "A stalled host makes the retry discard a valid sign-in",
+    "body": "If the default host is signed out, another host is signed in, and any configured host stalls, `glab auth status --all` can exceed the five-second process timeout. The process runner treats that as an error rather than returning partial output, so `runAuth` produces `unknown` and this line restores the original unauthenticated result. GitLab remains disabled even if glab had already printed the signed-in host.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabSourceControlProvider.ts",
+    "line": 153,
+    "title": "Enabling GitLab from another host does not route repository operations to it",
+    "body": "With a signed-out default host and a signed-in secondary host, the retry now enables GitLab publish and repository lookup, but those operations do not receive the discovered host. `GitLabCli.createRepository` and `getRepositoryCloneUrls` call `glab api` without `--hostname`, so outside a repository with a matching remote they still target the signed-out default host and fail. If the default has usable credentials despite the status failure, they could instead act on a different host from the one discovery reported.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "packages/source-control-core/src/server/discovery.ts",
+    "line": 283,
+    "title": "The all-host retry can truncate the only signed-in host",
+    "body": "The retry uses the same 8,000-byte output cap as the single-host probe. With enough configured hosts or sufficiently long host error messages, `glab auth status --all` can print more than that before reaching a signed-in host. The output is truncated, the parser cannot see that sign-in, and discovery retains the default host's unauthenticated result.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabSourceControlProvider.ts",
+    "line": 153,
+    "title": "The newly enabled publish flow still targets the signed-out default host",
+    "body": "When the default glab host is signed out and another host is signed in, discovery now reports the other host as authenticated and the publish UI displays that host. But GitLabCli.createRepository runs `glab api` without `--hostname`, and the publish request does not carry the discovered host. glab therefore uses its default host (or the cwd's remote), so publishing fails against the signed-out host or can create the repository on a different host from the one displayed. Repository lookup for add-project likewise calls `glab api` without selecting the discovered host.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/source-control-core/src/server/discovery.ts",
+    "line": 300,
+    "title": "A stalled host in the retry still hides healthy signed-in hosts",
+    "body": "If the default host rejects its token quickly but any configured host stalls during `glab auth status --all`, the retry reaches the five-second process timeout. VcsProcess treats that timeout as an error, so runAuth discards the command's output and this branch returns the original unauthenticated result, even if another host already printed a successful login. Settings and the associated actions remain disabled in that multi-host configuration.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/source-control-core/src/server/discovery.ts",
+    "line": 283,
+    "title": "The all-host retry can truncate the only signed-in host",
+    "body": "The retry inherits the 8,000-byte output cap intended for the original probe. With enough configured hosts or sufficiently verbose authentication errors before the healthy host, `glab auth status --all` can complete successfully while its output is truncated before the signed-in entry. Parsing then finds no authenticated host and preserves the default host's unauthenticated result, so the fix does not work for that configuration.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabSourceControlProvider.ts",
+    "line": 153,
+    "title": "A login on another host enables operations against the wrong host",
+    "body": "When the default glab host is signed out but another host is signed in, the retry now enables GitLab publish and repository lookup. Those operations do not receive the discovered host: GitLabCli uses `glab api` without `--hostname`, so glab selects its default or repository host instead. In the reported configuration, publishing or adding a gitlab.com project can therefore fail against the signed-out self-hosted default. The publish wizard also displays `gitlab.com` regardless of the discovered host, so a different usable default could create and push a repository somewhere other than the displayed destination.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/source-control-core/src/server/discovery.ts",
+    "line": 300,
+    "title": "An unreachable host can discard a successful all-hosts result",
+    "body": "If the initial host fails quickly but any host checked by `glab auth status --all` stalls past five seconds, the process runner returns a timeout error rather than its partial output. `runAuth` converts that to unknown and the retry falls back to the initial unauthenticated result, even if glab already printed a valid signed-in host. Thus another unreachable configured host can still hide the usable login this change is intended to find.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/source-control-core/src/server/discovery.ts",
+    "line": 298,
+    "title": "A timed-out default host never triggers the retry",
+    "body": "If the default GitLab host is unreachable and the initial `glab auth status` exceeds the probe timeout, `runAuth` maps the timeout to `unknown`, not `unauthenticated`. This predicate consequently skips `--all` entirely, so a valid login on another configured host is never discovered and Settings reports an unknown GitLab status instead of the available account.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/source-control-core/src/server/discovery.ts",
+    "line": 283,
+    "title": "The single-host output limit can hide a login in the all-hosts retry",
+    "body": "The retry reuses the 8,000-byte output cap even though `--all` can emit a block for every configured host. If enough earlier host blocks fill the cap before the first signed-in host, the process runner truncates that login and the parser returns unauthenticated; the original signed-out result is then retained. The new mock returns complete output regardless of `maxOutputBytes`, so it does not exercise this case.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabSourceControlProvider.ts",
+    "line": 153,
+    "title": "The newly enabled repository actions still target glab's signed-out default host",
+    "body": "With the PR's two-host configuration, discovery now reports GitLab authenticated using gitlab.com and enables publish and add project. Those actions do not use the discovered host: GitLabCli.getRepositoryCloneUrls and createRepository invoke `glab api` without `--hostname`, so glab still targets the signed-out default host and the operations fail. The authentication result needs to be connected to host selection for these actions, or their availability needs to reflect the host they actually use.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "packages/source-control-core/src/server/discovery.ts",
+    "line": 300,
+    "title": "A stalled host in the all-host retry hides successful host results",
+    "body": "If the default host returns a quick authentication failure, another host is signed in, and any configured host stalls, `glab auth status --all` can exceed the five-second process timeout. VcsProcess uses `timeoutBehavior: \"error\"`, so even a successful host already printed by glab is discarded; runAuth returns unknown and this branch restores the original unauthenticated result. Thus an unrelated unreachable host still hides the signed-in host and disables GitLab actions.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "packages/source-control-core/src/server/discovery.ts",
+    "line": 298,
+    "title": "A timeout of the default host prevents the all-host retry",
+    "body": "If the default host is unreachable and its auth check times out, runAuth converts the process error to `unknown`, rather than `unauthenticated`. This predicate then skips `--all` entirely, so another signed-in host remains undiscovered. This is a different failure path from an all-host retry timing out: the retry is never attempted.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "packages/source-control-core/src/server/discovery.ts",
+    "line": 283,
+    "title": "The all-host output limit can truncate away the only signed-in host",
+    "body": "The retry inherits the 8,000-byte output cap intended for a single-host probe. With enough configured hosts, glab's all-host output can exceed that limit before it reaches the only signed-in host. The parser then sees only failures and the code retains the initial unauthenticated result, even though the command completed and a later host is authenticated.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

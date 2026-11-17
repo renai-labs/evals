@@ -1,0 +1,42 @@
+[
+  {
+    "file": "apps/mobile/src/native/voiceTranscription.ios.ts",
+    "line": 102,
+    "title": "An unsupported region variant of the primary language falls through to a secondary language",
+    "body": "Trigger: AppleLanguages holds region-qualified tags such as [\"en-SE\", \"sv-SE\"] (English language, Sweden region). If Apple's supportedLocale(equivalentTo:) returns nil for en-SE (SpeechTranscriber has en-US/en-GB/... but no en-SE model), the native code rejects with AppleTranscriptionUnsupportedLocale. prepareLocales treats that as 'try the next language' and prepares sv-SE. Wrong result: an English speaker is silently transcribed with the Swedish model and the draft gets nonsense. The loop never tries a supported variant of the same language (en-US) before moving to a different language. The Intl fallback usually has the same region (en-SE), so it doesn't help. Before this PR there was no fallback chain, so the user got an error instead of a wrong-language transcript. Unverified: the local macOS SDK (15.5) lacks SpeechTranscriber, so Apple's equivalence mapping could not be checked.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/mobile/src/native/voiceTranscription.ios.ts",
+    "line": 106,
+    "title": "A failed download of the first preferred language no longer falls back to an installed model",
+    "body": "Trigger: preferred languages [\"ko-KR\", \"en-US\"], the Korean model not installed, the English model installed, and the device offline (or the download fails). prepareLocale(\"ko-KR\") rejects with preparation-failed (native code 'AppleTranscription', not UnsupportedLocale). prepareLocales rethrows any error other than unsupported-locale, so en-US is never tried. Wrong result: dictation fails, and the recording is discarded mid-capture, even though an installed language would work. On main the app/device locale (English) was used and worked offline. The docs still say on-device dictation works offline once a model is downloaded.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/client-runtime/src/voice-input/controller.ts",
+    "line": 110,
+    "title": "Spacing is now applied to spaceless languages missing from WORD_SPACELESS_LANGUAGES (e.g. Tibetan)",
+    "body": "Before, every non-English known locale got no automatic spacing. Now every language not in the hard-coded set {ja, zh, yue, th, lo, km, my} gets Unicode letter-based spacing. The server speech catalog (apps/server/src/speech/catalog.json) includes 'bo' (Tibetan), which doesn't separate words with spaces. With speechLanguage 'bo' on an environment transcriber, effectiveSpeechLanguage returns 'bo'. Dictating at a caret right after Tibetan text matches the \\p{L} left edge and inserts a stray space between Tibetan syllables. The same applies to any other spaceless language tag a transcriber may report, such as 'wuu' or 'nan' for Chinese varieties.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/client-runtime/src/voice-input/controller.ts",
+    "line": 140,
+    "title": "A variation selector counts as a letter-like left edge, so spacing after emoji is inconsistent",
+    "body": "The new known-language leftEdge regex accepts \\p{M}. U+FE0F (VARIATION SELECTOR-16), which ends many emoji such as '❤️' or '✔️', is a nonspacing mark (Mn). With a non-English locale, draft 'Love ❤️|' plus 'Weitere' commits 'Love ❤️ Weitere', while 'Fix 🧪|' plus 'Weitere' commits 'Fix 🧪Weitere'. The space depends on an invisible codepoint, not on the text a user sees. Before, English used an ASCII-only class (no space either way), and non-English locales got no spacing.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/client-runtime/src/voice-input/controller.ts",
+    "line": 520,
+    "title": "Retry eligibility still keys on liveTranscription existing, though start may now return null and defer to file transcription",
+    "body": "The PR changes start's contract: resolving with null means 'transcribe still runs after the recording stops', and the controller then calls transcription.transcribe(recordingUri). If that file-based transcribe fails, retry is set up only when `!this.liveTranscription`. A non-null liveTranscription (which resolved to {text: null}) suppresses retryFailedRecording, even though the failed step is exactly the file transcription that retry exists for. Any transcriber with a null-returning start (the new iOS shape) under retryFailedRecording: true would delete the recording instead of keeping it for retry. Today mobile doesn't pass retryFailedRecording and web transcribers have no start, so this is latent.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

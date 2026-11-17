@@ -1,0 +1,20 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Only about which cases the new test covers, which is a harness-coverage matter. The commitSha 'HEAD' variant is rejected by `if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(sha))`, and the GIT_DIR injection affects only the bare fixture. Neither swaps in a stand-in that behaves differently from the production code under test."
+  },
+  {
+    "candidate": 1,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The stated trigger cannot happen: a timeout raises a GitCommandError (`Effect.timeoutOption(timeoutMs)` then `Effect.fromOption(result, () => new GitCommandError({... detail: \"Git command timed out.\"}))`) instead of returning null, so the fallback is never reached. Even if it were, the value is only the headRef of the unused branch-range source (`headRef: repository.currentBranch ?? \"HEAD\"`), and clients read only the requested source (`source.kind === input.request.file.sourceKind`, client-runtime state/review.ts:77). Cosmetic at most."
+  },
+  {
+    "candidate": 2,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Real but only a performance cost: one extra bounded (5s timeout) `rev-parse --show-toplevel` process, only for bare repositories and failing repositories, via `if (worktreeRoot !== null) return ...; return yield* resolveRepositoryPathsUncached(cwd);`. It is not unbounded, not on a hot path, and the output is correct."
+  }
+]

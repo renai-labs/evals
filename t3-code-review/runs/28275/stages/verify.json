@@ -1,0 +1,27 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "confirmed",
+    "file": "apps/server/src/vcs/GitVcsDriverCore.ts",
+    "line": 2424,
+    "title": "Plain `git reset` stdout over the 1 MB default cap now fails every selected-file commit",
+    "body": "Trigger: a repo with enough modified tracked files that `git reset` (no -q) prints more than 1,000,000 bytes of 'Unstaged changes after reset:' / 'M\\t<path>' lines to stdout (about 20k+ files), then a commit with stage.filePaths. `yield* runGit(\"GitVcsDriver.commit.reset\", cwd, [\"reset\"]);` passes no options, so executeRaw uses `maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES` (1_000_000) and `appendTruncationMarker ?? false`. collectOutput then fails with `if (!appendTruncationMarker && nextBytes > maxOutputBytes) { return yield* new GitCommandError({... detail: `Git output exceeded ${maxOutputBytes} bytes and was truncated.` }) }`. Before this PR, `Effect.catchTags({ GitCommandError: () => Effect.void })` swallowed this error and the commit went ahead. Now selected-file commits are impossible in that repo state. Fix: `git reset -q` or a larger maxOutputBytes.",
+    "reason": "The output cap error on the reset now propagates; it was swallowed before the PR"
+  },
+  {
+    "candidate": 1,
+    "verdict": "plausible",
+    "same_as": null,
+    "file": "apps/server/src/vcs/GitVcsDriverCore.ts",
+    "line": 2424,
+    "title": "Reset that rewrote the index but failed the HEAD ref update now aborts a commit that could have succeeded",
+    "body": "A mixed `git reset` with no pathspec writes the index, then runs reset_refs and returns update_ref_status. A held refs/heads/<branch>.lock therefore makes `runGit(\"GitVcsDriver.commit.reset\", cwd, [\"reset\"])` fail after the index was already reset. The commit now aborts with excluded staged files unstaged. Before the PR it continued and could commit if the ref lock was released before `git commit`. Leaving excluded files unstaged also happens on success, and a still-held lock would also fail `git commit`. So the regression is limited to that timing window.",
+    "reason": "The git mechanism is real, but the regression needs a ref lock that is held during reset and released before commit. That is timing-dependent and cannot be shown from the code; a run with the lock present during reset and removed before commit would confirm it."
+  },
+  {
+    "candidate": 2,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The 30s default timeout on the reset is pre-existing. The next step, `runGit(\"GitVcsDriver.commit.addSelected\", ...)`, also uses DEFAULT_TIMEOUT_MS and already failed on timeout before the PR. A timed-out (killed) reset may leave the index un-reset, which is exactly the failure the PR deliberately stops on. A longer timeout would be an improvement, not a fix for a defect."
+  }
+]

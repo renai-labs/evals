@@ -1,0 +1,82 @@
+[
+  {
+    "file": "apps/server/src/cli/config.ts",
+    "line": 426,
+    "title": "T3CODE_LAN=true from service.env leaks into servers started by agents inside the service",
+    "body": "The launcher puts service.env into the server's environment (serviceLauncher.readServiceEnvironment). Provider processes inherit that environment; only terminal/Manager.ts strips T3CODE_* variables, and scripts/dev-runner.ts passes it through. Before this change, private-network listening required the launcher's IPC context, so an inherited context did not count. The existing test says so: 'Without the launcher's IPC channel the context was inherited, e.g. by `t3 serve` started from an agent inside the service'. Now `lan` is read from plain env and skips that check. After `t3 up --lan`, every `t3`, `t3 serve` or `vp run dev` backend an agent starts in that service binds 0.0.0.0 on private networks. That includes worktree dev servers with dev auth tokens. They become reachable from the LAN or tailnet although only the service was opted in.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/cli/service.ts",
+    "line": 98,
+    "title": "A new service for another base dir counts as already installed, so it keeps listening on the LAN",
+    "body": "BootService.status sets installed=true whenever the per-user unit file exists, even when its installedBaseDir is another T3 home. `restart` and `withStopped` check the base dir; this code does not. `t3 service install --base-dir B` (or another T3CODE_HOME) on a machine whose unit serves home A therefore skips writing T3CODE_LAN=false. install() then repoints the unit to B, which is not current because the rendered plan differs. The new service for B listens on 0.0.0.0 by the launcher default. In up.ts readSetup, `lanFromOldDefault = isNone(lan) && service.installed` also tells B 'on, the old default' and reports 'Background service installed' for a service that belongs to another home.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 233,
+    "title": "t3 up updates, repairs or repoints the installed service and restarts it without asking",
+    "body": "Whenever the installed service is not current, reconcileService() runs install({start:true}) with no confirmation, even in an interactive terminal and even when the only change is `--no-connect`. Not current covers an older pinned version when the CLI comes from `npx t3@latest`, a unit for another base dir, or a restart-pending marker. install stops and restarts the unit, which kills running agent turns, and it moves the service to the CLI's version. `t3 update` deliberately asks before restarting (see the docs), and the removed onboarding flow asked 'needs an update or repair. Update it now?'. This contradicts the PR's 'Turning T3 Connect off takes effect without a restart' and 'restarts the service only when needed'.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 307,
+    "title": "`t3 connect` now always installs a background service, with no opt-out and even without a terminal",
+    "body": "The alias calls setUp with connect=Some(true), so plan.ask is empty. On a supported machine with no service it always reaches reconcileService and installs a boot service. On Linux that means enabling linger, which keeps it running after logout. Before, `t3 connect` asked with a Confirm prompt and skipped installation without a TTY ('Not a terminal, so background setup was skipped'). Tests covered both and were deleted. Users who follow the hosted app's `npx t3 connect` but run `t3 serve` themselves, and scripts without a TTY, now get a persistent service they did not ask for.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 91,
+    "title": "A LAN change restarts the service even when T3CODE_HOST makes T3CODE_LAN irrelevant",
+    "body": "needsRestart compares before.lan with routes.lan and ignores before.host. When service.env sets T3CODE_HOST, the server ignores T3CODE_LAN (explicitHost wins in config.ts). Yet `t3 up --lan` or `--no-lan` still restarts the service, or prompts to, interrupting running agent turns for a change that has no effect on the listener. The code even prints a warning that T3CODE_HOST decides where it listens.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/cli/service.ts",
+    "line": 101,
+    "title": "An empty T3CODE_HOST= or T3CODE_LAN= stops the new-service LAN default from being written",
+    "body": "The check is `entries.T3CODE_LAN === undefined && entries.T3CODE_HOST === undefined` on raw parseEnv output, where an empty value is \"\" and therefore defined. The server parses these with Config.String/Config.Boolean, which read \"\" as None; I verified this with effect's ConfigProvider.fromEnv. So a new service whose service.env has `T3CODE_HOST=` gets no T3CODE_LAN=false, has no explicit host, and falls back to the launcher default: it listens on 0.0.0.0. readSetup/formatSetup then shows 'decided by T3CODE_HOST= in service.env', and up.ts warns about a host that is not set. This contradicts the 'parsed as the server parses it' intent.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 117,
+    "title": "Status shows Local network on when no service is installed or none can run",
+    "body": "readSetup takes `lan` from service.env whatever the service state is. On Windows, or anywhere without a service manager, `t3 up --lan` writes T3CODE_LAN=true and prints `t3 serve --lan`. After that, `t3 status` shows 'Local network on' though nothing reads service.env; plain `t3 serve` does not. The same happens after `t3 service uninstall`, because service.env is kept. Status claims the machine is reachable on the LAN while nothing is listening.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 193,
+    "title": "The advertised fix 'Run `t3 connect`, then restart' does nothing when the desired link is already set",
+    "body": "ConnectReachability's not_linked fix, and relayResponse/ConnectReachability's 'run `t3 connect` again', tell users to rerun `t3 connect`. This is a different trigger from the revoked-marker items: the desired managed link is set, but the server never established it, for example because the startup reconcile failed or the CLI token expired. current.connect is then true, so the alias skips linkEnvironmentForConnect, including authorizeCli and re-authorization. needsRestart is false, nothing restarts and nothing is checked, and it prints Connect 'on'. The old `t3 connect` always re-authorized and re-ran the onboarding.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/cli/up.test.ts",
+    "line": 80,
+    "title": "The flow test depends on the developer's T3 Connect env variables",
+    "body": "up.ts reads the module-level hasCloudPublicConfig, which comes from process.env (T3CODE_RELAY_URL, T3CODE_CLERK_PUBLISHABLE_KEY, T3CODE_CLERK_CLI_OAUTH_CLIENT_ID) and does not honour makeCli's cloudEnabled override. The test never pins it. When those are set in the shell or CI env, the 'a new service starts with its settings' case (`--lan`, not installed) sets connect=true and calls linkEnvironmentForConnect. That installs cloudflared and starts OAuth, so the test hangs or fails, and its expectations only hold for builds without T3 Connect.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 50,
+    "title": "An invalid T3CODE_LAN makes both t3 up and t3 status fail, so t3 up cannot fix it",
+    "body": "Config.Boolean(...).pipe(Config.option) fails, rather than returning None, on an invalid value such as `T3CODE_LAN=maybe`; I verified this. readSetup runs first in setUp and in status, so `t3 up --no-lan`, which would overwrite the bad value, dies with a ConfigError before it writes anything. `t3 status` fails too. The user has to edit service.env by hand.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

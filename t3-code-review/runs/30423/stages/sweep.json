@@ -1,0 +1,42 @@
+[
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestProvider.ts",
+    "line": 368,
+    "title": "Outdated GitLab threads keep their stale line, so the web code tab pins them to unrelated lines of the current diff",
+    "body": "Trigger: a push inserts or removes lines above a commented line and also changes that line, so GitLab leaves the thread on the old diff. Wrong result: the adapter now sets isOutdated: true but still returns the position's new_line/old_line, which count lines in the old diff. PullRequestCodeTab.placedThreadIds only checks `thread.line !== null && isLineInFileDiff(...)`, so the outdated thread is drawn at that line number in the current diff, next to code it was never about. GitHub sets `line: null` for outdated threads (gitHubPullRequestJson.ts:1305 maps GitHub's null line), so they are listed separately and never anchored. The PR claims parity with GitHub, but the adapter should drop the line for outdated threads (or the web should skip them, as mobile pullRequestDiffComments.ts:76 does). Web and mobile now also disagree on where the same thread appears.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestProvider.ts",
+    "line": 101,
+    "title": "GitLab updates thread positions after it moves the MR to the new diff, so a read in that window marks every live thread outdated",
+    "body": "GitLab's reload_diff first creates the new merge_request_diff, which changes MR.diff_refs right away. Only then does update_diff_discussion_positions go through the active discussions one by one, rewriting each note's position. An activity read in that window, which can take seconds on MRs with many discussions and needs no T3 cache, gets the new diff_refs from the detail read and the old position refs from discussions. isOutdated then marks every surviving thread outdated. The result goes into PullRequestService's activityCache (60s, or 10 minutes for merged), and mobile drops those threads from the diff. Unlike the listed items, the trigger is GitLab's own update order, not T3's detail cache.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/gitLabMergeRequestJson.ts",
+    "line": 566,
+    "title": "Threads left in GitLab's merged-results (merge-ref-head) view may carry refs that never match MR diff_refs",
+    "body": "When GitLab shows MR changes against the merge ref head (diff_head mode), new comments may be stored with that view's refs (base/start = target head, head = merge-ref commit) rather than the MR's merge_request_diff refs. The exact three-SHA comparison against MR.diff_refs would then mark these threads outdated as soon as they are created. Not verified against GitLab source; worth checking against a GitLab MR commented in merged-results mode.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestProvider.ts",
+    "line": 368,
+    "title": "Comments left on a single commit's diff are reported outdated at once, and their line uses that commit's numbering",
+    "body": "In GitLab's MR Changes tab a user can select one commit and comment there. The position's base/start/head_sha are that commit's parent and the commit, never the MR diff_refs, so the new comparison marks the thread outdated immediately even though nothing changed. Its new_line/old_line count lines in that commit's diff, yet the web code tab still places it on the full MR diff (see the stale-line candidate). Both results come from the root position alone, without telling a commit-specific thread apart from a thread on an older version.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabPullRequestProvider.ts",
+    "line": 350,
+    "title": "Activity reads now trigger a full, expensive detail read when the detail cache is cold",
+    "body": "mergeRequestDetail goes through cli.getMergeRequestDetail with downstreamChecks on by default. That sends include_diverged_commits_count=true, which the decoder comments call expensive, plus a pipeline bridges request whenever a head pipeline exists, only to read diff_refs. Any activity read not paired with a detail read within the minute pays for both: review-guide generation, activity-only refreshes, or a merged MR whose activity is cached 10 minutes while the provider detail cache expires after 1. This contradicts the PR's 'no new request in practice'. A plain getDiffRefs read, which already exists in the CLI, or downstreamChecks: false would avoid the bridges and divergence work.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

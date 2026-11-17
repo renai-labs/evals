@@ -1,0 +1,26 @@
+[
+  {
+    "file": "apps/server/src/vcs/GitVcsDriverCore.ts",
+    "line": 2424,
+    "title": "Reset output over the 1 MB default cap now fails every selected-file commit",
+    "body": "Trigger: a repo with many modified tracked files (about 20k+ with typical path lengths, e.g. after a mass reformat or line-ending change), then committing selected files. A plain `git reset` (no -q) prints 'Unstaged changes after reset:' and one 'M\\t<path>' line per modified file to stdout. runGit uses DEFAULT_MAX_OUTPUT_BYTES = 1_000_000 without appendTruncationMarker, so collectOutput raises a GitCommandError once stdout passes 1 MB. Before this PR, the catchTags ignored that error and the commit went ahead. Now the commit always fails. Reproduced: with 22,000 modified files `git reset | wc -c` gave 1,198,924 bytes, and driver.commit(cwd, 'sel', '', {stage:{filePaths:['sel.txt']}}) failed with {operation:'GitVcsDriver.commit.reset', outputLength:1048576, detail:'Git output exceeded 1000000 bytes and was truncated.'}. Selected-file commits are impossible in that state. Fix: `git reset -q` or a larger maxOutputBytes.",
+    "sure": 4,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/vcs/GitVcsDriverCore.ts",
+    "line": 2424,
+    "title": "Reset exits non-zero after it already rewrote the index (HEAD ref update failed), so the abort still unstages the user's excluded files",
+    "body": "git reset (mixed, no pathspec) writes the new index first, then updates HEAD/ORIG_HEAD. Its exit status comes from the HEAD update. Verified: with .git/refs/heads/main.lock present (another git process updating the branch, or HEAD moved by a concurrent commit so the old-value check fails), `git reset` printed 'update_ref failed for ref HEAD', exited 1, and the previously staged file was no longer staged. With this PR the commit aborts with GitVcsDriver.commit.reset, but the files the user staged and left out of the selection are already unstaged. That contradicts the PR's guarantee that a failed reset leaves the index untouched so the user can retry, which the new test only covers for index.lock. It also blocks a commit that would have succeeded if the ref lock was released before `git commit`. A pathspec reset (`git reset -q -- .`) or `git read-tree HEAD` would reset only the index, without the ref update or the branch-state cleanup.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/vcs/GitVcsDriverCore.ts",
+    "line": 2424,
+    "title": "Reset step uses the 30s default timeout while the commit step uses the caller's 10-minute timeout, so a slow reset now aborts the commit",
+    "body": "commit() passes options.timeoutMs (COMMIT_TIMEOUT_MS = 10 minutes from GitManager) only to the final `git commit`. stageCommitChanges' reset runs with DEFAULT_TIMEOUT_MS = 30_000. On very large repos or slow filesystems, the reset's index refresh can take more than 30s. A timeout used to be ignored; now it surfaces as 'Git command timed out.' and the selected-file commit fails, even though the caller allowed 10 minutes. Not reproduced; reasoning only.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

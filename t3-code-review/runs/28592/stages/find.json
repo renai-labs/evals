@@ -1,0 +1,10 @@
+[
+  {
+    "file": "apps/web/src/components/chat/useThreadLifecycle.tsx",
+    "line": 462,
+    "title": "Do not open a remote side chat in the local side-chat pane",
+    "body": "If a remote delegated task has the same thread ID as the local parent, and its side chat needs input, the selector can return that remote side chat. `openSideChatTab` checks only whether its parent thread ID matches; it does not compare environments. It therefore opens the side chat in the local parent's pane, which addresses it using the local environment, instead of navigating to the remote thread. Thread IDs are environment-scoped, so a matching ID alone is not sufficient for this operation.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/callers"
+  }
+]

@@ -1,0 +1,20 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Missing test coverage is about which cases a suite covers, which the task excludes as a defect. The changed code passes `child.environmentId`/`first.environmentId` and uses `scopeThreadRef(threadEnvironmentId, threadId)`, which is correct."
+  },
+  {
+    "candidate": 1,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "A null config can make `shellOmitsChildren` false, but that only matters when `readThreadShell(threadRef) === null` (line 446/458). Clicked children come from `childThreadInputsAtomFamily`, which builds from `get(environmentThreadsAtom(environmentId))`, the same shell index `readThreadShell` reads. So a shown child is in the shell and the wait-then-'no longer available' branch is not reached. A side-effect subscription would only be a performance point."
+  },
+  {
+    "candidate": 2,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Needs a remote delegated task with the same ThreadId as the local parent. Remote launches get IDs from `ids.allocate.thread`, built on `randomUuidV4` (IdAllocator.ts `randomId`), and RemoteDelegation passes no `threadId`. Otherwise `thread.lineage.parentThreadId !== parentRef.threadId` makes `openSideChatTab` return false and the code navigates to the remote route."
+  }
+]

@@ -1,0 +1,18 @@
+[
+  {
+    "file": "apps/web/src/components/chat/ThreadActivityBanners.tsx",
+    "line": 68,
+    "title": "Cross-environment routing fix ships without the failing-first regression test the repo requires",
+    "body": "The PR fixes a logic/routing bug: `childInputNowItem` now passes `child.environmentId` and `onOpenRelatedThread` resolves liveness, shell lookup and route against that environment. AGENTS.md requires logic bugs to get a test that fails on main first. The diff adds no test, and `rg childInputNowItem|onOpenRelatedThread` over the web test files finds nothing. The PR relies on threadShell selector tests that only check the shell carries the remote id; they do not exercise the Open approval / child-title click or the scoped ref passed to navigation. Reverting the click handler to `onOpenThread(first.id)`, or dropping the second argument in useThreadLifecycle, would bring back the new-thread-page bug with nothing failing.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/chat/useThreadLifecycle.tsx",
+    "line": 442,
+    "title": "shellOmitsChildren now comes from a one-off registry read of the target environment's config, which can be null while the parent's config was loaded",
+    "body": "Before, `shellOmitsChildren` used the loaded `serverConfig` prop. Now it calls `appAtomRegistry.get(serverEnvironment.configValueAtom(threadEnvironmentId))`. That atom is backed by a subscription projection (`configProjectionFamily`, idle TTL) and returns null until the stream or initial config arrives. If no component has mounted the linked environment's config, the read gives null, so shellOmitsChildren is false. If that environment is live and the thread is not in its shell yet, the code waits RELATED_THREAD_SHELL_WAIT_MS and then shows 'This thread is no longer available' instead of letting the route decide, which is the case the shellThreadFamilies flag exists for. The read can also start a server-config subscription as a side effect. Impact is limited because children in childThreadInputs come from that same shell.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

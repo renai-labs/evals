@@ -1,0 +1,74 @@
+[
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 370,
+    "title": "Retry hint loses the requested access changes",
+    "body": "When an update fails during `t3 up --base-dir DIR --no-lan`, the code restores the old LAN setting but prints a retry without `--no-lan`. Running that command noninteractively keeps the restored LAN setting, so a successful update does not apply the requested change. The same issue applies to explicit Connect choices: the hint preserves the home but not the operation being retried.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 370,
+    "title": "Windows retry command can alter paths when pasted into cmd.exe",
+    "body": "On Windows, `resolveHostCliCommand` always escapes arguments for PowerShell. If the CLI was invoked from cmd.exe with a base directory containing `$` or a backtick, the printed retry includes PowerShell backtick escapes, which cmd.exe passes as literal characters. Following the hint therefore targets a different path. The new restart hint uses the same formatting and has the same problem.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/cli/up.test.ts",
+    "line": 224,
+    "title": "Changed assertion fails on Windows",
+    "body": "On Windows, the command resolver quotes both `--base-dir` and the directory for PowerShell, but this new expected string requires the unquoted POSIX form. Consequently the failed-update test fails even when the implementation produces the intended Windows command. The existing pairing row has the same pre-existing issue, but this change adds another failing row.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/cli/up.test.ts",
+    "line": 224,
+    "title": "The new assertion fails on Windows",
+    "body": "On Windows, resolveHostCliCommand quotes each argument for PowerShell, so the output contains `t3 up \"--base-dir\" \"C:\\...\"`, not the unquoted command expected by this row. Consequently the changed test fails on Windows even when the implementation works; the PR verification also reports this failure.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 370,
+    "title": "The new hints can produce invalid commands in Windows Command Prompt",
+    "body": "When t3 is run from cmd.exe with a base directory containing `$` or a backtick, resolveHostCliCommand formats the argument for PowerShell and inserts PowerShell backtick escapes. Pasting the retry hint into cmd.exe passes those backticks literally, selecting a different directory. The restart hint has the same issue, and a launcher-path hint can additionally start with PowerShell's `&` call operator, which cmd.exe cannot use in that position.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 370,
+    "title": "Relative base directories can point to a different home when the hint is run",
+    "body": "Both new hints use the original flag value rather than the resolved base directory. If a user runs `t3 up --base-dir ./data`, changes directory while fixing the service problem, and then copies the retry hint, `./data` resolves under the new directory and the command operates on a different T3 home. The same applies to the restart hint at line 391. `ServerConfig.baseDir` already contains the resolved path for the original invocation.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/cli/up.test.ts",
+    "line": 224,
+    "title": "The new expected hint fails on Windows",
+    "body": "On Windows, `resolveHostCliCommand` quotes every argument for PowerShell, so this branch prints `t3 up \"--base-dir\" \"C:\\…\"`, not the unquoted text asserted by this row. Consequently the changed test fails on Windows even when the implementation works; the PR's verification also reports this failure. The assertion should account for the host platform or explicitly run under a controlled platform.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/cli/up.test.ts",
+    "line": 224,
+    "title": "Make the new expectation account for Windows command quoting",
+    "body": "On Windows, the failed-update row expects the POSIX form, but resolveHostCliCommand renders both arguments as PowerShell-quoted words. The new assertion therefore fails even when the hint is correct. The PR verification confirms this row fails on Windows without uncommitted platform and path overrides.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/cli/up.ts",
+    "line": 370,
+    "title": "Generated Windows hints can target the wrong home in Command Prompt",
+    "body": "When a Windows user runs t3 from cmd.exe with a base directory containing a dollar sign, such as C:\\T3$work, the new hint uses PowerShell escaping and prints C:\\T3`$work inside double quotes. Pasting that into cmd.exe passes the backtick literally, so the retry targets a different directory. The restart hint at line 391 uses the same resolver and has the same problem.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

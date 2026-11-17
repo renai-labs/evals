@@ -1,0 +1,86 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Between the concurrent `fs.makeDirectory(...)` calls (lines 179-194) and `fs.chmod(derivedPaths.stateDir, 0o700)` the server creates only empty directories and writes no files. Any database or trace file that was already world-readable was exposed for the whole time the server was stopped, before this PR, so the brief pre-chmod interval adds no new exposure. Running chmod first would be hardening, not a fix for a defect this PR introduces."
+  },
+  {
+    "candidate": 1,
+    "verdict": "refuted",
+    "same_as": 0,
+    "reason": "Same ordering issue as candidate 0. On a fresh install only empty child directories are created before the chmod, so there are no files to read. On a restart the existing files were already exposed before startup, so this PR does not make it worse."
+  },
+  {
+    "candidate": 2,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "`const serverTracePath = env.traceFile ?? derivedPaths.serverTracePath;` (cli/config.ts:354) is a location the user chooses explicitly, and its permissions are the same as before this PR. Old traces holding tickets there are pre-existing. The PR's redaction in `LocalFileSpan.attribute` covers new spans regardless of file location, so restricting custom paths would be an optional extension, not a regression."
+  },
+  {
+    "candidate": 3,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "`Effect.catch((cause) => Effect.logWarning(\"Could not restrict state directory permissions.\", { cause }))` is a deliberate best-effort choice. When another account owns the directory, that account keeps access whatever the mode is, and before this PR no restriction was attempted at all. Nothing gets worse than the previous behavior; refusing to start would be a policy change."
+  },
+  {
+    "candidate": 4,
+    "verdict": "refuted",
+    "same_as": 3,
+    "reason": "Same issue as candidate 3: a chmod failure on a directory owned by another account is deliberately only logged as a warning, and exposure is unchanged from before this PR."
+  },
+  {
+    "candidate": 5,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The PR deliberately catches and logs: `Effect.catch((cause) => Effect.logWarning(\"Could not restrict state directory permissions.\", { cause }))`. Before this PR there was no chmod at all, so a directory that can't be restricted keeps the same permissions it already had. Nothing is newly exposed; failing startup instead would be hardening."
+  },
+  {
+    "candidate": 6,
+    "verdict": "refuted",
+    "same_as": 5,
+    "reason": "Same as candidate 5: the warning-only handling of a chmod failure is deliberate, and the permissions are unchanged from before the PR."
+  },
+  {
+    "candidate": 7,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Clients build the socket URL with `url.searchParams.set(\"wsTicket\", issued.ticket)` (packages/client-runtime/src/authorization/remote.ts), which never percent-encodes alphanumeric names. The only trigger is the credential holder hand-encoding the name of their own ticket or proof, which leaks only their own credential. Redacting decoded names too would be extra hardening, not a fix for a reachable leak."
+  },
+  {
+    "candidate": 8,
+    "verdict": "refuted",
+    "same_as": 7,
+    "reason": "Same as candidate 7: percent-encoded parameter names."
+  },
+  {
+    "candidate": 9,
+    "verdict": "refuted",
+    "same_as": 7,
+    "reason": "Same as candidate 7: percent-encoded parameter names."
+  },
+  {
+    "candidate": 10,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Only the credential holder chooses to send a percent-encoded name like `w%73Ticket`; real clients write the literal `wsTicket=`/`dpop=` (client-runtime tests show `?wsTicket=...`). So redacting the literal names covers real traffic, and matching encoded variants is optional hardening, not a defect."
+  },
+  {
+    "candidate": 11,
+    "verdict": "confirmed",
+    "file": "packages/shared/src/observability.ts",
+    "line": 603,
+    "title": "5xx span exits still embed the ticket-bearing request URL in the trace file and exported span",
+    "body": "Trigger: a media request authenticated by a ticket, e.g. `GET /api/device-hub/api/...?wsTicket=X`, while the device hub is down. DeviceHubProxy returns `HttpServerResponse.text(\"Device hub is not running\", { status: 503 })`. The same happens when proxyHttp passes through an upstream 5xx. Effect's HttpMiddleware.tracer turns a successful 5xx response into `Exit.fail(new HttpServerError({ reason: new ResponseError({ request, response }) }))`. ResponseError's message uses `formatMethodAndUrl = `${request.method} ${UrlParams.redactUrl(request.url)}``, and redactUrl only redacts Effect's default names (AWSAccessKeyId, Signature, sig, X-Goog-Signature), so the message reads `ResponseError (503 GET /api/device-hub/...?wsTicket=X)`. LocalFileSpan.end forwards this unchanged (`this.delegate.end(endTime, traceExit);`) and serializes it through formatTraceExit (`cause: Cause.pretty(exit.cause)`). The ticket therefore lands in server.trace.ndjson and the exported span, even though url.full is redacted. The /api/device-hub prefix is not excluded by `layerUntracedRequests`, and the PR only redacts in `attribute()`.",
+    "reason": "The span exit or error message bypasses the attribute-only redaction, so the PR's goal of ticket-free request traces is not met on 5xx responses."
+  },
+  {
+    "candidate": 12,
+    "verdict": "confirmed",
+    "file": "packages/shared/src/observability.ts",
+    "line": 618,
+    "title": "Log-derived span events carry the ticket URL in effect.cause unredacted",
+    "body": "Setup: logWebSocketEvents on (`() => Boolean(devUrl)` default, or T3CODE_LOG_WS_EVENTS) and no OTLP logs URL, so serverLogger installs `[consolePretty(), Logger.tracerLogger]`. HttpRouter.serve then adds HttpMiddleware.logger inside `tracer(middleware(responded))`. Trigger: a plain GET without an Upgrade header (e.g. through a proxy that drops it) to `/ws?wsTicket=X` with a valid ticket. Auth passes, then RpcServer runs `Effect.orDie(request.upgrade)`, and NodeHttpServer fails with `RequestParseError({ request: this, description: \"not an upgradeable ServerRequest\" })`. That error's message is `RequestParseError (GET /ws?wsTicket=X&...)`, because redactUrl uses only the default names. The response is 400, so the span exit is a success, but the logger runs `Effect.log(cause.value)` inside the span. tracerLogger calls `span.event(..., { \"effect.cause\": causePretty(cause) })`, and LocalFileSpan.event stores and forwards it unchanged: `this.events.push([name, startTime, nextAttributes]); this.delegate.event(name, startTime, nextAttributes);`. The live ticket is written to the local trace file and the delegate span.",
+    "reason": "Redaction covers attribute() only, so span events built from logged causes still record the ticket URL. This needs a different fix from the span-exit leak in [11]."
+  }
+]

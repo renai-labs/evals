@@ -1,0 +1,12 @@
+[
+  {
+    "file": "packages/source-control-gitlab/src/server/GitLabSourceControlProvider.ts",
+    "line": 153,
+    "title": "--all retry reports GitLab as signed in through another host, but publish/add-project still run against glab's signed-out default host",
+    "body": "Trigger: glab 1.79+ with the default (current) host signed out (e.g. gitlab.gnome.org) and another host signed in (e.g. gitlab.com), which is the PR's own test scenario. The new `authRetryArgs: [\"auth\", \"status\", \"--all\"]` makes discovery report `authenticated` (account gitlab-user, host gitlab.com). That flips getPublishProviderReadiness (GitActionsControl.tsx:203) and buildAddProjectRemoteSourceReadiness (projects.ts:176) to ready. Before this PR, `if (provider.auth.status === \"unauthenticated\") { return { ready: false, ...` blocked them. The enabled actions call `gitlab.createRepository(input)` and `gitlab.getRepositoryCloneUrls(input)` without a host. GitLabCli scopes the host only when `input.host` is passed (`...(input.host === undefined ? {} : { env: { GITLAB_HOST: input.host } })`). So it runs `[\"api\", \"--method\", \"POST\", \"projects\", ...]`, `[\"api\", `namespaces/...`]` and `[\"api\", `projects/${encodeURIComponent(input.repository)}`]` with no `--hostname`/GITLAB_HOST. In a directory with no git remote (publish, add project), glab uses its configured default host, the one that just reported signed out. Publishing or repository lookup is offered as ready and then fails with an auth error, where the user should have seen glab's sign-out hint. The same gap already existed for pre-1.79 glab, which lists every host; this PR makes it reachable on glab 1.79+. Fix: pass the discovered host into these host-less operations (GITLAB_HOST/--hostname), or don't count another host's login as ready for them.",
+    "sources": [
+      0,
+      1
+    ]
+  }
+]

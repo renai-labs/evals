@@ -1,0 +1,18 @@
+[
+  {
+    "file": "packages/source-control-gitlab/src/server/gitLabMergeRequestJson.ts",
+    "line": 770,
+    "title": "Adding `author { username bot }` to the shared reactions query can break reactions on GitLab instances whose schema lacks UserCore.bot",
+    "body": "Bot detection was added to the one GraphQL query that also returns MR and note reactions (AWARD_EMOJI_GRAPHQL_QUERY). On a self-managed GitLab whose schema has no `bot` field on UserCore, GraphQL rejects the whole document ('Field bot doesn't exist on type UserCore'). The response then has errors and no data, so decodeAwardEmojiJson fails, awardsPage fails with GitLabMergeRequestReadError, and recoverRead swaps in the empty fallback. As a result, reactions disappear from the activity (conversation and per-note) on instances where they worked before this PR. Bot detection is also lost, with nothing logged or shown. This differs from candidate [4]: there the reaction read fails for some unrelated reason, while here the PR's own query change is the trigger, and the regression hits reactions, not only bot filtering. A safer design is a separate query or a fallback, so an optional field cannot take down an existing feature. Not verified: I could not confirm which GitLab version introduced UserCore.bot.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/source-control-gitlab/src/server/gitLabMergeRequestJson.ts",
+    "line": 903,
+    "title": "GitLab's `bot` flag may be true for internal account types that stand in for human authors, hiding real human comments",
+    "body": "botLogins accepts any note author whose GraphQL `bot` is true, and the provider then marks every REST comment by that username as isBot. In GitLab, `bot` reflects User#bot?, which is true for a list of internal user types. Some of these may represent real people. For example, after a GitLab direct-transfer import, comments are attributed to per-source-user placeholder accounts until they are reassigned. If placeholder or import-user accounts count as bots, all those human comments are hidden by the default 'Bot comments' filter, and mobile hides them by default. Unverified: I could not confirm the exact list of GitLab bot user types.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

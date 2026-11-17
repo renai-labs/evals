@@ -1,0 +1,100 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Test fixture choice, not a code defect. The JS layer only awaits AppleTranscription.prepare. The native `.downloading` → resolve-without-waiting quirk (`if let request = try await AssetInventory.assetInstallationRequest(...) { ... } resolve(...)`) is pre-existing vendored native code that this PR does not change."
+  },
+  {
+    "candidate": 1,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "About how strict a test assertion is (checking `dictation.commits` right after `nativePrepare.resolve`), not a production defect. In the code, cancellation aborts the signal, and a late prepare result only runs `.then((supported) => { locale = supported; })`, so nothing can commit late."
+  },
+  {
+    "candidate": 2,
+    "verdict": "refuted",
+    "same_as": 1,
+    "reason": "Same test-strictness point as candidate 1."
+  },
+  {
+    "candidate": 3,
+    "verdict": "refuted",
+    "same_as": 1,
+    "reason": "Same test-strictness point as candidate 1."
+  },
+  {
+    "candidate": 4,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "`Intl.DateTimeFormat().resolvedOptions().locale` is the same value the old `getDeviceLocale()` used as the only locale. The PR only adds preferred languages ahead of it, so the fallback is no worse than before. Whether the runtime returns a non-English locale for this English-only app depends on Hermes/iOS and can't be shown from the code. If it does, that locale is usually one of the preferred languages already tried."
+  },
+  {
+    "candidate": 5,
+    "verdict": "plausible",
+    "file": "apps/mobile/src/native/voiceTranscription.ios.ts",
+    "line": 67,
+    "title": "Cancel-then-retry now starts a second native prepare while the first model download is still running",
+    "body": "On main, `prepareVoiceTranscription` awaited `AppleTranscription.prepare` inside `runTranscriptionOperation`. That kept `activeTranscriptionOperation` set and the abandoned session unreleased until the native call settled. A restart after cancelling during preparation therefore waited (`await previousSession.released`) or got 'voice-operation-busy', so two native prepares never overlapped. Now `const model = prepareLocales(locales, signal).then(...)` runs detached and `prepare` returns at once. `start` only does `await Promise.race([model, cancelled.promise])`, so on cancel the operation and session are released right away while the first native `prepare` (and `downloadAndInstall`) keeps running. A new start immediately calls `AppleTranscription.prepare` again. The native code then sees `.downloading` and does `if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) { try await request.downloadAndInstall() }; resolve(supportedLocale.identifier)`. If Apple returns nil for an in-flight download, the second prepare resolves before the model is installed and the second recording's `transcribe` fails.",
+    "reason": "The PR newly enables overlapping native prepares. Whether `assetInstallationRequest` returns nil while a download is in progress is Apple behaviour; a device test (cancel during the first download, then record again) would confirm it."
+  },
+  {
+    "candidate": 8,
+    "verdict": "plausible",
+    "same_as": 5,
+    "reason": "Same defect as #5: a second native prepare overlaps the cancelled first download and may resolve before the assets are installed."
+  },
+  {
+    "candidate": 6,
+    "verdict": "plausible",
+    "file": "apps/mobile/src/native/voiceTranscription.ios.ts",
+    "line": 106,
+    "title": "An unsupported regional variant of the primary language falls through to a different language's model",
+    "body": "`prepareLocales` moves on to the next entry whenever the error is `unsupported-locale`: `if (!isVoiceTranscriptionError(error) || error.code !== \"unsupported-locale\") throw error;`. Natively, that code is raised when `SpeechTranscriber.supportedLocale(equivalentTo: locale)` returns nil. With AppleLanguages = [\"en-SE\", \"sv-SE\"], if Apple does not map en-SE to a supported English locale, the loop prepares sv-SE and English speech is transcribed with the Swedish model. The appended app locale comes last and would normally be en-SE too. On main, the single device locale produced an 'unsupported' error instead of a wrong-language transcript.",
+    "reason": "Depends on Apple's equivalence mapping for region variants such as en-SE, which the code can't show. Checking `supportedLocale(equivalentTo:)` on an iOS 26 device would confirm it."
+  },
+  {
+    "candidate": 7,
+    "verdict": "refuted",
+    "reason": "Deliberate. The PR adds `it.each([\"cancellation\", \"a model failure\"])(\"does not fall back to another language after %s\", ...)`, which asserts that a non-`unsupported-locale` preparation failure stops at the first language (`toEqual([\"ko-KR\"])`). The guard is `if (!isVoiceTranscriptionError(error) || error.code !== \"unsupported-locale\") throw error;`."
+  },
+  {
+    "candidate": 9,
+    "verdict": "confirmed",
+    "file": "packages/client-runtime/src/voice-input/controller.ts",
+    "line": 110,
+    "title": "Automatic word spacing is now applied to Tibetan and other spaceless languages missing from WORD_SPACELESS_LANGUAGES",
+    "body": "Trigger: an environment transcriber with speech language 'bo' (Tibetan, listed in apps/server/src/speech/catalog.json; `effectiveSpeechLanguage` returns it when it is the user's choice), dictating at a caret right after a Tibetan letter with nothing or whitespace to its right. Before the PR, only en/auto locales got spacing. Now `if (isEmptySelection && !WORD_SPACELESS_LANGUAGES.has(language))` applies, with `const WORD_SPACELESS_LANGUAGES = new Set([\"ja\", \"zh\", \"yue\", \"th\", \"lo\", \"km\", \"my\"]);`, which lacks 'bo'. The left edge `/(?:\\p{L}|\\p{M}|\\p{N}|...)$/u` matches the Tibetan letter, so a stray space is inserted between Tibetan syllables, which are not separated by spaces.",
+    "reason": "The new allow-by-default spacing reaches a catalog language that the hard-coded spaceless set misses."
+  },
+  {
+    "candidate": 10,
+    "verdict": "confirmed",
+    "file": "packages/client-runtime/src/voice-input/controller.ts",
+    "line": 140,
+    "title": "English/known-locale spacing now inserts a space at CJK–Latin script boundaries",
+    "body": "With a known locale such as en-US, dictating \"world\" at the caret in draft \"你好|\" now commits \"你好 world\" (previously \"你好world\"), and dictating \"Hello\" in \"|世界\" commits \"Hello 世界\". Cause: `const leftEdge = auto ? /[A-Za-z0-9.!?,:;)\\]}'\"]$/ : /(?:\\p{L}|\\p{M}|\\p{N}|[.!?,:;)\\]}'\"])$/u;` and `const rightEdge = auto ? ... : /^[\\p{L}\\p{M}\\p{N}([{'\"]/u;`. Han/Kana count as \\p{L}, so spacing is applied based on the draft's script rather than whether the adjacent script is space-separated. Main's English path matched only ASCII and the auto path still keeps script boundaries (test: \"preserves script boundaries with an autodetected language\": Hello + 世界 -> Hello世界). The change affects shared web and mobile insertion.",
+    "reason": "New Unicode edge class adds spaces next to spaceless-script text for space-separated locales, unlike before and unlike the auto path"
+  },
+  {
+    "candidate": 11,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The space after VS16-terminated emoji (\"❤️ Weitere\") is a reasonable result; the no-space case after 🧪 is how English already behaved before the PR. It is an inconsistency, not a regression with a wrong output."
+  },
+  {
+    "candidate": 12,
+    "verdict": "plausible",
+    "file": "packages/client-runtime/src/voice-input/controller.ts",
+    "line": 142,
+    "title": "Leading-punctuation transcript gets a space before it in newly spaced locales",
+    "body": "`leftNeedsBoundary = (!auto || ...) && leftEdge.test(left) && (!right || /^\\s/.test(right))` never checks whether the replacement begins with punctuation, so for fr/de/etc. a transcript \".\" after \"Bonjour\" commits \"Bonjour .\". English already behaved this way on main; the PR extends it to all space-separated languages. Whether Apple/Android transcribers ever return a transcript starting with punctuation cannot be established from the code; a real dictation that yields one would confirm it.",
+    "reason": "Mechanism is real, but it depends on a transcriber returning leading punctuation"
+  },
+  {
+    "candidate": 13,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Not reachable: only web passes `retryFailedRecording: true` (apps/web/src/speech/useEnvironmentSpeechInput.ts:313) and web transcribers have no `start`; mobile never sets retryFailedRecording (no matches in apps/mobile), so `!this.liveTranscription` never suppresses a retry in practice."
+  }
+]

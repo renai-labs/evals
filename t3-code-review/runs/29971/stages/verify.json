@@ -1,0 +1,47 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Pure, deterministic memo (input string -> parsed tool name) with a hard count cap: `if (toolNameCache.size >= TOOL_NAME_CACHE_LIMIT) toolNameCache.clear();`. Living in the server process yields no wrong result and bounded memory; this is a bounded performance/hardening concern, not a defect."
+  },
+  {
+    "candidate": 1,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Only a bounded performance concern: past 10,000 distinct names, misses fall back to the pre-PR parse (`const name = parseT3McpToolName(value);`) plus cheap Map operations. Output is unchanged and nothing is unbounded. The per-entry WeakMap memo (`checksFor(entry).action ??= computeToolGroupAction(entry)`) also stops unchanged entries from re-resolving names on each update."
+  },
+  {
+    "candidate": 2,
+    "verdict": "refuted",
+    "same_as": 1,
+    "reason": "Same whole-cache-clear thrash concern as candidate 1; bounded performance only, with correct results."
+  },
+  {
+    "candidate": 3,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Retention is capped at 10,000 entries (`if (toolNameCache.size >= TOOL_NAME_CACHE_LIMIT) toolNameCache.clear();`). Results are deterministic and the strings are ordinary titles and labels already held in thread state. A byte budget would be optional hardening, not a fix for an unbounded or incorrect behavior."
+  },
+  {
+    "candidate": 4,
+    "verdict": "refuted",
+    "same_as": 3,
+    "reason": "Same retained-string-size concern as candidate 3; count-bounded memo, hardening only."
+  },
+  {
+    "candidate": 5,
+    "verdict": "refuted",
+    "file": "packages/shared/src/t3McpToolPresentation.ts",
+    "line": 391,
+    "title": "Tool-name cache is bounded by entry count; byte-based bound is hardening, not a defect",
+    "body": "Large titles can reach the cache: command_execution toolTitle is `title ?? \"Command\"` (apps/web/src/session-logic.ts:440), workEntryToolName calls `resolveT3McpToolDefinition(entry.toolTitle)` (presentation.ts:144), and the ACP terminal path sets `title: next.command ?? \"Terminal\"` (adapter.ts:4737). But the cache is explicitly bounded: `if (toolNameCache.size >= TOOL_NAME_CACHE_LIMIT) toolNameCache.clear();` with `TOOL_NAME_CACHE_LIMIT = 10_000`. Values are a pure function of the key, so there is no correctness impact. While a thread is loaded, the keys are the same strings it already holds; extra retention only follows thread close and is capped at 10k entries. 'Hundreds of MB' needs 10k distinct titles averaging tens of KB, which is not a realistic trigger.",
+    "reason": "Bounded cache (`if (toolNameCache.size >= TOOL_NAME_CACHE_LIMIT) toolNameCache.clear();`); a byte-based bound is a memory-hardening suggestion, not an unbounded leak or a correctness defect."
+  },
+  {
+    "candidate": 6,
+    "verdict": "refuted",
+    "same_as": 5,
+    "reason": "Same count-only bound concern as candidate 5; the cache is capped by `if (toolNameCache.size >= TOOL_NAME_CACHE_LIMIT) toolNameCache.clear();`, so retention is bounded and this is hardening."
+  }
+]

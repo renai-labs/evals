@@ -1,0 +1,26 @@
+[
+  {
+    "file": "apps/web/src/components/chat/ComposerPrimaryActions.tsx",
+    "line": 86,
+    "title": "Passing fresh children defeats ComposerPrimaryActions memo, re-rendering it on every composer render (incl. ~20Hz mic level updates)",
+    "body": "ComposerFooterPrimaryActions now forwards props.children into the memoized ComposerPrimaryActions. The children are new JSX built inline in ChatComposer on every render, including `level={speechInput.level}`. useEnvironmentSpeechInput updates `level` from the pcmWorklet roughly 20 times per second (sampleRate/20) while recording, and every keystroke also re-renders ChatComposer. Each of those renders now runs the whole primary-actions tree: tooltips, MorphIcon, useShortcutModifierState, StageBackdropButtonArt and the formatting/label logic. Before, the children were rendered by the already non-memoized footer wrapper, and ComposerPrimaryActions got stable props (pendingAction is null when no question is pending, handlers are *Stable, strings are primitives), so memo skipped these renders. This is a performance regression on a hot path that AGENTS.md says to protect.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/chat/ComposerPrimaryActions.tsx",
+    "line": 293,
+    "title": "Starting or ending dictation on a resumable thread with a compaction offer swaps fragment/div and remounts the dictation controls",
+    "body": "compactTokens is null while showResume is true (canResume && !hasSendableContent). ChatComposer passes `hasSendableContent={... || voiceInputActive}`. On a thread that is both resumable (resumableRunId !== null, which does not suppress resumeCompactionTokens) and offered idle compaction, the user's own mic click sets voiceInputActive. That flips showResume to false and compactTokens to non-null, so the return switches from `<>{children}{submit}</>` to `<div data-chat-composer-compact-send>...{children}{submit}</div>`, and React unmounts and remounts ComposerSpeechButton, the recording pill and VoiceInputSetup. Cancelling with an empty transcript flips it back. Likely results: the mic loses focus or tooltip state, and the setup dialog's Start recording action closes a dialog that is unmounted at the same moment, so focus is not returned to the trigger. The trigger is the user's own dictation start/stop, not a pending question or a minute-based offer change, so it differs from the listed reports.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/chat/ComposerPrimaryActions.tsx",
+    "line": 162,
+    "title": "Mic-to-Submit spacing differs in the pending-question state (gap-1.5 vs gap-2)",
+    "body": "In the pendingAction branch, children are now rendered inside `<div className={cn(\"flex items-center justify-end\", compact ? \"gap-1.5\" : \"gap-2\")}>`. Before, the dictation controls were siblings in the footer row, which uses `gap-2`. At compact footer widths (plan/pending wide-actions layout under 780px), the space between the mic or recording pill and Previous/Submit shrinks to 6px, while every other state (send, compact-and-send with its own gap-2, stop, refine/implement fragments) keeps 8px. This is a visual inconsistency the PR's captures do not cover, since they only show the send and compact states.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

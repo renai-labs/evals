@@ -1,0 +1,26 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "This is about which cases the tests cover, which the rules exclude. useAtomValue(atom, select) is a supported atom-react overload, and mobile's mock applies the selector the same way the real hook does (`return select === undefined ? value : select(value);`), so no test relies on the mock behaving differently from the real hook."
+  },
+  {
+    "candidate": 1,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Pre-existing and performance only. useEnvironmentSessionState, useEnvironmentsWithScope and the raw useAtomValue(sessionStateAtom) calls are unchanged by this PR. They re-render about twice per resume, as before, which is bounded and not a hot-path block."
+  },
+  {
+    "candidate": 2,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Performance only. When `sameProjectShell(prior, merged)` is false, the code returns `merged`, a correct new object, just as every row got before this PR. No wrong data and nothing unbounded."
+  },
+  {
+    "candidate": 3,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The persistence skip needs `snapshot.threads === lastPersisted.threads` as well as projects (shell.ts:132-134), so a reload with fresh threads still calls saveShell. The saved data is correct and the write is the same as before this PR, so this is a performance point or wrong PR-description reasoning, not a defect that misleads users."
+  }
+]

@@ -1,0 +1,122 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "file": "packages/source-control-core/src/server/discovery.ts",
+    "line": 283,
+    "title": "8,000-byte cap on the --all retry can hide a later sign-in",
+    "body": "runAuth(retryArgs) reuses `maxOutputBytes: 8_000`. If glab prints more than that before the first signed-in host block, parseGitLabAuth finds no account and `retry.status === \"authenticated\" ? retry : signedOut` keeps the signed-out result.",
+    "reason": "This is not a regression. The retry runs only after the first check already said 'unauthenticated', and the code keeps the retry only when it finds a sign-in. A truncated retry gives the same result as before the PR. The same 8,000-byte cap already applied to glab output that listed every host (older glab, or gitlab.com as the default host). Triggering it takes about 20 or more signed-out host blocks or very long error bodies, so it is hardening, not a defect."
+  },
+  {
+    "candidate": 1,
+    "verdict": "refuted",
+    "same_as": 0,
+    "reason": "Same issue as candidate 0: the --all retry inherits the 8,000-byte cap."
+  },
+  {
+    "candidate": 2,
+    "verdict": "refuted",
+    "same_as": 0,
+    "reason": "Same issue as candidate 0: the --all retry inherits the 8,000-byte cap."
+  },
+  {
+    "candidate": 3,
+    "verdict": "refuted",
+    "same_as": 0,
+    "reason": "Same issue as candidate 0: the --all retry inherits the 8,000-byte cap."
+  },
+  {
+    "candidate": 4,
+    "verdict": "refuted",
+    "same_as": null,
+    "file": "packages/source-control-core/src/server/discovery.ts",
+    "line": 296,
+    "title": "Sequential --all retry can double the GitLab probe's worst-case time",
+    "body": "The retry starts only after the first `glab auth status` reports unauthenticated, so the GitLab check can take up to two probe timeouts.",
+    "reason": "It is deliberate: the comment says '--all waits on every host, so ask it only after the current host reports signed out.' The wait is limited, since each call has `timeoutMs: probeTimeoutMs(spec)`, so the total is at most twice the probe timeout. The extra wait happens only when the default host is signed out. This is a minor performance cost on a settings discovery call, not a hot path."
+  },
+  {
+    "candidate": 5,
+    "verdict": "refuted",
+    "same_as": null,
+    "file": "packages/source-control-core/src/server/discovery.ts",
+    "line": 298,
+    "reason": "Deliberate and pre-existing. The retry is meant only for a signed-out default host: the GitLabSourceControlProvider.ts comment says \"--all waits on every host, so ask it only after the current host reports signed out.\" A timed-out default host gave `unknown` on main through the same `Effect.catch((cause) => Effect.succeed(unknownAuth(...)))`, so the result is unchanged and this PR does not make it worse."
+  },
+  {
+    "candidate": 6,
+    "verdict": "refuted",
+    "same_as": 5,
+    "reason": "Same trigger and result as candidate 5: a default-host timeout maps to `unknown` and `result.status !== \"unauthenticated\"` skips --all. This is deliberate, and main gave the same `unknown`."
+  },
+  {
+    "candidate": 7,
+    "verdict": "refuted",
+    "same_as": null,
+    "file": "packages/source-control-core/src/server/discovery.ts",
+    "line": 300,
+    "reason": "Not a regression. The mechanism is real (VcsProcess `timeoutBehavior: \"error\"` discards output, and `retry.status === \"authenticated\" ? retry : signedOut` falls back), but the fallback is the same `unauthenticated` that main reported, because glab 1.79+ without --all checks only the current host. This is a case the fix does not cover, not a defect it adds. The trigger also depends on glab's per-host timing, which the comment acknowledges: \"--all waits on every host\"."
+  },
+  {
+    "candidate": 8,
+    "verdict": "refuted",
+    "same_as": 7,
+    "reason": "Same as candidate 7: a stalled host makes the --all retry time out, the output is discarded, and the result falls back to the original unauthenticated answer, which matches main."
+  },
+  {
+    "candidate": 9,
+    "verdict": "refuted",
+    "same_as": 7,
+    "reason": "Same as candidate 7: `timeoutBehavior: \"error\"` during the --all retry restores the signed-out result, which is no worse than main."
+  },
+  {
+    "candidate": 10,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Speculative external glab behavior (unverified that auth status refreshes tokens); any concurrent glab invocation on a host has the same race, discovery already ran `glab auth status` concurrently with agent glab calls, and pre-1.79 glab already checked every host. Not created by this PR."
+  },
+  {
+    "candidate": 11,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "When `--all` times out, `Effect.map((retry) => (retry.status === \"authenticated\" ? retry : signedOut))` returns the same unauthenticated result as before the PR, so nothing regresses; the spec documents that the retry 'counts only when it finds a sign-in'. Handling a stalled host is a robustness improvement."
+  },
+  {
+    "candidate": 12,
+    "verdict": "confirmed",
+    "file": "packages/source-control-gitlab/src/server/GitLabSourceControlProvider.ts",
+    "line": 153,
+    "title": "Retry enables publish/repo lookup that still run against the signed-out default glab host",
+    "body": "Trigger: glab 1.79+, default (current) host signed out, another host signed in. `authRetryArgs: [\"auth\", \"status\", \"--all\"]` now turns discovery into `authenticated`, which flips getPublishProviderReadiness (GitActionsControl.tsx:203) and buildAddProjectRemoteSourceReadiness (projects.ts:176) to ready. But GitLabCli.createRepository runs `args: [\"api\", \"--method\", \"POST\", \"projects\", ...]` and getRepositoryCloneUrls runs `args: [\"api\", `projects/${encodeURIComponent(input.repository)}`]` with no `--hostname`/`host`, so in a remote-less directory (publish, add project) glab uses its default host, the one that just reported signed out. Publishing or repository lookup is offered as ready and then fails with an auth error instead of showing glab's sign-out hint. The defect already existed for pre-1.79 glab, which lists every host; this PR makes it reachable for glab 1.79+. Fix: carry the discovered host into these operations (GITLAB_HOST/--hostname) or don't report another host's login as ready for host-less operations.",
+    "reason": "PR makes host-less glab api operations newly enabled while they still target the signed-out default host"
+  },
+  {
+    "candidate": 13,
+    "verdict": "confirmed",
+    "same_as": 12,
+    "reason": "Same defect: createRepository/getRepositoryCloneUrls call `glab api` without the discovered host after the retry enables them."
+  },
+  {
+    "candidate": 14,
+    "verdict": "confirmed",
+    "same_as": 12,
+    "reason": "Same defect as 12; the static `publishDescription: \"gitlab.com\"` label predates this PR."
+  },
+  {
+    "candidate": 15,
+    "verdict": "confirmed",
+    "file": "packages/source-control-gitlab/src/server/GitLabSourceControlProvider.ts",
+    "line": 153,
+    "title": "Retry marks GitLab authenticated via another host, enabling publish/add-project that still run against glab's signed-out default host",
+    "body": "Trigger: glab default host (e.g. gitlab.gnome.org) signed out, gitlab.com signed in (the PR's own test scenario). The new `authRetryArgs: [\"auth\", \"status\", \"--all\"]` makes discovery report `authenticated` (account gitlab-user, host gitlab.com). Before the PR, `buildAddProjectRemoteSourceReadiness` blocked GitLab via `if (provider.auth.status === \"unauthenticated\") { return { ready: false, ...`; now publish/new-project/add-project are ready. Those actions call `gitlab.createRepository(input)` / `gitlab.getRepositoryCloneUrls(input)` with no host, and GitLabCli only scopes the host when `input.host` is passed (`...(input.host === undefined ? {} : { env: { GITLAB_HOST: input.host } })`), running `[\"api\", \"--method\", \"POST\", \"projects\", ...]`, `[\"api\", \\`namespaces/...\\`]` and `[\"api\", \\`projects/...\\`]`. With no git remote to resolve from, glab targets its configured default host, which is the signed-out host, so the newly enabled actions fail with an auth error instead of being gated with a clear hint.",
+    "reason": "PR makes host-less glab api actions reachable while the default host is signed out; auth result is not tied to the host those actions use"
+  },
+  {
+    "candidate": 16,
+    "verdict": "confirmed",
+    "same_as": 15,
+    "reason": "The owner prefill does come from the gitlab.com account, but the create request goes to the signed-out default host, where the namespaces lookup and POST projects can only fail auth. That is the same failure as 15, and the same fix (route to the authenticated host or gate availability on the host actually used) fixes it."
+  }
+]
