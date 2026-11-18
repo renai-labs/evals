@@ -1,6 +1,6 @@
 # Code review: opencode vs CodeRabbit and Macroscope
 
-Stock [opencode](https://opencode.ai) with a 4-stage review setup (351 lines of code and prompts), against CodeRabbit and Macroscope, on 45 merged pull requests of [t3code](https://github.com/pingdotgg/t3code), drawn in two batches.
+Stock [opencode](https://opencode.ai) with a 4-stage review setup (351 lines of code and prompts), against CodeRabbit and Macroscope, on 45 merged pull requests of [t3code](https://github.com/pingdotgg/t3code). The setup was tuned on 7 other pull requests.
 
 ## Result
 
@@ -9,17 +9,18 @@ Stock [opencode](https://opencode.ai) with a 4-stage review setup (351 lines of 
 | **Points** (real bugs − wrong claims) | **129** | 26 | 30 |
 | Real bugs | 157 | 61 | 43 |
 | Wrong claims | 28 | 35 | 13 |
+| Median time to first review | 9.7 min | 8.0 min | **2.1 min** |
 
-| Batch | Pull requests | Points: opencode / CodeRabbit / Macroscope |
-| --- | --- | --- |
-| 1: merged Oct 10 to Nov 9, any size | 20 | 30 / 1 / 10 |
-| 2: merged Nov 9 to 18, 300 to 1,500 changed lines | 25 | 99 / 25 / 20 |
+| opencode against | Better | Equal | Worse |
+| --- | --- | --- | --- |
+| CodeRabbit | 31 | 11 | 3 |
+| Macroscope | 28 | 15 | 2 |
 
-Per pull request, opencode is better than CodeRabbit on 31, equal on 11, worse on 3; against Macroscope: 28, 15, 2. Details per pull request: [results.md](results.md).
+Each row counts pull requests by points. Details per pull request: [results.md](results.md).
 
 opencode and CodeRabbit found 38 of the same real bugs; opencode and Macroscope, 24. Without the two pull requests where opencode scored most (#37814, #27996), the points are opencode 98, Macroscope 19, CodeRabbit 20.
 
-A review takes opencode 10.8 minutes on average. The first round takes Macroscope 5.4 minutes and CodeRabbit 8.4.
+**Macroscope is the fastest by far:** about 4.5 times faster than opencode at the median. Its mean is 5.4 minutes only because of one 138-minute review (#36526); without it, 2.4.
 
 ### Confirmed by the t3code authors
 
@@ -135,9 +136,9 @@ The judge is GPT-6 Astra (high), without web access. A bug counts when the pull 
 
 ## The pull requests
 
-[select.ts](select.ts) draws each batch at random, with a fixed seed, from t3code pull requests that both bots reviewed. The 7 pull requests used to tune the setup are excluded. All three reviewers review the same commit: the one the first bot reviewed.
+[select.ts](select.ts) drew the 45 pull requests at random, with a fixed seed, from t3code pull requests that both bots reviewed, in two draws. The 7 pull requests used to tune the setup are excluded. All three reviewers review the same commit: the one the first bot reviewed.
 
-| Batch | Merged | Rule | Eligible | Drawn | Seed |
+| Draw | Merged | Rule | Eligible | Drawn | Seed |
 | --- | --- | --- | --- | --- | --- |
 | 1 | 2026-10-10 to 2026-11-09 07:30 UTC | any size | 357 | 20 | 20261109 |
 | 2 | 2026-11-09 07:30 to 2026-11-18 UTC | 300 to 1,500 changed lines, first bot review after 2026-11-09 | 39 | 25 | 20261118 |
@@ -147,7 +148,7 @@ The judge is GPT-6 Astra (high), without web access. A bug counts when the pull 
 1. **Sample.** 45 pull requests. #37814 and #27996 give 31 of opencode's 129 points. On 12 of 45, no reviewer found a real bug.
 2. **Severity.** Points count bugs, not how serious they are.
 3. **Tries.** The bots get credit for comments on every push (101 from CodeRabbit, 56 from Macroscope). opencode reviews only the first reviewed commit.
-4. **History notes.** opencode reads notes on each changed file from main before a cutoff (batch 1: 2026-10-27, batch 2: 2026-11-09): past fixes, their tests, and past bot comments, including CodeRabbit's and Macroscope's.
+4. **History notes.** opencode reads notes on each changed file from main before a cutoff (draw 1: 2026-10-27, draw 2: 2026-11-09): past fixes, their tests, and past bot comments, including CodeRabbit's and Macroscope's.
 5. **No leaks.** Each session runs in a sandbox with only the reviewed commit and its base, and GitHub blocked. In all 45 reviews: 16 web searches returned nothing, no request went to GitHub, the other web reads were third-party docs and source code, and no reported bug depends on content from after the reviewed commit.
 
 ## Files
