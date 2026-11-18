@@ -12,6 +12,10 @@ Stock [opencode](https://opencode.ai) with a 4-stage review setup (353 lines of 
 
 Per pull request, opencode is better than CodeRabbit on 12, equal on 6, worse on 2; against Macroscope: 8, 11, 1. Details per pull request: [results.md](results.md).
 
+opencode and Macroscope found 7 of the same real bugs; opencode and CodeRabbit, 6. Outside the two largest pull requests, the points are opencode 7, Macroscope −1, CodeRabbit −3.
+
+A review takes opencode 7.3 minutes on average. The first round takes Macroscope 2.1 minutes and CodeRabbit 6.5.
+
 ### Confirmed by the t3code authors
 
 The judge counted 24 real bugs that only opencode found. The t3code authors later fixed 6 of them:
