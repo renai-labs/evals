@@ -1,0 +1,82 @@
+[
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderSessionManager.ts",
+    "line": 2188,
+    "title": "resumeTurn bypasses the session manager's busy/hold/metrics wrapper",
+    "body": "decorateRuntime spreads `...runtime` and wraps only startTurn (ensureThreadAttached, holdThreadLoaded, markBusy with busyTurnKey, markIdle on failure, turnMetrics). The new adapter method resumeTurn is copied through by the spread, so RunExecutionService.startRootRun (`input.session.resumeTurn(...)`) and ProviderTurnStartService (`session.resumeTurn(...)` at line 1682) call the raw adapter's startTurn directly. A natively resumed turn is never added to busyTurns: the idle fiber scheduled when the stopped turn ended is not cancelled, so releaseIfStillIdle can release the provider session after idleTimeoutMs (30 min) of silence mid-turn (e.g., a long tool command). releaseEntry's keepIfBusyOtherThan check and scheduleThreadUnload also treat the thread as idle, so a shared Codex/OpenCode runtime can be torn down or the native thread unloaded under the running resumed turn. A start failure also skips markIdle, and provider turn metrics are not counted. Ordinary sends go through the wrapped startTurn and do not have this gap.",
+    "sure": 4,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 12164,
+    "title": "Claude resume always replaces the live process and fails when background work is running",
+    "body": "With `!turnInput.resume` added to both reuse branches, a resume always falls through to process replacement. If the stopped (or usage-limited) Claude process still has background tasks or subagents (liveProcessRunsBackgroundWork true), openQuery fails with ClaudeBackgroundWorkBlocksQueryReplacementError. Its message, 'this model or setting change would end them', is wrong in this context. Before this change the 'Continue' prompt reused the live process, so Resume worked while background shells or agents were still running. Now Resume fails the continuation run in exactly that situation, and the failed run is no longer resumable, because the Orchestrator requires an interrupted or usage-limit source.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 1385,
+    "title": "History read failure or timeout aborts the whole Claude resume instead of falling back",
+    "body": "On every resume, open() spawns a separate worker process (even for the host config dir, unlike forkSession, which uses the in-process SDK), with a 30-second timeout, and decodes getSessionMessages with a strict schema. Any failure is mapped to a query-runner error and fails the open, and so the turn: a slow read of a large transcript, a worker spawn issue, a decode failure for an entry without message.content, or a session stored under a different project dir than the current cwd. Trimming the interruption markers is optional (the code already falls back to the existing resumeSessionAt when nothing is trimmed). A failed read should therefore fall back to a plain resume, not fail the run and leave the thread no longer resumable.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/provider-core/src/server/notification.ts",
+    "line": 225,
+    "title": "Resume turned into a notification drops the model-switch divider",
+    "body": "Orchestrator now attaches a system notification to every manual resume message, so notificationTurnItem converts the user_message turn item into a notification and strips the `modelSwitch` computed by modelSwitchSince. Clients pass the composer's selected model on Resume. If the user changed model or effort before pressing Resume, the divider never appears. modelSwitchSince also ignores runs whose message is not a shown user_message, so the next real message computes its switch from the stopped run: the divider shows at the wrong place, or not at all if the user switched back. Before this change the Continue user_message carried the switch.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 1455,
+    "title": "A provider turn emitted before prompt admission makes an unsent request look sent",
+    "body": "The unsent-request check treats any attempt with a projected provider turn as delivered (acceptedAttempts derives from providerTurns.runAttemptId). Adapters emit a running provider turn before the prompt is admitted: OpenCode emits provider_turn running before submitPrompt and admission, and Claude's attachTurn emits it before query.offer. If the user stops during that window (for example, OpenCode admission pending or a slow Claude CLI spawn), the request never reached the provider but a provider turn exists. Resume then sends an empty native continuation, or reports unsupported, instead of resending the original request.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 1227,
+    "title": "Separate-entry parallel tool results leave an unpaired tool_use at the resume head",
+    "body": "Claude Code writes each tool_use and each tool_result of one API message as separate JSONL entries. For parallel calls where call1 completed and call2 was interrupted, the history is assistant(call1), assistant(call2), user(result1 ok), user(result2 refusal), user(stop for tool use). The scan removes the stop marker and result2, then stops at result1 and returns result1's uuid as resumeSessionAt. The truncated history then has call2's tool_use with no matching tool_result after it. The API rejects that, or the CLI drops or synthesizes the result. Either way Claude does not resume from the pending call2 as intended. This is not the mixed-blocks-in-one-row case already reported: here each row is homogeneous.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 12495,
+    "title": "Usage-limit resume on Claude sends an empty-content user message with no interrupted turn to continue",
+    "body": "Manual Resume is allowed for failed usage-limit runs. For those, the Claude transcript has no '[Request interrupted…]' markers (it ends with the synthetic usage-limit assistant error or a completed assistant reply), so claudeResumeSessionAt returns undefined. The CLI's interrupted-turn detection has nothing to continue, but the adapter still offers a user message with `content: []`. The API rejects empty user content, or the CLI produces an empty turn, so Resume after a Claude usage limit fails or does nothing. The live verification covered only an interrupted Haiku turn.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/provider-opencode/src/server/adapter.ts",
+    "line": 2893,
+    "title": "OpenCode native resume sends a prompt with no parts, which can yield an invalid model request",
+    "body": "resolvePromptParts now returns [] for resume, bypassing the existing guard 'OpenCode turns require text or at least one valid attachment' (v2 sends text ''). OpenCode records an empty user message. For providers that reject empty user content, or that reject a conversation ending in an assistant message once the empty message is filtered out (Anthropic models without prefill support), the resumed turn fails at the provider. It was verified live only with one free model.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts",
+    "line": 7745,
+    "title": "Codex resume no longer reactivates a goal paused for a wake",
+    "body": "`continuation` now also covers resume, so the `goalsPausedForWake` branch that calls activateGoal is skipped. Before, the manual Resume 'Continue' prompt went through activateGoal when the thread's goal was paused for a wake. Now a native resume starts an empty plain turn and leaves the goal paused. The goal therefore does not continue after Resume.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/provider-core/src/server/ProviderAdapter.ts",
+    "line": 277,
+    "title": "Compaction doc comment now documents the new resume error",
+    "body": "The new ProviderResumeUnsupportedError class was inserted between the JSDoc '/** The user sent `/compact` to a driver whose session has no native compaction. */' and ProviderCompactionUnsupportedError. The comment now attaches to the resume error, and the compaction error has none.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

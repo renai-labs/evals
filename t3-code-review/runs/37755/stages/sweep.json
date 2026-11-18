@@ -1,0 +1,26 @@
+[
+  {
+    "file": ".github/workflows/mobile-eas-production.yml",
+    "line": 59,
+    "title": "Workflow path filters miss the new shared actions they depend on",
+    "body": "This PR moves the build, cleanup and tag-recording logic into .github/actions/eas-local-build, drop-checkout-credentials and record-build-tag. The production push filter lists `.github/workflows/mobile-eas-production.yml` and not `.github/actions/**`. The dev-client pull_request filter (mobile-dev-client.yml lines 29-32) lists only its workflow file and scripts/mobile-native-client.ts. Before this PR, editing these steps meant editing the workflow file, which triggered a production run and the dev-client PR check. Now a PR that edits only drop-checkout-credentials gets no dev-client check (that check exists so build changes are exercised before merge). A merge that changes only eas-local-build or record-build-tag never runs the store path that the PR description says will verify it.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": ".github/workflows/mobile-eas-production.yml",
+    "line": 405,
+    "title": "Failed local iOS TestFlight builds are retried on every merge; the errored guard can't see local builds",
+    "body": "With the EAS cloud path removed, every iOS testflight build is a local build in the ios job. The reconcile's guard against rebuilding a failed prerelease (`errored` from `eas build:list`, then 'retry with workflow_dispatch') only counts EAS cloud builds. A failed local build leaves no tag and no EAS record. So on the next merge, finished=0, active=0 and errored=0, and the reconcile sets ios_build=true and starts a new full build-and-submit. The reconcile comment ('Failed prerelease builds are retried manually, not on every merge') is now always false for iOS. A deterministic failure such as the pod install error the PR mentions reruns a 60-minute macOS build on every mobile merge.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": ".github/actions/record-build-tag/action.yml",
+    "line": 47,
+    "title": "Store tags now created by git push with GITHUB_TOKEN instead of the refs API",
+    "body": "The old store Record build steps created the lightweight tag with `gh api repos/.../git/refs`. The shared action pushes it with `git push https://x-access-token:$GITHUB_TOKEN@...`. If GitHub applies its 'refusing to allow a GitHub App to create or update workflow without workflows permission' check to a new tag ref whose commit changes .github/workflows (production runs on such merges, because its own workflow file is in the path filter), the push fails three times. The submitted build then stays unrecorded and the next merge rebuilds and resubmits it. Speculative: I could not confirm that GitHub runs this check on tag pushes of commits already on main.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

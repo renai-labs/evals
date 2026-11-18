@@ -1,0 +1,210 @@
+[
+  {
+    "file": "apps/web/src/themeCss.ts",
+    "line": 13,
+    "title": "Registered custom properties can bypass the remote-load filter",
+    "body": "A theme can put a remote URL in an `@property` rule's `initial-value`, then consume it with `background-image: var(--leak)`. A CSSPropertyRule exposes `initialValue` rather than a `style` declaration or nested `cssRules`, so `stripFetches` does not inspect it, while the `var()` declaration passes the value check. This may allow an imported theme to make a remote request despite the stated no-load guarantee. I could not verify it in a browser because the Playwright browser executable is unavailable.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/environmentTheme.ts",
+    "line": 269,
+    "title": "A failed replacement can delete the previous theme",
+    "body": "If an existing published theme is replaced with a larger valid file that pushes the directory over the total-size limit, the rename first overwrites the old file. The subsequent refresh cannot serve the replacement, so this branch removes the destination and returns an error. The previous theme is lost rather than preserved after the failed publish.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/environmentTheme.ts",
+    "line": 260,
+    "title": "Concurrent publishes of the same ID share a staging file",
+    "body": "Two agent calls publishing the same theme ID in the same server process use the identical staging pathname. Their writes, renames, and error cleanup can interleave: one call can rename the other call's contents or remove its staging file, causing a failure or reporting success for a different theme than it requested. The refresh semaphore does not serialize these writes.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/mcp/toolkits/theme/handlers.ts",
+    "line": 53,
+    "title": "A local theme with the same ID shadows the published theme",
+    "body": "If a client already has a locally saved custom theme named, for example, `agent-look`, publishing and selecting an environment theme with that ID reports success but resolves to the local theme on that client. `getThemeDefinition` checks custom themes before environment themes, so the requested colors and CSS do not appear; other clients without the collision can show a different result.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/environmentTheme.ts",
+    "line": 249,
+    "title": "Publishing can succeed for a theme no client can resolve",
+    "body": "A theme with only `colors: { typo: \"red\" }` passes `environmentThemeFileHasColors` and is written and returned by `current`, so `t3_theme_set` reports success and selects it. The web client's `publishedThemeDefinitions` filters it out because it has neither canvas/accent nor a recognized color role, leaving the client unable to adopt the selected theme.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/web/src/themeCssHooks.test.ts",
+    "line": 18,
+    "title": "The hook test does not check attribute values",
+    "body": "For selectors such as `[data-message-role=\"user\"]` and `[data-message-role=\"assistant\"]`, `sourcePattern` checks only for the text `data-message-role` anywhere in the source. Removing the user value, changing it, or retaining the attribute only on assistant rows would still pass both cases, even though the documented user selector no longer works.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/web/src/themeCss.ts",
+    "line": 13,
+    "title": "Inspect URL-bearing descriptors in non-style rules",
+    "body": "An imported theme can put a remote URL in an @property rule's initial-value and use that custom property in a background. CSSPropertyRule exposes its descriptors directly rather than through a style declaration, so stripFetches leaves the URL untouched. This is a possible bypass of the client-side no-remote-load guard; it could not be verified in a browser here.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/environmentTheme.ts",
+    "line": 269,
+    "title": "Preserve an existing theme when its replacement exceeds directory limits",
+    "body": "When replacing an existing theme, a larger valid file can push the sorted directory over the total-size limit before the reader reaches that theme. The code has already renamed the replacement over the original, then removes the destination when refresh cannot find it. The failed publish therefore deletes the previously working theme instead of leaving it intact.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/environmentTheme.ts",
+    "line": 260,
+    "title": "Use distinct staging files for concurrent publishes",
+    "body": "Two simultaneous publishes of the same theme in one server process use the same staging pathname. Their writes and renames can overlap, so one call can rename the other call's content, fail because the staging file disappeared, or remove the staging file while the other call is using it. The successful response need not correspond to the requested content.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/mcp/toolkits/theme/handlers.ts",
+    "line": 49,
+    "title": "Account for local themes shadowing the published theme",
+    "body": "If a client already has a locally saved custom theme with the agent's chosen ID, publishing that ID and setting it as the default succeeds, but getThemeDefinition resolves local custom themes before environment themes. That client applies its old local colors and CSS rather than the agent's published theme, while another client without the collision switches correctly.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/environmentTheme.ts",
+    "line": 249,
+    "title": "Reject color-only themes that clients cannot resolve",
+    "body": "A theme with colors such as {\"unknownRole\":\"red\"}, or a recognized role with an invalid color value, passes environmentThemeFileHasColors and is reported as published. The web client's publishedThemeDefinitions filters out themes without at least one recognized valid color or a canvas/accent pair, so the default cannot resolve and clients do not switch despite t3_theme_set reporting success.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/web/src/themeCss.ts",
+    "line": 13,
+    "title": "Sanitize URL-bearing @property rules too",
+    "body": "An imported theme can put a remote URL in an @property initial-value, then use that custom property in an attribute-selected background-image. CSSPropertyRule exposes the initial value rather than a CSSStyleDeclaration, so stripFetches does not inspect it, while the consuming var(--property) declaration passes the value check. This may allow a request to an attacker-controlled host despite the no-remote-load guarantee. I could not verify browser behavior because the configured Playwright browser was unavailable.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/environmentTheme.ts",
+    "line": 270,
+    "title": "Preserve the previous theme when an update exceeds the directory limit",
+    "body": "If an existing published theme is updated with a larger valid file that pushes the sorted themes over the 192 KiB total limit, rename has already replaced the old file when refresh skips the new one. The failure path then deletes the destination, permanently losing the previously published theme instead of leaving it unchanged.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/environmentTheme.ts",
+    "line": 260,
+    "title": "Give concurrent publishes separate staging files",
+    "body": "Two concurrent t3_theme_set calls for the same ID in one server process use the same PID-based staging path. Their writes and renames can race: one call can rename the other call's contents, while the other fails or removes the shared staging file. A call can therefore report success for a different theme than it submitted, or an otherwise valid publish can fail.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/mcp/toolkits/theme/handlers.ts",
+    "line": 53,
+    "title": "Account for local themes shadowing a published theme ID",
+    "body": "If a client already has a locally saved theme with the agent's chosen ID, t3_theme_set publishes the environment theme and reports success, but getThemeDefinition resolves custom themes before environment themes. That client applies its local colors and CSS instead of the published result. Different clients can therefore show different themes after the same successful call.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/mcp/toolkits/theme/handlers.ts",
+    "line": 53,
+    "title": "Do not promise a switch on clients using another theme environment",
+    "body": "A desktop client connected to multiple environments only consumes themes and default settings from its primary environment, or its host environment when there is no primary. If an agent on another connected environment calls this tool, the update succeeds on that server but the connected desktop client never adopts it, contrary to the tool description's promise to switch that server's clients.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/web/src/themePalette.ts",
+    "line": 1535,
+    "title": "Preserve CSS through import conflict copies and batch pairing",
+    "body": "Adding CSS to parseThemeFile is insufficient for all its production callers. ThemeImportDialog.versionedCopy reconstructs a conflicting imported theme without css, and batch import passes themes through resolveThemeLabelCollisions and pairVsCodeThemes, which also reconstruct themes without css. Importing a conflicting theme as a copy, or importing matching light and dark files together, can silently discard their custom CSS.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/mcp/toolkits/theme/handlers.ts",
+    "line": 24,
+    "title": "Allow the agent to read the current built-in theme",
+    "body": "When the current theme is built in, such as t3-chat, t3_theme_read reports its ID in current and builtIn, but requesting that ID returns an error because the lookup searches only published environment themes. An agent asked to make a small change to the current built-in palette cannot read its existing colors through the advertised read tool.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/environmentTheme.ts",
+    "line": 269,
+    "title": "A failed replacement can delete the existing theme",
+    "body": "If an existing published theme is replaced with a larger one that pushes it past the directory's total-size limit, refresh omits its ID. The failure path then removes the destination, which is already the replacement of the original file. The call reports failure but permanently loses the old theme instead of leaving it intact.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/environmentTheme.ts",
+    "line": 260,
+    "title": "Concurrent publishes for the same ID share a staging file",
+    "body": "Two threads publishing the same theme concurrently use the same PID-based staging path. Their writes and renames can overlap: one call can rename the other call's contents, while the other fails with a missing staging file, or its cleanup can remove the first call's staging file. The refresh semaphore only serializes reads, not these writes.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/environmentTheme.ts",
+    "line": 268,
+    "title": "A successful publish can hide other published themes",
+    "body": "The post-write check only verifies that the requested ID is present. If a new or enlarged theme sorts before existing themes and makes the reader exceed its total-byte limit, the reader stops before later themes. The call succeeds even though those previously available themes disappear from clients.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/web/src/themeCss.ts",
+    "line": 13,
+    "title": "Check URL-bearing CSS descriptors outside style declarations",
+    "body": "The sanitizer only examines rules exposing a CSSStyleDeclaration and nested cssRules. A CSSPropertyRule exposes its initial-value as a descriptor rather than a style declaration: an imported theme can register a custom property with syntax \"*\" and an initial value containing a remote url(), then use that property in background-image. That descriptor is not inspected, potentially allowing a remote request despite the no-load guarantee. Browser verification of this case is warranted.",
+    "sure": 2,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/mcp/toolkits/theme/handlers.ts",
+    "line": 41,
+    "title": "Publishing can change the active theme even when setting it fails",
+    "body": "Publishing happens before the settings update. If the published ID is already active and updateSettings fails, the file and theme stream have nevertheless changed, so connected clients repaint despite t3_theme_set reporting failure. The handler neither rolls back the published file nor reports the partial success.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/mcp/toolkits/theme/handlers.ts",
+    "line": 54,
+    "title": "A local theme with the same ID shadows the newly published theme",
+    "body": "If a client already has a saved custom theme whose ID matches the agent's published theme, getThemeDefinition resolves the local custom theme before the environment theme. The tool reports success and sets that ID as the default, but that client shows its old local colors and CSS rather than the agent's result. Different clients can consequently show different themes for the same successful call.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/web/src/components/settings/ThemeEditorPanel.tsx",
+    "line": 428,
+    "title": "Clearing CSS while merging silently restores the target's CSS",
+    "body": "When creating or renaming a theme to merge with an existing opposite-appearance theme, clearing the draft CSS makes cssForSave fall back to mergeTarget.css. The editor is empty and its Clear CSS action has been used, but the preview and saved merged theme retain the target's rules. There is no way to remove those rules as part of the merge.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/mcp/toolkits/theme/handlers.ts",
+    "line": 24,
+    "title": "Theme read cannot return a built-in theme's palette",
+    "body": "When the current theme is built in, requesting its ID from t3_theme_read fails because the handler searches only published themes. An agent asked to make a small color change to the current built-in theme therefore cannot read its existing palette through the provided tool and preserve the other colors when publishing the replacement.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

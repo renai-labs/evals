@@ -1,0 +1,71 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "With two misconfigured files, either error is accurate; the user is not told anything false and fixing one shows the other. Which file is reported first is a detail, not a wrong result."
+  },
+  {
+    "candidate": 1,
+    "verdict": "plausible",
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 699,
+    "title": "Workspace writes by provider startup hooks race the baseline capture",
+    "body": "`const baseline = yield* runExecution.forkBaseline({...})` now starts the snapshot before `providerSessions.open` and the thread setup, and it is awaited only in startRootRun. ACP providers run startup hooks during this phase: the Grok fixtures record a `session_start` hook_execution before the first prompt. If such a hook writes project files, the baseline may include none, some or all of them, so the turn diff and restore treat them as agent edits. Before, the capture ran after startup. To confirm, configure a session_start hook that writes a file in the workspace and check the turn diff.",
+    "reason": "The race is real in the code; whether it matters depends on users configuring startup hooks that write to the workspace."
+  },
+  {
+    "candidate": 2,
+    "verdict": "plausible",
+    "same_as": 1,
+    "reason": "Same defect as [1]: startup hooks (Grok session_start) racing the forked baseline."
+  },
+  {
+    "candidate": 3,
+    "verdict": "confirmed",
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 699,
+    "title": "A failed session open leaves a baseline ref that the retry reuses without recapturing",
+    "body": "forkBaseline starts the capture before `providerSessions.open`. If the open (or loadFromProvider) fails while a retry is pending (`if (input.willRetry === true && !requiresSignIn) return yield* failure;`), the baseline ref written by this attempt stays. The EffectWorker retries after up to 30s (`delayMs: Math.min(30_000, 100 * 2 ** ...)`). On retry, CheckpointService.captureBaseline returns early with `if (exists) { return; }` for the same scope and ordinal, so edits made between the attempts are missing from the baseline. The diff assigns them to the agent and restoring the baseline discards them. Before this PR, the open failed before any capture, so the retry captured a fresh baseline.",
+    "reason": "Newly reachable: the capture now happens before a failure point that can be retried, and captureBaseline skips refs that already exist."
+  },
+  {
+    "candidate": 4,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "First part (edits during a slow startup): edits made after the message is sent already race the run. The PR moves the capture earlier on purpose (comment: 'Opening a session does not prompt the provider, so the workspace is still unchanged')."
+  },
+  {
+    "candidate": 4,
+    "verdict": "confirmed",
+    "same_as": 3,
+    "reason": "Its second part (stale ref reused on retry because captureBaseline skips existing refs) is the defect in [3]."
+  },
+  {
+    "candidate": 5,
+    "verdict": "confirmed",
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 699,
+    "title": "Baseline captured by a failed session-open try is reused when the start is retried",
+    "body": "start() now begins the baseline capture before providerSessions.open (`const baseline = yield* runExecution.forkBaseline({...})`). If the capture finishes and open then fails with a retryable error (`if (input.willRetry === true && !requiresSignIn) return yield* failure;`), the outbox retries the same provider-turn.start for the same run and attempt. Retries are spaced up to 30s apart (`delayMs: Math.min(30_000, 100 * 2 ** ...)`). On the retry, CheckpointService.captureBaseline finds the ref for (scope, run.ordinal-1) and skips (`if (exists) { return; }`). Workspace edits made between the two tries are then counted as the agent's changes and lost when the turn is reverted. Before this change, the capture ran only in startRootRun, which runs after the run is marked 'running', so start() never re-ran it after a capture.",
+    "reason": "A baseline from a failed start try carries into the retry; before this change, capture happened only after the run was committed to running."
+  },
+  {
+    "candidate": 6,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Deliberate, per the comment at line 698: \"Opening a session does not prompt the provider, so the workspace is still unchanged.\" User edits during a run were always counted as the agent's changes; within one try this only shifts the capture earlier by the session startup time and adds no new state or path."
+  },
+  {
+    "candidate": 7,
+    "verdict": "confirmed",
+    "same_as": 5,
+    "reason": "Same defect as 5: a baseline captured by a start try that never prompted the provider is reused by the next start of the same run because of `if (exists) { return; }`. Only the trigger differs (a replaced try or an uncommitted running write); the fix is the same."
+  },
+  {
+    "candidate": 8,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Deliberate, per the comment at line 1219: \"Fork preparation before the full projection read; it is only part of the reply.\" The thread, the first message and the run were already committed before this read, and a retry with the same command resumes them, so launch was already non-atomic here. Before this change the same read failure left a run stuck in 'preparing'; now the accepted message proceeds."
+  }
+]

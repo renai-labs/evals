@@ -1,0 +1,125 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "confirmed",
+    "file": "apps/server/src/preview/Manager.ts",
+    "line": 415,
+    "title": "Interrupted close leaves a session listed after its tab was half-closed",
+    "body": "Trigger: a client sends previewClose for a desktop tab (ws.ts:3148 `[WS_METHODS.previewClose]: (input) => previewManager.close(input)`) and disconnects, or the MCP non-server close path is cancelled, while the before-close handler waits up to PAGE_CLOSE_GRACE_MS for pagehide. RpcServer interrupts a disconnected client's in-flight requests. The interruption happens at `yield* Effect.forEach([...beforeClose], (handler) => handler(targets.map(...)))`. By then the ServerBrowser handler has already run `void tab.control.close().catch(constVoid)`, set `tab.closing = true` and started `page.close({ runBeforeUnload: true })`. The SynchronizedRef.modifyEffect that deletes the session and publishes `closed` never runs. If the page stalls and never closes (the 'timeout' case), page.on(\"close\") never fires dropTab, so the session stays listed, desktop clients keep the tab, and operations fail with `if (tab.closing) throw new Error(\"The preview tab closed.\")` until another close is issued. Before this PR the client close path only updated state, so this window did not exist.",
+    "reason": "Close is now interruptible between the side effects in the before-close handler and the session removal."
+  },
+  {
+    "candidate": 1,
+    "verdict": "confirmed",
+    "same_as": 0,
+    "reason": "Same defect: interrupting the close during the unload wait skips session removal after control.close and tab.closing were applied."
+  },
+  {
+    "candidate": 2,
+    "verdict": "confirmed",
+    "same_as": 0,
+    "reason": "Same defect as candidate 0: interruption on RPC disconnect leaves the tab half-closed."
+  },
+  {
+    "candidate": 3,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The wait is capped by `setTimeout(unloaded.resolve, PAGE_CLOSE_GRACE_MS)` (5 s) and happens only on a thread archive or delete. It is a bounded performance cost, not on a hot path."
+  },
+  {
+    "candidate": 4,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Batching the close-all unload is deliberate (the test has an 'all' case) and capped at 5 s. The affected tabs are all being closed anyway, so publishing each separately would be an optional improvement."
+  },
+  {
+    "candidate": 5,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The fake (exposeFunction storing the callback and resolving pagehideWatched; close calling `page.pagehideBinding?.()`; evaluate stub) is unchanged from main at ServerBrowser.test.ts:242-276. How strictly the fixture checks listener registration is a test-harness convention, not a production behavior change from this PR."
+  },
+  {
+    "candidate": 6,
+    "verdict": "refuted",
+    "same_as": 5,
+    "reason": "Same fixture-strictness point as candidate 5; the fake predates this PR."
+  },
+  {
+    "candidate": 7,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Pre-existing. Before the PR, client closes never unloaded desktop pages (unload ran only in the agent close handler), so a client close during setup also published closed with no unload. Agent closes still go through findTab -> ensureTab, which awaits the pending setup (`if (pending?.promise) return pending.promise;`), so the tab is in `tabs` when the hook runs. The PR adds unload for fully set-up tabs and does not make the during-setup gap newly reachable; covering pending tabs would be an improvement."
+  },
+  {
+    "candidate": 8,
+    "verdict": "refuted",
+    "same_as": 7,
+    "reason": "Same during-setup gap as candidate 7; pre-existing."
+  },
+  {
+    "candidate": 9,
+    "verdict": "refuted",
+    "same_as": 7,
+    "reason": "Same during-setup gap as candidate 7; pre-existing."
+  },
+  {
+    "candidate": 10,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Not new: before this PR no close path unloaded a tab still being set up (client closes never unloaded, agent close needed the tab in `tabs`); the hook's `if (!tab) return;` keeps that existing gap without making it worse."
+  },
+  {
+    "candidate": 11,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The bypassing close only runs from `page.on(\"close\", () => dropTab(tab, true))`, after Playwright reports the page closed, so the page has already unloaded and removing the desktop surface interrupts nothing."
+  },
+  {
+    "candidate": 12,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Waiting for the pagehide binding is the documented design (\"So wait for the page's `pagehide`\") and the agent close path already did this before the PR; the cross-process ordering claim can't be established from the code."
+  },
+  {
+    "candidate": 13,
+    "verdict": "confirmed",
+    "file": "apps/server/src/preview/ServerBrowser.ts",
+    "line": 1542,
+    "title": "Concurrent idle-slot reclamations pick the same tab while its unload is pending",
+    "body": "freeIdleAgentSlot now waits on manager.close before dropping the victim: `await runPromise(manager.close({ threadId: longestIdle.threadId, tabId: longestIdle.tabId })); dropTab(longestIdle, false);`. During that wait (up to the unload grace period for a desktop tab) the tab stays in `tabs`, and `idleAgentTabs()` does not filter closing tabs. So when the server is full and a second agent opens a tab with reclaimIdleSlot, `serverAtTabLimit()` is still true and it picks the same longest-idle tab, sharing its close. Only one slot frees up: the first opener reserves it via `pendingTabs.set(key, reservation)`, and the second fails `assertTabCapacity` with tabLimit even though other idle tabs could have been evicted. Before this PR, eviction, the capacity check and the reservation ran synchronously inside Effect.try, so the victim was gone before any other opener could choose one.",
+    "reason": "The new await between choosing the victim and removing it lets concurrent openers choose the same victim."
+  },
+  {
+    "candidate": 14,
+    "verdict": "confirmed",
+    "same_as": 13,
+    "reason": "Same defect as 13."
+  },
+  {
+    "candidate": 15,
+    "verdict": "confirmed",
+    "file": "apps/server/src/preview/ServerBrowser.ts",
+    "line": 1542,
+    "title": "Idle-slot reclamation now awaits the unload between eviction and capacity reservation, so a reclaiming open can destroy a tab and still fail with tabLimit",
+    "body": "Trigger: the server is at SERVER_TAB_LIMIT, and an agent open with reclaimIdleSlot picks a hidden idle desktop agent tab X. freeIdleAgentSlot now does `await runPromise(manager.close({ threadId: longestIdle.threadId, tabId: longestIdle.tabId }));`, which waits for the before-close hook's unloadDesktopPage (up to PAGE_CLOSE_GRACE_MS). X stays in `tabs` until `dropTab(longestIdle, false)` runs afterwards. During the wait, another openTab (a popup adopted via adoptPopup, or another agent's open) can pass its own check and do `pendingTabs.set(key, reservation)`. A second reclaiming open can also pick X again, because idleAgentTabs does not exclude closing tabs. When the wait ends, X is closed and dropped, then `assertTabCapacity(input.automationOwner)` sees the server full again and throws tabLimit. The agent's idle tab is destroyed and no replacement opens. Before this change, freeIdleAgentSlot called dropTab synchronously, and the capacity check and reservation ran in the same synchronous block, so no other open could run in between.",
+    "reason": "The new await splits eviction from check-and-reserve, which used to run as one synchronous step."
+  },
+  {
+    "candidate": 16,
+    "verdict": "confirmed",
+    "same_as": 15,
+    "reason": "Same race as 15. During the awaited close, X is still in `tabs` and idleAgentTabs (`tab.control.agentId !== null && !isVisible(tab) && tab.usedAt < cutoff`) does not skip closing tabs, so a second opener picks the same victim and fails tabLimit. Same fix: claim the victim and the slot before awaiting."
+  },
+  {
+    "candidate": 17,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Intended behavior: the PR sends every close of a desktop page through the unload hook, including the failed-open cleanup. The wait only applies if pagehide never fires and is capped at PAGE_CLOSE_GRACE_MS. `void tab.control.close().catch(constVoid)` is not awaited, so the running agent action cannot deadlock. This is bounded latency, not a defect."
+  },
+  {
+    "candidate": 18,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Pre-existing and not made worse. closePreviewSession -> beginPreviewSessionClose -> removeSession already removed the desktop webview optimistically before this PR, and on base a client close did not unload the page at all. The new hook finds the tab gone (`if (!tab) return;`) or the unload fails and resolves via `.catch(unloaded.resolve)`. Nothing regresses, and the commit only claims the unload happens before the manager publishes closed events."
+  }
+]

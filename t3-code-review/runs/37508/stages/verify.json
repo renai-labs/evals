@@ -1,0 +1,132 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "confirmed",
+    "file": "apps/mobile/src/features/threads/ThreadDetailScreen.tsx",
+    "line": 878,
+    "title": "Mid-turn Stop/compaction/child-input/background statuses now add and remove the pill row's inset during a turn",
+    "body": "Before the PR, `if (props.activeWorkStartedAt !== null && contentPresentationKind === \"ready\") return { kind: \"working\", ... }` kept floatingStatus non-null for the whole turn, so later statuses (stop, child-input, compacting) replaced its label in a row that was already reserved, and background work was outranked by it. With that branch removed, a running turn with no other status has `floatingStatus === null`, so `showFloatingStatus = showWorkingControl || queuedCount > 0 || ... || props.connectionStateLabel !== \"connected\"` is false. Trigger: during a running turn, the user taps Stop (runStop becomes non-null, giving `{kind: \"stop\"}`), or auto-compaction starts (`isCompacting`), or a subagent asks a question. showFloatingStatus flips to true, and `floatingCoverageTarget = showFloatingStatus ? FLOATING_WORKING_CONTROL_COVERAGE : 0` plus `contentBottomInset={... + (showFloatingStatus ? FLOATING_WORKING_CONTROL_COVERAGE : 0)}` grow the bottom inset. It shrinks again when the status clears, so the composer area shifts mid-turn where it did not before.",
+    "reason": "Removing the 'working' status leaves the row unreserved during turns, so transient mid-turn statuses now toggle the inset"
+  },
+  {
+    "candidate": 1,
+    "verdict": "confirmed",
+    "file": "apps/mobile/src/features/threads/ThreadDetailScreen.tsx",
+    "line": 878,
+    "title": "Plain new thread's 'Starting…' pill row collapses as soon as the run starts",
+    "body": "For a local-workspace new thread, ThreadRouteScreen sets `creationState = { kind: \"preparing\", preparingWorktree: false }`, and floatingStatus returns `{ kind: \"preparing\", label: \"Starting…\" }`, so the row is reserved. Before the PR, once creation finished the `working` branch (and the removed `!worktreeSetupInFeed && (props.queuedMessages.length > 0 || ...acknowledged...)` clause) kept showFloatingStatus true until the turn ended. Now, when creationState becomes null and the run is working, nothing in `showFloatingStatus = showWorkingControl || queuedCount > 0 || agentsSegment !== null || ... || props.connectionStateLabel !== \"connected\"` holds the row. FLOATING_WORKING_CONTROL_COVERAGE drops out of the inset right at turn start, shifting the composer area on every new thread.",
+    "reason": "Preparing pill still reserves the row, but nothing carries the reservation into the turn any more"
+  },
+  {
+    "candidate": 2,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Pre-existing ordering: the Thinking row is likewise pushed at the end (`result.push(thinkingRow(activeWorkStartedAt, ...))`) before appendPendingThreadMessages appends unprojected prompts, and acknowledged messages are already merged into props.feed in use-thread-composer-state (`appendPendingThreadMessages(feed, feed, pendingAcknowledgments)`), so the live fold lands after them"
+  },
+  {
+    "candidate": 3,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Intended run-duration timer: the comment says 'The working run's fold row shows its live timer where \"Worked for\" lands once it settles'. Web's equivalent 'Working for' row also shows while waiting (`if (runtime.status === \"running\" || runtime.status === \"waiting\") return \"running\"`), and mobile's Thinking row already showed during waiting"
+  },
+  {
+    "candidate": 4,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Interrupted/failed runs never had a fold (`interruptedRunIds.has(runId) || failedRunIds.has(runId) ... continue`). The live row disappearing at settlement is the same no-fold case as a bare answer, and it matches the pre-existing removal of the Thinking row at turn end, so it is not a new kind of defect"
+  },
+  {
+    "candidate": 5,
+    "verdict": "confirmed",
+    "file": "apps/mobile/src/lib/threadActivity.ts",
+    "line": 1736,
+    "title": "Runless active work (provider-native subagent threads) no longer shows any elapsed working time",
+    "body": "Trigger: a provider-native subagent thread with active runless work. use-thread-composer-state sets activeWorkStartedAt from `resolveThreadWorkingStartedAt(...) ?? runlessWorkStartedAt` while latestRun is null, so `activeRunId = unsettledRunId(latestRun)` is null. The existing test 'keeps a provider-native subagent's runless tool call live while it works' builds this state (latestRun null, startedAt set, runlessWorkActive true). The new live timer row is gated by `activeRunId !== null &&` (line 1736), so it is never created. The PR also removes the floating `working` status from ThreadDetailScreen; before, it showed 'Working Xs' whenever `props.activeWorkStartedAt !== null`, which included runless work. The only remaining live rows are the Thinking row (ThreadThinkingRow gets only label and providerStartingLabel) or the live activity row, and neither shows a duration. Result: the elapsed working timer disappears entirely for these threads.",
+    "reason": "Removing the floating timer and gating its replacement on activeRunId drops the timer for runless work, a path that had one before."
+  },
+  {
+    "candidate": 6,
+    "verdict": "confirmed",
+    "same_as": 5,
+    "reason": "Same defect: the activeRunId !== null guard plus the removed floating timer leave runless work without a timer."
+  },
+  {
+    "candidate": 7,
+    "verdict": "confirmed",
+    "same_as": 5,
+    "reason": "Same defect as candidate 5."
+  },
+  {
+    "candidate": 8,
+    "verdict": "confirmed",
+    "same_as": 5,
+    "reason": "Same defect as candidate 5."
+  },
+  {
+    "candidate": 9,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "A steer before any output does not create a steer segment: `if (steerGroup && steerGroup.entries.length > 0)` (line 1180) fails because the run's group does not exist yet. The settled fold is keyed `run-fold:${runId}` and anchored at the first hidden entry after the steer. The live fold is pushed before the first non-user entry of the run, also after the steer. Same id and same position, so the row transitions in place."
+  },
+  {
+    "candidate": 10,
+    "verdict": "confirmed",
+    "file": "apps/mobile/src/lib/threadActivity.ts",
+    "line": 1753,
+    "title": "Live run-fold row is placed above the run's first entry, but the settled fold anchors at the first hidden entry",
+    "body": "Trigger: a working run whose first non-user entry stays visible after settling, e.g. a run that opens with an auto-compaction divider (kept via visibleCompactionId), a prominent system_notice or proposed_plan, a notification or handoff, html-render, sent-message or mcp-app, followed by foldable reasoning or tool work. While working, the loop pushes the live fold before the first entry of the run after its prompt: `} else if (liveFoldReady) { result.push(liveFold); liveFoldPlaced = true; }`. On settle, deriveThreadFeedRunFolds anchors the fold at `const firstHiddenEntry = segment.entries.find((entry) => hiddenEntryIds.has(entry.id));` / `foldsByAnchorId.set(firstHiddenEntry.id, ...)`, which comes after that visible entry. The row with id run-fold:<runId> moves from above the visible entry to below it when the turn finishes, shifting the feed. This contradicts the comment that the timer shows 'where \"Worked for\" lands once it settles'.",
+    "reason": "Live placement uses the first run entry while the settled anchor uses the first hidden entry; these differ whenever a retained entry comes first."
+  },
+  {
+    "candidate": 11,
+    "verdict": "confirmed",
+    "file": "apps/mobile/src/lib/threadActivity.ts",
+    "line": 1753,
+    "title": "Steered run whose pre-steer output is all retained settles into a differently keyed Continued fold below the steer",
+    "body": "Trigger: a working run produces only retained output before a steer (e.g. a final_answer-phase message, a prominent item, or an html-render) and all of its hideable work comes after the steer. While working, the live row `id: `run-fold:${runId}`` is pushed above the first run entry, before the pre-steer output. On settle, deriveThreadFeedRunFolds splits the run into segments, and the top segment is skipped by `if (!firstHiddenEntry || !hidesNonCompactionWork(segment.entries)) continue;`. Only the steer segment gets a fold, keyed `runId: steerFoldRunId(runId, steer.id)` with a 'Continued for' label and anchored after the steer. The live row disappears from the top and a new row with a different key appears lower in the feed, so the turn shifts content instead of relabelling in place.",
+    "reason": "Steer segmentation gives the settled fold a different key and position from the single live fold."
+  },
+  {
+    "candidate": 12,
+    "verdict": "confirmed",
+    "same_as": 10,
+    "file": "apps/mobile/src/lib/threadActivity.ts",
+    "line": 1753,
+    "title": "Same as 10: live timer not anchored at eventual fold position",
+    "body": "Same mechanism as candidate 10: the live fold is pushed before the run's first non-user entry, while the settled fold anchors at the first hidden entry, so retained prominent, notification, handoff or live-subagent entries end up on opposite sides of the row.",
+    "reason": "Duplicate of 10."
+  },
+  {
+    "candidate": 13,
+    "verdict": "plausible",
+    "file": "apps/mobile/src/lib/threadActivity.ts",
+    "line": 1838,
+    "title": "Live fold can land above a still-unacknowledged optimistic prompt",
+    "body": "When no entry in the projected feed belongs to the active run, `if (liveFold !== null && !liveFoldPlaced) result.push(liveFold);` appends the live row at the end, and useThreadFeedPresentation then calls appendPendingThreadMessages, which adds undelivered queued messages after it. Acknowledged messages are already merged into props.feed by use-thread-composer-state, which puts the row after them correctly. Thread-creation prompts are anchored into the feed through anchoredMessages. So the misplacement only happens if the server reports the run as working (activeWorkStartedAt non-null, status not preparing) while the client still holds the prompt in its local outbox queue, i.e. the run update arrives before the client processes the acknowledgement. Confirming it needs the actual ordering of the RPC acknowledgement versus runtime and projection pushes.",
+    "reason": "The mechanism is real, but the trigger depends on the ordering of the acknowledgement versus run-state updates, which the code cannot settle."
+  },
+  {
+    "candidate": 14,
+    "verdict": "confirmed",
+    "file": "apps/mobile/src/lib/threadActivity.ts",
+    "line": 1838,
+    "title": "Incremental restart at an acknowledged runless follow-up duplicates the live run-fold row",
+    "body": "use-thread-composer-state rebuilds acknowledged pending messages on every recompute (`appendPendingThreadMessages(feed, feed, pendingAcknowledgments).map((entry) => entry.pendingMessage ? { ...entry, acknowledged: true } : entry)`), so firstChangedIndex (identity compare) lands on the acknowledged message, which has runId null. presentationRestart accepts it because no later entry belongs to an earlier run, and the restart survives the crossing filter since the active run ends before it. The reused prefix `previous!.rows.slice(0, restart.rowsLength)` already contains the live fold under the active run's prompt. In the new pass sourceFeed starts at the acknowledged message, so liveFoldReady is true and no entry of the active run is visited, leaving liveFoldPlaced false. `if (liveFold !== null && !liveFoldPlaced) result.push(liveFold);` then appends a second `run-fold:<runId>` row after the follow-up message. The result is duplicate list keys and a second 'Working for' timer. Unlike the thinking row, which checks `!result.some((row) => row.id === LIVE_ACTIVITY_ROW_ID ...)`, the fallback has no guard against a reused prefix.",
+    "reason": "The reused prefix already holds the live fold, and the fallback appends it again without checking."
+  },
+  {
+    "candidate": 15,
+    "verdict": "plausible",
+    "file": "apps/mobile/src/lib/threadActivity.ts",
+    "line": 1838,
+    "title": "Live fold falls back below an acknowledged runless follow-up and can move above it when earlier-sequence output arrives late",
+    "body": "Acknowledged follow-ups are added to the end of props.feed with runId null (appendPendingThreadMessages in use-thread-composer-state.ts). With the active run's prompt already projected and no run output yet, the loop sets liveFoldReady at the prompt but never places the fold, because the follow-up's runId does not match. The fallback `if (liveFold !== null && !liveFoldPlaced) result.push(liveFold);` then puts the 'Working for' row after the follow-up. When run output appears in the feed before the follow-up, the fold moves above it. Output committed after the follow-up advances thread.sequence past the follow-up's write.sequence, so threadHasCaughtUpTo removes the pending row first. The jump therefore needs output committed before the follow-up whose event reaches the client after the follow-up's command receipt.",
+    "reason": "The mechanism is real, but the visible jump depends on the receipt arriving before the thread stream. A replay where the receipt beats an earlier-sequence output event would confirm it."
+  },
+  {
+    "candidate": 16,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Performance only and bounded. liveRunFoldRow rebuilds only when `cachedLiveRunFoldRow?.runId !== runId || cachedLiveRunFoldRow.workingSince !== startedAt`, and the rebuilt row always has the right content. Two mounted working feeds would only lose identity for that one row and re-render it, with no wrong state and nothing unbounded."
+  }
+]

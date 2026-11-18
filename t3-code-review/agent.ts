@@ -26,8 +26,6 @@ export const settings = {
    * so verify takes one wave. Model turns, not tools, took 97% of the pilot's session time.
    */
   verifiersAtOnce: 10,
-  /** The cutoff of the history notes the finders get, or undefined for none. See history.ts. */
-  historyCutoff: "2026-10-27" as string | undefined,
 }
 
 export type Candidate = Finding & { sure: number; from: string }
@@ -147,8 +145,8 @@ export const review = async (c: ReviewCase, work: string, out: string) => {
   const sessions: Session[] = []
   const unfinished = (candidates: number) => ({ findings: undefined, candidates, sessions })
 
-  await addHistory(c, work, settings.historyCutoff)
-  const found = await find(c, work, settings.finder, settings.historyCutoff)
+  await addHistory(c, work, c.historyCutoff)
+  const found = await find(c, work, settings.finder, c.historyCutoff)
   sessions.push(...found.sessions)
   await write("find", found.candidates)
   if (!found.candidates) return unfinished(0)

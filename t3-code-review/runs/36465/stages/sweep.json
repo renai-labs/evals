@@ -1,0 +1,42 @@
+[
+  {
+    "file": "apps/server/src/cloud/ManagedEndpointRuntime.ts",
+    "line": 796,
+    "title": "Interrupt between spawn completing and the uninterruptible block still leaks an unowned connector",
+    "body": "The spawner's acquireRelease registers the kill finalizer in connectorScope (Scope.make, not tied to the fiber). After that acquire, spawner.spawn still does stdin/stream setup and then Effect.tap(logInfo('Relay client process started...')) runs, all interruptibly, before Effect.uninterruptible starts at line 831. If applyConfig (called from CloudLink request/link handlers) is interrupted in that window, Effect.catch does not handle interruption, connectorScope is never closed and activeRef never owns the connector. The cloudflared process keeps running unsupervised, and the next applyConfig sees activeRef null and spawns a second connector. The PR's comment names this exact hazard but protects only the track call; the new test only interrupts during track.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/cloud/RelayClientLedger.ts",
+    "line": 151,
+    "title": "Owner identity is resolved once at layer build; a transient failure disables the ledger for the whole server lifetime",
+    "body": "ownerProcess = identify(process.pid) runs once in make. On macOS it spawns /bin/ps with a 5s timeout during server startup, the busiest time. If that one call fails or times out, owner stays undefined forever, and every later track() only logs 'Could not record the relay client' and returns Effect.void. No connector started by this server is ever recorded, so a later crash leaves untracked orphans. The failure should not be cached, or the owner should be re-identified lazily in track.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/cloud/RelayClientLedger.test.ts",
+    "line": 52,
+    "title": "Test file has zero tests on Windows hosts",
+    "body": "observedPlatforms is [] when the host is win32, and the file contains only describe.each(observedPlatforms). Vitest normally reports a file with no tests as a failure ('No test suite found in file'), so running the apps/server suite on Windows (the windows-tests workflow) would likely fail on this file. The sibling OpenCodeServerLedger.test.ts has another suite beside its describe.each. A describe.skipIf or an always-present test would avoid this.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/cloud/RelayClientLedger.ts",
+    "line": 170,
+    "title": "Temp directories from interrupted atomic writes in relay-clients are never cleaned",
+    "body": "writeFileStringAtomically creates a temp directory '<pid>.json.XXXX' inside relay-clients before the rename. A hard kill during track (the crash case this ledger exists for) leaves that directory behind. reapOrphans filters names by /^\\d+\\.json$/, so these leftovers are never removed and pile up across crashes.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/cloud/RelayClientLedger.ts",
+    "line": 241,
+    "title": "Reaping blocks server layer construction; a hanging ps can stall startup for minutes",
+    "body": "Unlike OpenCodeServerLedger, which forks reapOrphans, RelayClientLedger.layer runs reaping while the layer is built. On macOS every compare in stopOrphan spawns /bin/ps with a 5s timeout, up to 40 polls per signal and two signals per orphan. If ps keeps hanging or is slow, the whole server startup (all runtime dependencies) waits until reaping finishes, potentially minutes, instead of only delaying the connector start.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

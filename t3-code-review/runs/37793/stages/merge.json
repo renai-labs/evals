@@ -1,0 +1,38 @@
+[
+  {
+    "file": "apps/server/src/orchestration-v2/ProjectionStore.ts",
+    "line": 865,
+    "title": "Work started by an earlier follow-up's background subagent is stamped with the run current at that time, ignoring parentTaskId",
+    "body": "`attributePendingBackgroundTasks` gives a task it has not seen before the run of the event that reports it: `const owner = task.runId ?? (known.has(task.taskId) ? known.get(task.taskId) : runId);`. It never looks at `parentTaskId`. OpenCode's syncRoster puts subagent-session shells on the root thread's roster (`parentTaskId: shell.state.subagent.call.nativeId`), and image jobs go there with no parent tag at all.\n\nTrigger: a background subagent started by follow-up A launches an awaited shell or image job while follow-up B is the run receiving events. That task is stamped with B's run.\n\nResult: `delegatedTaskAwaitsWork` (RestartBackgroundNote.ts:250) holds B for it. A stops waiting once its subagent entry ends, so A can settle while the work its subagent started is still running. Before this PR, A stayed held.\n\nFix: give a new task the owner of its `parentTaskId` when that parent is known.",
+    "sources": [
+      0
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProjectionStore.ts",
+    "line": 865,
+    "title": "A ScheduleWakeup that replaces an earlier one keeps the earlier follow-up's run, so the new owner settles early",
+    "body": "ClaudeAdapterV2 lists every pending wakeup under one task id (`taskId: \"claude-scheduled-wakeup\"`; 'a new ScheduleWakeup replaces the pending one'). That task has kind background_task, which holds completion.\n\nTrigger: delegated follow-up A calls ScheduleWakeup and ends its turn. Follow-up B (queue_after_active) starts before A's wakeup fires and calls ScheduleWakeup again. `scheduledWakeupsByNativeThread.set` replaces the entry, but the roster keeps the same id, so `const owner = task.runId ?? (known.has(task.taskId) ? known.get(task.taskId) : runId);` keeps A's run.\n\nResult: `delegatedTaskAwaitsWork` filters with `runIds.has(task.runId)` and finds no holding task for B's runs. B's delegated task settles with its interim reply while its wakeup is still pending, and A stays held by a wakeup it no longer owns. Before this PR, B could not settle early.\n\nFix: let a later run that re-arms the task take ownership, either by giving each wakeup its own id or by reassigning the owner on replacement.",
+    "sources": [
+      1
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProjectionStore.ts",
+    "line": 865,
+    "title": "Work first listed after its run ends is stamped with whatever run is subscribed next",
+    "body": "Run-scoped provider_thread.updated events are ingested with the subscribed run's id (`runId: input.run.id` in RunExecutionService.ingestDelivered). A task id not seen before falls through to `: runId` in `const owner = task.runId ?? (known.has(task.taskId) ? known.get(task.taskId) : runId);`.\n\nTrigger: an adapter first lists work started by follow-up A after A's turn.terminal, while queued follow-up B's run is subscribed. The work is stamped B.\n\nResult: A settles with its interim answer even though its work is still running, and B waits on work it never started. The Claude adapter emits its roster before root settlement, and no adapter has been shown to send a first listing after the turn ends.\n\nFix: attribute a task to the run where the work started, not to the run that happens to be ingesting the roster.",
+    "sources": [
+      2
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RestartBackgroundNote.ts",
+    "line": 250,
+    "title": "A follow-up that marks an earlier run's task as awaited is not held by it",
+    "body": "t3_background_wait can mark any task already in the roster as awaited (Claude: `const matched = [...new Set(taskIds)].filter((taskId) => roster.has(taskId))`).\n\nTrigger: follow-up B marks a build that an earlier run started. `attributePendingBackgroundTasks` keeps the first owner (`known.get(task.taskId)`, ProjectionStore.ts:865).\n\nResult: `delegatedTaskAwaitsWork` filters with `(task) => task.runId !== undefined && runIds.has(task.runId)`, so B's declared wait is ignored. B completes with its interim reply while the build is still running. On main, the unfiltered roster held B. The tool prompt says 'you started' and the PR title says 'its own runs started', so this may be a deliberate scope limit.\n\nFix: when a run marks a task as awaited, count that task toward the run's hold, for example by reassigning ownership when `awaited` turns on.",
+    "sources": [
+      3
+    ]
+  }
+]

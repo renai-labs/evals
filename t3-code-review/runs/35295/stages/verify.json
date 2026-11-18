@@ -1,0 +1,146 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "confirmed",
+    "file": "packages/source-control-azure-devops/src/server/azureDevOpsBlobZip.ts",
+    "line": 62,
+    "title": "Blob batch inflates up to ~800 MiB synchronously with no aggregate bound",
+    "body": "Trigger: a PR whose first 100 changed files include large, highly compressible text files (generated lockfiles, snapshots, minified JSON). The provider requests `changes.slice(index, blobsUntil).flatMap(blobIdsOf)` with BLOB_BATCH_FILES = 100, so up to 200 blob sides. readBlobs only checks the compressed archive size (`if (size > BLOB_ARCHIVE_MAX_BYTES) return contents;`). readBlobZip then runs `const inflated = NodeZlib.inflateRawSync(data, { maxOutputLength: maxEntryBytes });` for every entry in one synchronous loop and keeps each result. Each entry may be just under 4 MiB, so the batch can reach about 800 MiB, and blobContent then decodes all of it into strings. Wrong result: one Code tab request blocks the server event loop and can exhaust memory, all before the slice's file/byte/edit budgets (or the 512 KiB per-file diff limit) can stop early; concurrent requests multiply it. Before this PR, at most 8 per-file reads of at most 4 MiB each were in flight. Fix: cap total inflated bytes per batch, or inflate lazily as the slice consumes files.",
+    "reason": "No aggregate bound on synchronous inflation; the 64 MiB compressed limit doesn't bound the inflated total"
+  },
+  {
+    "candidate": 1,
+    "verdict": "confirmed",
+    "same_as": 0,
+    "reason": "Same defect: no aggregate bound on synchronous batch inflation"
+  },
+  {
+    "candidate": 2,
+    "verdict": "plausible",
+    "file": "packages/source-control-azure-devops/src/server/azureDevOpsBlobZip.ts",
+    "line": 63,
+    "title": "A zero-byte deflated entry fails the whole blob archive",
+    "body": "If Azure sends an empty blob as method 8 with compressedSize 0, `NodeZlib.inflateRawSync(data, ...)` throws 'unexpected end of file' (checked locally) and `catch { return null; }` makes the whole archive unreadable. readBlobs then fails and all files in the batch fall back to per-file reads. A normal deflate of empty input is 2 bytes (03 00), which inflates fine, and many zip writers store empty entries with the stored method, which also works. What would confirm it: a real Azure Blobs zip response that includes the empty blob e69de29….",
+    "reason": "The failure is real in the code, but whether Azure sends empty entries this way can't be settled from the code"
+  },
+  {
+    "candidate": 3,
+    "verdict": "confirmed",
+    "same_as": 0,
+    "reason": "Same defect as 0"
+  },
+  {
+    "candidate": 4,
+    "verdict": "confirmed",
+    "same_as": 0,
+    "reason": "Same defect as 0"
+  },
+  {
+    "candidate": 5,
+    "verdict": "plausible",
+    "file": "packages/source-control-azure-devops/src/server/azureDevOpsBlobZip.ts",
+    "line": 86,
+    "title": "NUL-anywhere binary heuristic may disagree with Azure's contentMetadata.isBinary",
+    "body": "blobContent returns `{ contents: \"\", isBinary: true }` whenever `bytes.includes(0)`, whereas the per-file path used `isBinary: decoded.success.contentMetadata?.isBinary === true`. If Azure's detection treats BOM-less UTF-16 as text, or only looks for NULs at the start of a file, such files now show as binary where they used to diff as text. Azure's server-side heuristic cannot be seen from the code; reading such a file through the items API and seeing isBinary false would confirm it.",
+    "reason": "Mechanism is real, but whether it disagrees depends on Azure's undocumented server-side binary detection"
+  },
+  {
+    "candidate": 6,
+    "verdict": "plausible",
+    "file": "packages/source-control-azure-devops/src/server/AzureDevOpsPullRequestCli.ts",
+    "line": 638,
+    "title": "Temp-dir removal failure is a defect that bypasses the batch fallback and fails getDiff",
+    "body": "makeTempDirectoryScoped in @effect/platform-node-shared 4.1.2 releases with `Effect.orDie(removeDirectory(directory, { recursive: true, force: true }))`. The provider recovers from readBlobs only with `Effect.catchTags({ AzureDevOpsPullRequestNotFoundError, AzureDevOpsCommandFailedError, AzureDevOpsPullRequestReadError })`, so a crash in the finalizer escapes and fails the whole getDiff. The trigger, a locked blobs.zip on Windows (antivirus, or an orphaned python child after a timeout), depends on the environment.",
+    "reason": "orDie finalizer confirmed in code; the file-lock trigger depends on the environment"
+  },
+  {
+    "candidate": 7,
+    "verdict": "plausible",
+    "file": "packages/source-control-azure-devops/src/server/AzureDevOpsPullRequestCli.ts",
+    "line": 674,
+    "title": "Archive size limit applied only after az writes the whole zip to disk",
+    "body": "`if (size > BLOB_ARCHIVE_MAX_BYTES) return contents;` runs after `az devops invoke ... --out-file archive` finishes, and no maxOutputBytes applies to the out-file; only the 30 s timeout bounds it. Per-file reads used to stop at 4 MiB. A batch with large binary blobs can write a lot to the temp directory or take up to 30 s before falling back to per-file reads. How much that costs depends on blob sizes and how az streams --out-file.",
+    "reason": "Bounded only by the timeout; real impact depends on repository content and az behaviour"
+  },
+  {
+    "candidate": 8,
+    "verdict": "plausible",
+    "same_as": 7,
+    "reason": "Same post-download archive limit issue"
+  },
+  {
+    "candidate": 9,
+    "verdict": "plausible",
+    "same_as": 7,
+    "reason": "Same post-download archive limit issue"
+  },
+  {
+    "candidate": 10,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Fixture shape only. The provider tests mock the whole CLI and the provider never filters IDs. Real Azure object IDs are 40-hex SHA-1s that pass BLOB_ID, and the CLI test covers the filter separately. No test depends on the mock acting differently from the real path for real IDs."
+  },
+  {
+    "candidate": 11,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Each iteration carries its own merge base (`const mergeBaseCommit = trimmed(iteration.commonRefCommit?.commitId)`), which the existing per-file reads already use. Fresh loads with no cursor re-list iterations (`diffScope` calls `cli.listIterations` when there is no `iterationId`), so a new iteration gets a new cache key. Not shown: that Azure moves an existing iteration's common commit without creating a new iteration."
+  },
+  {
+    "candidate": 12,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "A bounded performance trade-off, documented as deliberate: \"The run costs about the same for 10 blobs as for 100, and a slice rarely spends this many before its budgets close it.\" Each request is capped at BLOB_BATCH_FILES files and BLOB_ARCHIVE_MAX_BYTES, and a failed or timed-out batch falls back to per-file reads through catchTags. It is neither unbounded nor a correctness problem."
+  },
+  {
+    "candidate": 13,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Deliberate and asserted by the new test: `expect(reads.toSorted()).toEqual([\"base:b.ts\", \"head:b.ts\"])`. Results stay correct; only cost is at stake."
+  },
+  {
+    "candidate": 14,
+    "verdict": "refuted",
+    "same_as": 13,
+    "reason": "Same behaviour as 13: fromBlobs returns null when one side is missing, so readTexts re-reads both sides. A test asserts it."
+  },
+  {
+    "candidate": 15,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Deliberate and asserted by the new test: Azure omits B.TS-OLD and the test expects `reads.toSorted()` to equal [\"base:b.ts\", \"head:b.ts\"]. fromBlobs falls back to readTexts for the whole file. This is a bounded performance choice, not a correctness defect."
+  },
+  {
+    "candidate": 16,
+    "verdict": "refuted",
+    "same_as": 15,
+    "reason": "Same issue as 15: the both-sides fallback is deliberate and asserted in the provider test."
+  },
+  {
+    "candidate": 17,
+    "verdict": "confirmed",
+    "file": "packages/source-control-azure-devops/src/server/AzureDevOpsPullRequestProvider.ts",
+    "line": 528,
+    "title": "Read batch is not capped at blobsUntil, so files past the 100-file blob range fall back to per-file az reads",
+    "body": "A new blob batch is fetched only when `if (index >= blobsUntil)`, but the read batch is `const batch = changes.slice(index, index + batchWidth());` with no cap at blobsUntil. batchWidth() returns min(4, ...budget admits), which varies from 1 to 4. A slice holds up to MAX_DIFF_SLICE_FILES = 300 files, so it can cross the boundary. Example: two files with about 1,800 short edits each, then 1-edit files. The edit budget gives widths 4, then 1x6, 2x5, 3x3, then 4s, landing a 4-wide batch at index 97. File 100 is then missing from `blobs`, fromBlobs returns null, and it costs two `az devops invoke` runs. The next blob batch starts at 101. The existing test misses this because its widths are always 4, which divides 100. Fix: slice to Math.min(index + batchWidth(), blobsUntil).",
+    "reason": "Reachable logic gap in the new batching: boundary files miss the prefetched blob map, which defeats the PR's stated one-az-run behavior for those files."
+  },
+  {
+    "candidate": 18,
+    "verdict": "confirmed",
+    "same_as": 17,
+    "reason": "Same defect as 17."
+  },
+  {
+    "candidate": 19,
+    "verdict": "confirmed",
+    "same_as": 17,
+    "reason": "Same defect as 17."
+  },
+  {
+    "candidate": 20,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Performance only and bounded. `changes.slice(index, index + batchWidth())` can reach up to 3 files past `blobsUntil` when variable widths shift alignment, but those files fall back to `readTexts` (fromBlobs returns null) and their diffs are correct. The next loop iteration starts a new blob batch (`if (index >= blobsUntil) { blobsUntil = index + BLOB_BATCH_FILES; ...}`), so the cost is at most 3 extra per-file reads per 100-file batch, with no wrong result."
+  }
+]

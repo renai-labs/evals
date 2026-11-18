@@ -2,13 +2,16 @@
 // CodeRabbit's findings outside the diff, and each bot's review rounds with their times. The commits after the
 // snapshot print to stderr.
 //
-//   bun draft.ts 33213 31286 > drafts.json
+//   bun draft.ts --batch 2 --history-cutoff 2026-11-09 33213 31286 > drafts.json
 
 import { $ } from "bun"
+import { parseArgs } from "node:util"
 import { repo, type ReviewCase, type Round } from "./cases.js"
 import { mirror } from "./repository.js"
 
 const bots = ["coderabbitai[bot]", "macroscopeapp[bot]"]
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { batch: { type: "string" }, "history-cutoff": { type: "string" } } })
+if (!values.batch || !values["history-cutoff"]) throw new Error("Usage: bun draft.ts --batch <n> --history-cutoff <date> <pr ...>")
 
 type Comment = { id: number; user: { login: string }; path: string; original_line: number | null; original_commit_id: string; in_reply_to_id?: number; body: string; html_url: string }
 type Review = { user: { login: string }; commit_id: string; submitted_at: string; body: string; html_url: string }
@@ -92,6 +95,8 @@ const draft = async (pr: number) => {
   console.error(`#${pr} commits after the snapshot:\n${await $`git -C ${git} log --reverse --first-parent --format=%h\ %s ${snapshot}..${pull.head.sha}`.text()}`)
   return {
     pr,
+    batch: Number(values.batch),
+    historyCutoff: values["history-cutoff"]!,
     title: pull.title,
     description: edits[0]?.diff ?? pull.body ?? "",
     snapshot,
@@ -104,5 +109,5 @@ const draft = async (pr: number) => {
 }
 
 const drafts = []
-for (const pr of process.argv.slice(2).map(Number)) drafts.push(await draft(pr))
+for (const pr of positionals.map(Number)) drafts.push(await draft(pr))
 console.log(JSON.stringify(drafts.filter(Boolean), null, 2))

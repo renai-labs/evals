@@ -1,0 +1,66 @@
+[
+  {
+    "file": "packages/contracts/src/terminal.ts",
+    "line": 130,
+    "title": "Preserve an unfinished sequence across a trimmed snapshot",
+    "body": "If a snapshot is trimmed inside an unterminated sequence, this returns an empty or shortened string without conveying that the original terminal is still inside the sequence. For example, trimming `prefix\\x1b]0;HIDDEN` to four bytes returns an empty string. If the next live output is `SECRET\\x07OK`, a newly attached terminal receives and displays `SECRET` instead of treating it as part of the OSC title. `attachOutputStream` applies this helper to snapshots but forwards subsequent output unchanged; `resetOutput` likewise initializes the reader state to ground.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/terminal/Manager.ts",
+    "line": 1055,
+    "title": "Carry server-trimmed sequence state into new attachments",
+    "body": "When a control sequence exceeds the server history limit before it terminates, this loop discards its retained body and keeps the non-ground parser state only inside `BoundedTerminalHistory`. A client attaching at that point receives an empty history, but subsequent PTY output is forwarded raw. Thus, for an OSC longer than the server limit, attaching before its BEL and then receiving `SECRET\\x07OK` displays `SECRET` even though the existing terminal treats it as part of the title. This also occurs when the server's own limit is reached, before any client-side snapshot trim can recover the missing state.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "packages/client-runtime/src/state/terminalOutput.ts",
+    "line": 267,
+    "title": "Preserve the open sequence state when trimming a snapshot",
+    "body": "If a snapshot exceeds the client budget and ends inside an OSC, retainedTerminalHistory drops the cut sequence but resetOutput records ground. Later output from that same OSC is then delivered as visible text until its terminator. A focused test using snapshot `ESC ] 0 ; abcdef`, a 4-byte budget, and subsequent `HIDDEN BEL OK` returned an append containing `HIDDEN BEL OK` instead of `OK`. Snapshot resets need to preserve the skipped sequence state for subsequent appends.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/contracts/src/terminal.ts",
+    "line": 130,
+    "title": "Carry skipped sequence state through bounded server snapshots",
+    "body": "The server also calls retainedTerminalHistory before sending bounded attach and resync snapshots. If that cut falls inside an unfinished OSC, this function returns an empty tail without communicating that the live PTY is still inside the OSC. Subsequent output events pass through unchanged, so a newly attached client prints the remaining title payload. Fixing only the client-side reset is insufficient because the server has already discarded the information needed to recognize the continuation. The same problem occurs when BoundedTerminalHistory itself has emptied its retained history while an oversized OSC remains open.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/terminal/Manager.ts",
+    "line": 1055,
+    "title": "Apply sequence-aware trimming to persisted history reads",
+    "body": "The persisted file can be up to twice the history budget, but readHistoryTail cuts it to the final budget before constructing BoundedTerminalHistory. That cut can discard an introducer, so the new tracker starts in ground and cannot recognize the sequence fragment. With a 16-byte limit, persist `ESC ] 0 ; aaaa BEL`, append and persist `12345678`, then load the last 16 bytes: the restored history is `]0;aaaa BEL 12345678`, while the in-memory history is `12345678`. A focused test reproduced the mismatch. This also affects previously persisted oversized logs.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/contracts/src/terminal.ts",
+    "line": 130,
+    "title": "Preserve an unfinished cut sequence across snapshot delivery",
+    "body": "If a snapshot is trimmed inside a sequence that has not ended yet, this returns an empty tail without communicating that the parser is still inside the sequence. For example, a running process can emit ESC X followed by more than 512 KiB of payload, pause while a client attaches, and then emit more payload followed by ESC backslash and OK. The server's snapshot trimming drops the initial payload, but subsequent output events are forwarded unchanged; the newly attached terminal therefore prints the later payload as ordinary text. The client also resets its sequence state to ground after snapshot retention, so it cannot continue skipping until the terminator. The new tests cover sequences completed within a snapshot or begun in live output, but not an unfinished sequence spanning the snapshot/live-output boundary.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/client-runtime/src/state/terminalOutput.ts",
+    "line": 267,
+    "title": "Preserve a trimmed, unfinished sequence across snapshot resets",
+    "body": "If a snapshot is trimmed inside an unfinished control sequence, retainedTerminalHistory drops its remainder but resetOutput unconditionally records ground state. Subsequent live output is consequently delivered as ordinary text instead of being skipped through the sequence terminator. For example, resetting with `ESC ] 0 ;` followed by 20 `h` characters at a 10-byte budget produces an empty reset; appending `HIDDEN BEL OK` then returns the entire string as an append, exposing `HIDDEN`. I reproduced this directly using resetOutput and readTerminalOutputUpdate. The reset needs to carry the state of the omitted sequence into later reads.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/terminal/Manager.ts",
+    "line": 1055,
+    "title": "Account for control sequences cut by the persisted-file tail read",
+    "body": "The new trimming loop cannot recover parser state when readHistoryTail has already discarded the sequence introducer. For example, a persisted log can contain a 7 MiB OSC followed by 2 MiB of visible output: incremental persistence can leave the 9 MiB log on disk, but the default 8 MiB tail read begins inside the OSC payload. BoundedTerminalHistory is then constructed with that payload in ground state, so a restart replays it as visible text and compacts the corrupted tail. The file-level cut needs sequence-aware handling too.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

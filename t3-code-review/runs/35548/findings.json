@@ -1,0 +1,84 @@
+[
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 273,
+    "title": "An outstanding frame request for a distant viewport replaces the correct cache after scrolling back",
+    "body": "Scroll past the buffered frame so that drawn.x !== left. That sends a frame request for the distant viewport. Then scroll back inside painted.frame.viewport before the worker replies. Now needsFrame is false, so `if (needsFrame && key !== requested)` sends nothing and the outstanding call is never superseded. When it resolves, `order < received` is false, so `painted = { request: input, frame: reply }` swaps in the distant bitmap. `drawn = cachedViewport(painted.frame.viewport, viewport)` then clamps to that frame's edge. Cells, headers and hit testing show the wrong area and no longer match the scrollbar until another frame arrives. Before this PR, every change of the scroll key sent a new request, so the newer request replaced the older one.",
+    "sources": [
+      0
+    ]
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 336,
+    "title": "Scrolling during a resize drag puts the guide and the applied size out of line with the track",
+    "body": "Start a column-edge drag, then scroll with the wheel (root still scrolls while the pointer is captured) or with arrow keys that call reveal(). The guide is drawn at `const edge = resizing.edge + resizing.next - resizing.size;`, where `edge` was captured at pointerdown. The size comes from pointer travel: `resizing.size + point - resizing.start`. Neither value accounts for the scroll offset that changed in between. On release, the track's new edge sits somewhere other than where the dashed guide showed, so the user gets a different size than the one they lined up.",
+    "sources": [
+      1
+    ]
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 452,
+    "title": "Resizing a track partly behind a frozen pane uses only its visible size",
+    "body": "Frames are now requested with `wider: bufferedViewport(viewport)`, so shiftGrid gets a non-zero shift. It clamps frozen-pane offsets with `Math.max(edge, offset + by)`. For a track that starts behind the pane, resizeHit's `const size = edge - offsets[i - 1]!;` measures only the visible part. Example: freeze column A (64px), column B is 100px, scroll right by 50. B's size is computed as 50. Dragging its right edge 5px right sends size 55, so B shrinks from 100 to 55 instead of growing to 105. Rows below a frozen pane behave the same way.",
+    "sources": [
+      2
+    ]
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 502,
+    "title": "Touching the boundary of a track narrower than 16px enlarges it to 16px",
+    "body": "For a track whose grid size is below 16px (e.g. a row with ht=10, about 13px), any pointermove computes `resizing.next = Math.round(Math.max(minimumTrackSize, Math.min(maximumTrackSize[resizing.axis], resizing.size + point - resizing.start)))`. That is at least 16 even with zero net movement. On pointerup, `track.next === track.size` is false, so resize is sent with size 16 and the track grows although the user did not drag it bigger. Let the floor go down to the track's current size (e.g. Math.min(minimumTrackSize, size)).",
+    "sources": [
+      3
+    ]
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 528,
+    "title": "Any pointer jitter on a boundary sends a resize because a fractional size is compared to a rounded one",
+    "body": "track.size comes from the engine grid and is fractional (the default column is 8.43*7+5, about 64.01px). pointerMove sets an integer `resizing.next = Math.round(...)`, so after any pointermove, even one back to the start, `if (track.next === track.size) return;` fails. A resize call then runs: it sets resizingPending (which blocks clicks), shows 'Resizing preview...', and changes the column from 64.01 to 64px. Compare against Math.round(size), or skip the call when the pointer's net movement is zero.",
+    "sources": [
+      4
+    ]
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 531,
+    "title": "A slow resize on a huge workbook could hit the 30s RPC timeout and kill the preview worker",
+    "body": "worker-rpc's call() arms a 30_000ms timeout that fails with WorkerClosedError ('This document took too long to preview...'), and fail() terminates the worker. The new `engine.call(\"resize\", ...)` has no special handling. If `workbook.applyOps([setColWidth])` takes longer than 30s on a very large sheet, the whole preview dies instead of showing 'This row or column could not be resized.'",
+    "sources": [
+      5
+    ]
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 549,
+    "title": "The resize lock is released before the post-resize frame arrives, so a second drag uses stale grid geometry",
+    "body": "After resize resolves, the handler sets `requested = \"\"` and calls schedule(), but `painted` and `grid` keep the pre-resize frame until the reply arrives. Meanwhile `.finally(() => { resizingPending = false; })` releases the only guards in pointerDown and resizeHit. A pointerdown on a boundary in that window computes `size` and `edge` from the old grid. Example: a column widened from 100 to 200, then dragged 10px at its still-drawn old edge, is saved as 110, overwriting the first resize. 'Resizing preview...' also stays visible, because only the frame reply clears it.",
+    "sources": [
+      6
+    ]
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 702,
+    "title": "touch-none on the viewport-sized canvas disables native touch scrolling of the spreadsheet",
+    "body": "The canvas is sticky and sized to the scroller's client area, so nearly every touch starts on it. `<canvas ref={canvas} className=\"absolute left-0 top-0 block touch-none\" />` sets touch-action: none, so the browser no longer pans the overflow container. A swipe now goes to pointerDown -> root.setPointerCapture -> a drag selection instead of scrolling. Nothing in the office components scrolls by touch itself. On touch-screen web or desktop, swiping anywhere on the sheet, even away from resize handles, no longer scrolls the preview. Before this PR it did.",
+    "sources": [
+      7,
+      8
+    ]
+  },
+  {
+    "file": "apps/web/src/components/files/office/spreadsheet.worker.ts",
+    "line": 97,
+    "title": "A preview resize runs a recalculating workbook edit, so volatile formula values change",
+    "body": "resize calls `opened.info = opened.workbook.applyOps([operation]).sheetInfo;`. That is a full edit transaction with a recalc pass, and the worker never supplies the nowSerial/randSeed context. Open an xlsx with RAND()/NOW() cells and drag a row or column border: those cells show new values in a read-only preview, unrelated to the resize. Before this PR the preview never edited the workbook.",
+    "sources": [
+      9
+    ]
+  }
+]

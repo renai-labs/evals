@@ -1,0 +1,143 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Only about which cases the test suite covers. makeDrawnHost calls the real host.setCaptureDrawn, so it is not a stand-in that behaves differently from the code it replaces. Coverage of the whenDrawn path is a harness concern, not a code defect."
+  },
+  {
+    "candidate": 1,
+    "verdict": "plausible",
+    "file": "apps/desktop/src/preview/DesktopBrowserHost.ts",
+    "line": 292,
+    "title": "A screenshot waiting for the client to draw can be overtaken by later CDP commands",
+    "body": "For a tab not yet in drawnTabs, paintUntilAnswered holds Page.captureScreenshot for up to CAPTURE_DRAW_WAIT (1 s): `return (drawnTabs.has(keyOf(tab.key)) ? send() : whenDrawn(tab).then(send)).finally(...)`. Every other command goes through `holdFocus(tab, owner, forward)` and waits only on tab.focusChange, so a Runtime.evaluate or Page.navigate sent after the screenshot reaches Chromium first. The capture then shows the later page state, or is rejected by stale() with \"The page this screenshot was for has moved on.\" Before this PR, a screenshot not queued behind another was sent at once. The comment on line 291 ('so it keeps its place among the commands after it') shows the order is meant to hold. Still unproven: a CDP client (or a viewer session) that sends commands before the screenshot's reply returns; Playwright usually awaits the screenshot.",
+    "reason": "The reordering mechanism is real, but whether any client sends commands past a pending screenshot cannot be shown from the code alone."
+  },
+  {
+    "candidate": 2,
+    "verdict": "plausible",
+    "same_as": 1,
+    "reason": "Same defect as candidate 1: whenDrawn(tab).then(send) at line 292 lets later commands pass a waiting screenshot."
+  },
+  {
+    "candidate": 3,
+    "verdict": "plausible",
+    "same_as": 1,
+    "reason": "Same defect as candidate 1."
+  },
+  {
+    "candidate": 4,
+    "verdict": "plausible",
+    "same_as": 1,
+    "reason": "Same defect as candidate 1."
+  },
+  {
+    "candidate": 5,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Pre-existing, not a regression: before the PR every screencast frame came from the scale() raster. Now startScreencast turns painting on (`tab.screencasts.add(owner); ... syncPainting(tab)`), which sets backgroundActivity and so fullDetail, and frames reach full detail shortly after. Only the first frames stay blurred, as they were on main. The PR targets screenshots, and those wait."
+  },
+  {
+    "candidate": 6,
+    "verdict": "refuted",
+    "same_as": 5,
+    "reason": "Same screencast-start case as 5. The brief blurred start of a recording after its seed screenshot is no worse than main, where every frame was blurred."
+  },
+  {
+    "candidate": 7,
+    "verdict": "refuted",
+    "same_as": 5,
+    "reason": "Same as 5."
+  },
+  {
+    "candidate": 8,
+    "verdict": "plausible",
+    "file": "apps/desktop/src/preview/DesktopBrowserHost.ts",
+    "line": 292,
+    "title": "drawnTabs survives the end of a painting episode, so a back-to-back screenshot can skip the draw wait while the client has reverted to scale()",
+    "body": "drawnTabs is cleared only when the client reports drawn=false. When screenshot 1 settles, paintUntilAnswered's finally runs `tab.capturing.delete(sent); syncPainting(tab)`, which publishes painting=false. The Manager updates capturing, usePreviewBridge releases backgroundActivity, React commits scale(), and only then does the passive-effect cleanup send setCaptureDrawn(false) over IPC. A non-queued Page.captureScreenshot that reaches the host in that window takes the fast path `return (drawnTabs.has(keyOf(tab.key)) ? send() : whenDrawn(tab).then(send))` and may copy the low-scale raster this PR is meant to avoid. Queued screenshots are safe because syncPainting counts waitingScreenshots. Confirm with an Electron run of two back-to-back, non-overlapping captures on a narrow preview, logging the order of setCaptureDrawn(false) and the second send, and checking the second image for blur.",
+    "reason": "The stale-flag mechanism is in the code, but whether the race window is hit depends on IPC and React commit timing."
+  },
+  {
+    "candidate": 9,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Deliberate: `const fullDetail = backgroundActivity || pictureInPicture || recordingActive;`. The cost is a bounded, static raster with no continuous repaint, and performance concerns that are neither unbounded nor on a hot path are excluded."
+  },
+  {
+    "candidate": 10,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The early report is real, but nothing blurry can be captured: the webview mounts with the full-detail transform already set (`resolveBrowserViewportTransform(layout.viewportScale, fullDetail)`), and the host only sends commands once the guest is attached with its first page up. The normal cached-config mount reports drawn just as early, two frames after mount and before the guest loads."
+  },
+  {
+    "candidate": 11,
+    "verdict": "refuted",
+    "same_as": 10,
+    "reason": "Same report as candidate 10 (drawn reported before config arrives); refuted for the same reason."
+  },
+  {
+    "candidate": 12,
+    "verdict": "refuted",
+    "same_as": 10,
+    "reason": "Same report as candidate 10; refuted for the same reason."
+  },
+  {
+    "candidate": 13,
+    "verdict": "plausible",
+    "file": "apps/web/src/browser/HostedBrowserWebview.tsx",
+    "line": 314,
+    "title": "Two embedder frames do not prove the guest re-rastered at full detail",
+    "body": "The drawn report fires after two requestAnimationFrame callbacks in the embedder (`frame = requestAnimationFrame(() => withDesktopTab(runtimeTabId, () => bridge.setCaptureDrawn(runtimeTabId, true)))`). Nothing checks that the guest renderer, a separate process, has received the new raster scale and produced a frame at it. The host then sends Page.captureScreenshot at once via `drawnTabs.has(keyOf(tab.key)) ? send() : ...`, so a slow guest could still be captured from its old low-resolution raster. Confirming this needs Chromium/Electron timing: for example, capturing a heavy page right after enabling picture-in-picture or recording.",
+    "reason": "The mechanism is real, but whether two embedder frames are enough depends on Chromium's cross-process raster timing."
+  },
+  {
+    "candidate": 14,
+    "verdict": "confirmed",
+    "file": "apps/web/src/browser/HostedBrowserWebview.tsx",
+    "line": 323,
+    "title": "Drawn flag is never reported again after crash recovery replaces the guest",
+    "body": "Trigger: the guest crashes while fullDetail is true (picture-in-picture, recording or background activity). remountCrashedWebview bumps webviewGeneration and the old webContents is destroyed. Manager's `wc.once(\"destroyed\")` runs hideDestroyedGuest, which calls `browserHost.setCaptureDrawn(tab.serverTab, false)`. Its comment says the renderer reports again once a new guest registers, but register() only re-sends shown (line 173). The report-drawn effect's dependencies are `[clientSettingsHydrated, fullDetail, runtimeTabId, serverDriven]`, with no webviewGeneration, so it never reports drawn for the new guest. Result: every later screenshot of that tab waits the full CAPTURE_DRAW_WAIT (1 second) instead of going out on the acknowledgement, until fullDetail toggles.",
+    "reason": "The PR clears the flag when a guest is destroyed but never sets it again for the replacement guest."
+  },
+  {
+    "candidate": 15,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The drawn acknowledgment does not depend on placement. Every full-detail transform is a matrix3d whose x and y columns have length 1, so the guest rasters at scale 1 at any viewportScale (asserted by the PR's test). At scale >= 1, `if (scale >= 1) return undefined;` leaves an unscaled guest that is already full detail. The only scale()->matrix3d switch comes with a fullDetail change, which re-runs the effect."
+  },
+  {
+    "candidate": 16,
+    "verdict": "confirmed",
+    "file": "apps/web/src/browser/HostedBrowserWebview.tsx",
+    "line": 323,
+    "title": "Crash-replaced guest never re-reports capture-drawn, so screenshots always wait the 1s fallback",
+    "body": "Trigger: a guest crashes while picture-in-picture or a recording keeps fullDetail true. `wc.once(\"destroyed\")` runs `hideDestroyedGuest`, which this PR changed to call `browserHost.setCaptureDrawn(tab.serverTab, false)`, removing the tab from drawnTabs. Crash recovery remounts the webview under a new `webviewGeneration`, and the registration effect only re-sends `bridge.setShown(runtimeTabId, reportedShown())`. The capture-drawn effect's dependencies are `[clientSettingsHydrated, fullDetail, runtimeTabId, serverDriven]`, so it never sends `setCaptureDrawn(runtimeTabId, true)` for the replacement. Wrong result: every later Page.captureScreenshot goes through `whenDrawn` and waits the full CAPTURE_DRAW_WAIT (1 second) even though the new guest is already drawn at full detail.",
+    "reason": "The PR adds the reset on guest destruction but nothing re-reports drawn after a crash remount while fullDetail stays true."
+  },
+  {
+    "candidate": 17,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Same as 15: going from no transform at scale 1 to `matrix3d(scale,0,depth,...)` keeps raster scale 1 (columns have unit length), so there is no lower-resolution raster for an immediate screenshot to copy. The blurry `scale()` transform is only used while fullDetail is false, and any change in fullDetail re-runs the effect."
+  },
+  {
+    "candidate": 18,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "First half (drawn reported before config loads and the webview mounts): a webview first mounted while fullDetail is true already renders with the full-detail matrix3d transform, so it never has a blurred frame to capture. Chromium also only answers a capture once the guest paints. The second half (crash replacement never re-reported) is the defect confirmed under candidate 16."
+  },
+  {
+    "candidate": 18,
+    "verdict": "confirmed",
+    "same_as": 16,
+    "reason": "Second half: webviewGeneration is not a dependency of the capture-drawn effect, so the replacement guest is never acknowledged after hideDestroyedGuest clears the drawn flag. Same defect as 16."
+  },
+  {
+    "candidate": 19,
+    "verdict": "confirmed",
+    "same_as": 16,
+    "reason": "Same defect as 16: the crash remount under a new webviewGeneration never re-sends setCaptureDrawn(true) after hideDestroyedGuest cleared it."
+  }
+]

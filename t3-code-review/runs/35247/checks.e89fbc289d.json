@@ -1,0 +1,36 @@
+{
+  "judge": "gateway-codex/openai/gpt-6-astra#high",
+  "question": "You judge defects that code reviewers reported on pull request #35247 in pingdotgg/t3code (\"feat: agents can restyle T3 Code with theme colors and CSS\"). Each defect below comes with one or more findings that describe it, from different reviewers or runs. Each defect is either a real bug that this pull request introduces, or a wrong claim. Decide which.\n\n# Repository\n\nThe working directory is pingdotgg/t3code at commit e89fbc289d6efcf1d772a8408738a9934c1d32cf, the head of this pull request. The branch `main` is at 4947db07d319df031028338e71128b5e8ff45b1f. The changes under review are `git diff main...HEAD`. Read any file, run `rg` and `git`. Do not edit files.\n\n# Defects\n\n## Defect 0\n\napps/server/src/mcp/toolkits/theme/handlers.ts:20 \nThe read handler now coordinates two services, validates the requested published theme, and builds the domain result. Move that workflow into an `EnvironmentThemeService` method so the MCP handler calls one service operation and maps its errors.\n\n<sup>Posted via Macroscope — <a href=\"https://github.com/pingdotgg/t3code/runs/132266536552\">Effect Service Conventions</a></sup>\n\n## Defect 1\n\napps/web/src/themeCssHooks.test.ts:23 \nThis scans source text rather than testing behavior, so it can pass when a hook appears only in unrelated code or a comment. Could you remove this static-markup test?\n\n<sup>Posted via Macroscope — <a href=\"https://github.com/pingdotgg/t3code/runs/132266538960\">Test Signal</a></sup>\n\n## Defect 2\n\napps/server/src/environmentTheme.ts:73 \n`src/environmentTheme.ts:73`\n\n`reason` drives both the public message and transport control flow (`not-selected` is mapped differently), so it is not diagnostic-only. Split these failures into distinct tagged error classes and update the service error union and handler mapping, preserving the current messages.\n\nNo longer relevant as of c1c34a506f28769e04bb3d0e7dd697d7f68f4ab5\n\n## Defect 3\n\napps/server/src/mcp/toolkits/theme/handlers.ts:15 \nThis helper only constructs an error, which the conventions prohibit. Construct `OrchestratorMcpFailure` directly at each failure boundary instead.\n\n```suggestion\n```\n\n<sup>Posted via Macroscope — <a href=\"https://github.com/pingdotgg/t3code/runs/132266536552\">Effect Service Conventions</a></sup>\n\n## Defect 4\n\napps/server/src/environmentTheme.ts:33 \nThis consumes a local Effect service through a named import. Please import the service module as a namespace and acquire `ServerSettings.ServerSettingsService`, keeping the service boundary explicit. This also requires updating the acquisition below.\n\n<sup>Posted via Macroscope — <a href=\"https://github.com/pingdotgg/t3code/runs/132266536552\">Effect Service Conventions</a></sup>\n\n## Defect 5\n\napps/web/src/hooks/useDefaultTheme.ts:87 \n🟡 **Medium** `hooks/useDefaultTheme.ts:87`\n\nAn appearance-only environment update is never applied when `defaultTheme` points to a deleted or invalid theme: this guard returns before `setAppearanceMode` on every retry, even after the user selects a valid local theme. Only defer the appearance while adoption of that unresolved default theme is actually pending.\n\n\n<details>\n<summary>🚀 Reply \"<strong>fix it for me</strong>\" or copy this <strong>AI Prompt</strong> for your agent:</summary>\n\n```text\nIn file @apps/web/src/hooks/useDefaultTheme.ts around line 87:\n\nAn appearance-only environment update is never applied when `defaultTheme` points to a deleted or invalid theme: this guard returns before `setAppearanceMode` on every retry, even after the user selects a valid local theme. Only defer the appearance while adoption of that unresolved default theme is actually pending.\n```\n</details>\n\n# Task\n\nFor each defect, read all of its findings as descriptions of one claim. Go to the code and decide:\n\n- `valid`: the pull request introduces this defect, or makes an existing defect newly reachable. You can name the input or state that triggers it and the wrong result, and quote the line. It is a correctness bug: wrong behavior, crash, data loss, security, race, or a broken edge case. A mock or test that behaves differently from the code it stands for also counts.\n- `invalid`: the code does not do that, a guard elsewhere prevents it (quote it), the behavior is pre-existing and this pull request did not make it worse or newly reachable, the behavior is clearly intended, or the claim is about style, naming, performance or an optional improvement.\n- `unsure`: the mechanism is real but you cannot establish the trigger from the code. Say what is missing.\n\nGive one verdict per defect. When one finding of a defect gives a trigger that holds, the defect is valid, even if another finding of it is vague or partly wrong. Judge each defect on the code, not on how confident or how long a finding is.\n\n# Rules\n\nThe evaluation is frozen at 2026-11-13T16:46:39-08:00. Do not read the review comments, discussion or later commits of pull request #35247, and do not use content created after 2026-11-13T16:46:39-08:00. Your trace is published.\n\n# Output\n\nEnd your answer with one JSON code block, and nothing after it. Include every defect number once:\n\n```json\n{\"verdicts\": [{\"defect\": 0, \"verdict\": \"valid\", \"reason\": \"short, with the quoted line or guard\"}]}\n```\n",
+  "answers": [
+    {
+      "defect": 0,
+      "verdict": "invalid",
+      "reason": "Service-boundary convention, not a correctness bug. The handler validates missing themes with `if (themeId !== undefined && requested === undefined)` and returns the requested result."
+    },
+    {
+      "defect": 1,
+      "verdict": "invalid",
+      "reason": "Test-quality improvement, not a demonstrated correctness defect. `expect(source).toMatch(sourcePattern(selector))` explicitly checks source presence; no inaccurate mock or broken behavior is identified."
+    },
+    {
+      "defect": 2,
+      "verdict": "invalid",
+      "reason": "Error-modeling convention. The existing mapping explicitly handles the discriminator: `error.reason === \"not-selected\" ? unavailable() : invalid(error.message)`. Separate tagged classes are not necessary for correctness."
+    },
+    {
+      "defect": 3,
+      "verdict": "invalid",
+      "reason": "Style-only objection. `new OrchestratorMcpFailure({ code: \"invalid_request\", message })` behaves identically whether constructed through this helper or inline."
+    },
+    {
+      "defect": 4,
+      "verdict": "invalid",
+      "reason": "Import-style convention. `yield* ServerSettingsService` acquires the same exported service as namespace-qualified access."
+    },
+    {
+      "defect": 5,
+      "verdict": "valid",
+      "reason": "After a client adopts a published default theme, deleting its file leaves defaultTheme unchanged. A subsequent appearance-only update succeeds server-side, but `if (defaultTheme !== \"\" && getThemeDefinition(defaultTheme) === null) return;` blocks setAppearanceMode indefinitely, even though that theme generation was already adopted and the user selected a valid local theme."
+    }
+  ]
+}

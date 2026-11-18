@@ -1,0 +1,178 @@
+[
+  {
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 260,
+    "title": "An unrelated slow hub prevents the failing hub from refreshing",
+    "body": "sources.refresh reads every enabled source and publishes only after the whole batch completes. If the matching hub responds promptly but another configured hub takes longer than five seconds, the timeout interrupts the batch before either snapshot is published. The fallback then reads the old cache and can permanently store resetAt as null even though the failing hub reported a spent pool. The timeout test mocks refresh as a single source and does not exercise this behavior.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 258,
+    "title": "A failure during initial source loading skips the configured hub",
+    "body": "UsageLimitSources starts with an empty stateRef and forks its initial refresh. If a proxied turn fails before that refresh publishes, atEndpoint is empty and this early return skips the on-demand refresh entirely. The failure is stored without a reset and is not revisited when the initial poll finishes.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderEventIngestor.ts",
+    "line": 669,
+    "title": "Provider-wide endpoint can differ from the failing project's route",
+    "body": "The ingestor uses the instance's machine-wide snapshot, but Claude's snapshot probe reads settings relative to stateDir, while a turn can load project or local Claude settings from its own working directory. A project that sets ANTHROPIC_BASE_URL to a hub therefore has no matching endpoint in this snapshot; conversely, a project override can route away from the snapshot's hub and receive an unrelated reset. Codex also has cwd-specific configuration. The fallback needs the route used by the failing session, not the provider-wide probe.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 256,
+    "title": "Origin-only matching combines different hubs behind one reverse proxy",
+    "body": "Two CLIProxyAPI installations can be served under different paths on the same host. Both source URLs have the same origin, so this filter combines their accounts even though only one installation serves the failed request. An account with room in the other hub suppresses recovery; alternatively, its earlier reset can be stored and trigger a premature retry. The management API explicitly supports a base path when constructing its URLs.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/provider/ClaudeProvider.ts",
+    "line": 807,
+    "title": "Bedrock metadata suppresses the configured custom endpoint",
+    "body": "When Claude reports apiProvider as bedrock and a custom ANTHROPIC_BASE_URL is configured, apiProviderAuthMetadata returns first and the custom-endpoint object containing endpoint is never used. The instance snapshot consequently has no endpoint, so the ingestor skips hub reset lookup even if that endpoint is the configured hub.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderEventIngestor.ts",
+    "line": 669,
+    "title": "Resolve the endpoint used by the failing workspace",
+    "body": "The lookup uses the instance's machine snapshot, but Claude can select ANTHROPIC_BASE_URL through a project's or worktree's .claude/settings.json. The machine snapshot is checked against stateDir, not the run's workspace. A run routed to a hub only by project settings therefore has no matching endpoint and never receives a reset. Conversely, a project override can send the run to a different hub while the fallback uses the machine hub's reset.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/provider/ClaudeProvider.ts",
+    "line": 779,
+    "title": "Keep the configured endpoint when the capabilities probe fails",
+    "body": "The endpoint is calculated only after the early return for a failed or timed-out capabilities probe, which publishes auth.status as unknown without an endpoint. If Claude is already rate-limited when T3 starts and its initialization probe fails, an otherwise valid hub-backed turn cannot use the fallback because the ingestor sees no endpoint. The endpoint is available from configuration independently of the probe result.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 258,
+    "title": "Do not treat an uninitialized cache as proof that no hub is configured",
+    "body": "The source cache starts empty and its initial refresh runs in a fork. If a turn fails before that refresh publishes, including while a slow management request is in flight, this check returns null without consulting the configured sources or waiting for the refresh. The failure is then stored without a reset even if its configured hub subsequently reports the exhausted pool.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 260,
+    "title": "Refresh the matching hub independently of unrelated sources",
+    "body": "sources.refresh reads every configured hub and publishes only after the whole batch finishes. An unrelated hub that takes more than five seconds, or a matching hub with enough account reads to exceed that budget, causes this timeout to interrupt the batch before any fresh snapshot is published. The fallback then uses the old snapshot that still shows room, so the reported failure remains permanently without a reset even when the relevant hub answered promptly.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 255,
+    "title": "Distinguish hubs mounted under different paths on the same origin",
+    "body": "Matching only URL origins combines distinct CLIProxyAPI installations behind a reverse proxy, such as https://example.com/hub-a and https://example.com/hub-b. Their management URLs retain their paths, but both snapshots and provider endpoints are reduced to https://example.com. A failure on one hub can consequently use the other hub's account resets, or get no reset because the other pool still has capacity. This can snooze or resume the thread at an unrelated time.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 260,
+    "title": "Refresh the matching hub independently of other sources",
+    "body": "The fallback refreshes every configured source and publishes only after all reads finish. If an unrelated hub stalls, or the combined account reads take more than five seconds, the timeout interrupts the entire refresh even when the matching hub answered promptly. The fallback then uses the old snapshot, which commonly still shows room, and permanently stores resetAt as null. The test mocks refresh as a single operation and does not exercise the real multi-source implementation.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 258,
+    "title": "Do not use the initial empty cache to rule out configured hubs",
+    "body": "UsageLimitSources starts with an empty stateRef and forks its initial refresh. A turn that fails before that refresh publishes sees no matching source here and returns null without waiting for or initiating a refresh, even though the hub is configured. The resulting failure is never reconciled when the initial refresh finishes, so recovery and snoozing remain unarmed.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 256,
+    "title": "An origin does not uniquely identify the proxy route",
+    "body": "Two hubs can be served behind the same reverse-proxy origin under different path prefixes; the management client explicitly supports path-prefixed hub URLs. Both snapshots pass this origin-only filter even though only one handles the failing instance. An account with room in the other hub suppresses recovery, or a spent account in the other hub supplies an unrelated reset time and schedules recovery at the wrong time.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 228,
+    "title": "Do not let the monthly extra-spend window invalidate a session reset",
+    "body": "Claude usage conversion adds monthly_spend when extra usage or an enterprise spend budget is enabled, but that window has no resetsAt. If its budget is at 100% and the subscription's five-hour window is also exhausted with a valid reset, both enter spent and the missing monthly reset makes this function return null. Exhausted extra spending is not evidence that the subscription window has no known reset, so the reported session-limit failure cannot arm recovery.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/provider/ClaudeProvider.ts",
+    "line": 779,
+    "title": "Resolve the endpoint even when the capability probe fails",
+    "body": "The endpoint is populated only after a successful capabilities probe. If Claude's initialization probe times out or fails while the hub is rate-limited, checkClaudeProviderStatus returns earlier with auth.status unknown and no endpoint, even though ANTHROPIC_BASE_URL is configured. A subsequent proxied 429 therefore cannot reach the hub fallback and is stored without a reset. The endpoint is available from settings and environment independently of that probe.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/provider/CodexProvider.ts",
+    "line": 774,
+    "title": "Match the endpoint used by the failing workspace, not the machine probe",
+    "body": "This endpoint comes from the machine-wide app-server config/read probe, which deliberately excludes the server launch project's config. Codex can use project-specific routing in the actual run, so a workspace can route through a hub while this snapshot has no endpoint, or route through a different hub than the snapshot reports. In the first case no reset is recovered; in the second an unrelated pool can provide the reset. The fallback needs the route effective for the failing run.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 258,
+    "title": "Refresh configured hubs even before the first snapshot arrives",
+    "body": "Immediately after startup, or while a newly added source is still being read, `sources.current` can be empty because the initial and settings-change refreshes run in background fibers. A turn that hits a usage limit during that interval returns null here without waiting for or initiating a refresh, so its failure is permanently stored without a reset despite a configured matching hub.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 260,
+    "title": "An unrelated slow hub prevents refreshing the failing hub",
+    "body": "`sources.refresh` refreshes every enabled source and publishes only after all reads finish. If the matching hub responds promptly but another configured hub or one of its accounts stalls for more than five seconds, this timeout interrupts the whole refresh and the fallback uses the old snapshot of the matching hub. A newly exhausted pool then still produces a null reset. The mocked refresh test does not exercise the real all-sources aggregation.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 228,
+    "title": "A full monthly spend window hides a known rolling reset",
+    "body": "Claude hub snapshots can contain a `monthly_spend` window at 100% with no `resetsAt`, alongside an exhausted five-hour or weekly window with a valid future reset. The spend window is included in `spent`, so its missing reset makes the entire pool return null. Monthly spend is the extra-usage budget and is produced without a reset by `claudeUsageResponseToLimits`; its exhaustion does not prevent the regular rolling allowance from refilling.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderEventIngestor.ts",
+    "line": 668,
+    "title": "Use the failing run's endpoint rather than the machine snapshot",
+    "body": "The endpoint is taken from the instance's long-lived machine snapshot, but Claude's status probe uses `stateDir` as its cwd while a run can use project-local Claude settings. If a project sets `ANTHROPIC_BASE_URL` to a hub, its run can go through that hub while the snapshot has no endpoint, so no reset is recovered. Conversely, a project overriding a machine-level hub can be attributed to the wrong pool. The same lifetime mismatch applies when endpoint configuration changes between a run starting and its terminal event.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 255,
+    "title": "Origin matching conflates hubs hosted under different paths",
+    "body": "Two CLIProxyAPI instances can be reverse-proxied under different path prefixes on the same origin: management requests preserve the configured path, but both snapshots are reduced to the same `origin`. A failure from one instance is then aggregated with accounts from the other. An unrelated account with room suppresses the reset, or a spent account in the other hub supplies an earlier reset and causes an early retry.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/provider/ClaudeProvider.ts",
+    "line": 779,
+    "title": "Preserve the configured endpoint when the Claude capability probe fails",
+    "body": "The endpoint is computed only after the capability probe has succeeded. If that probe times out or fails, the earlier return builds a snapshot with `auth: { status: \"unknown\" }` even when `ANTHROPIC_BASE_URL` is configured. A subsequent proxied run can still report a 429, but the ingestor sees no endpoint and skips the hub fallback, leaving resetAt null until a successful status probe replaces the snapshot.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

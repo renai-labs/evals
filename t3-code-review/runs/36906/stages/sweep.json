@@ -1,0 +1,18 @@
+[
+  {
+    "file": "apps/web/src/components/settings/ProviderModelsSection.tsx",
+    "line": 291,
+    "title": "Opening another model's editor (or cancelling) while an edit save is pending loses the draft if that save fails",
+    "body": "Trigger: edit model A, press Save. The editor now stays open until the save replies. Before the reply, click Edit on model B (handleToggleEdit bumps editAttemptRef and sets editingSlug to B) or press Cancel/Escape. Either way A's CustomModelEditor unmounts and its draft state is destroyed. If A's save then fails (handleSaveEdit gets saved=false; settle drops A's entry so the list reverts to the stored names), nothing restores A's draft: editingSlug is B or null and the typed rename and option descriptors are gone. Only a toast remains. This is exactly the PR's motivating flow (rename A, then immediately edit B), and the PR says failed edits keep their draft. The failed-draft test ('preserves a failed model draft for retry...') only covers a failure that arrives while A's editor is still open. Distinct from [2]/[5]/[9] (they need B saved and are about A being persisted) and [10]/[11] (filter-driven unmounts).",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/settings/ProviderInstanceCard.tsx",
+    "line": 754,
+    "title": "An echo plus a return to the earlier list rendered together leaves pending saves pinned with stale models",
+    "body": "useCustomModelSaves only reconciles when previousStoredKey !== storedKey between renders. Config-stream updates are read through useAtomValue/useSyncExternalStore, so several updates applied in the same tick (e.g. one WebSocket frame carrying several messages, which the RPC protocol allows) are rendered once, with only the final snapshot. Trigger 1: stored K0; save S1 (rename A, K1), then S2 (rename back, K0). Both echoes arrive together, so the render sees K0 -> K0 and nothing reconciles. S1 and S2 stay queued with storedAtReply=K0. A later external change to K1 then matches S1 via findIndex, S2 survives as current, the card shows K0 instead of the server's K1, and the next edit overwrites it. Trigger 2: save S1 (K1), receive its reply; its echo K1 and a later snapshot back at K0 (another device reverting it, or a write to another instance field from this card that sends instance.config with the old customModels) are rendered together. Again no key transition, so S1 stays queued as current and the card shows the unsaved K1 as saved while the server holds K0. The next custom-model edit then writes K1 back over the revert. Unlike the listed coalescing cases ([0]/[4]/[7]), the final snapshot here equals the pre-save key, so no visible stream change happens at all.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

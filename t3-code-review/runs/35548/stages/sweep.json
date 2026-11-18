@@ -1,0 +1,74 @@
+[
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 265,
+    "title": "Buffered frame is only re-requested after the viewport has left it, so slow scrolling freezes at every buffer edge",
+    "body": "needsFrame is false while cachedViewport(painted.frame.viewport, viewport) still equals (left, top), so no frame request goes out while the user scrolls through the 128px/256px margin. The next request goes out only once the viewport has already passed the cached bitmap. At that point drawn is clamped to the cache edge, so cells, headers and hit testing stop moving while the scrollbar keeps going, until the worker replies. Scrolling slowly and continuously therefore stalls each time it crosses a buffer edge, and the worker sits idle while the buffer is used up. The margin cuts down the number of requests but never hides worker latency, which is what the PR description says it does. A fix would request a recentred frame once the viewport gets near the buffer edge, not only after leaving it.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 528,
+    "title": "A boundary click with any pointer movement resizes the track, because size is fractional and next is rounded",
+    "body": "track.size is edge - offsets[i-1] taken from the engine grid, and that value is fractional (I confirmed a default column is 64.01172px and a narrow one 19.003906px). On any pointermove, resizing.next = Math.round(...), which is a whole number. So `track.next === track.size` is false even when the pointer moves away and comes back to its starting point. A press on a column boundary with slight jitter, or a drag returned to where it began, still sends a resize. On large sheets that is an edit transaction lasting seconds ('Resizing preview...'), during which other clicks are blocked, and the column ends up a little narrower (64.01 to 64).",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 502,
+    "title": "minimumTrackSize of 16px makes any touch of a narrow track's boundary enlarge it, and tracks can't be made narrower than 16px",
+    "body": "Spreadsheets often have narrow spacer columns or short rows (for example ht=10 gives a 12px row; width=2 gives 19px). On pointermove the next size is clamped to at least 16, and the worker rejects anything under 16. Pressing on a 12px row's boundary and moving the pointer by any amount makes the row 16px, even with no net drag. Tracks below 16px can never be resized smaller, although Excel allows down to 0. The clamp should allow the track's current size, or a lower minimum.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/files/office/spreadsheet.worker.ts",
+    "line": 97,
+    "title": "Resizing a track runs a workbook edit that recalculates volatile formulas, changing values in a read-only preview",
+    "body": "applyOps runs a full edit transaction that includes recalculation. I confirmed it in Node: after a setColWidth op, RAND() and NOW() cells came back with new values (result.changed = ['A1','C1']). Widening a column in the preview therefore changes displayed numbers that have nothing to do with the resize. The screen-reader cell text and any earlier copy now disagree with the canvas. Each edit also adds an undo entry (undoDepth grows) that is never used, so memory grows with every resize.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 539,
+    "title": "After a resize, layout.chartWidth/chartHeight stay stale, so the scroll area may not reach a chart that moved",
+    "body": "resizeArea bounds the scrollable area with Math.max(info.contentWidth, layout.chartWidth, ...). The resize handler updates info but not layout, and chartWidth/chartHeight were measured with cellPosition before the resize. Widening columns (up to 1790px each) or rows to the left of or above a chart that sits past the used range pushes the chart further out than the old chartWidth plus one viewport. The user can then no longer scroll to the chart's far edge until they switch sheets and back.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 336,
+    "title": "Resize guide and size are tied to screen coordinates captured at drag start, so scrolling during a drag misplaces them",
+    "body": "resizing.edge is a grid offset captured at pointerdown, and resizing.start is a clientX/clientY value. If the sheet scrolls during the drag (wheel, keyboard arrows that call reveal(), or a newly arrived frame that moves drawn after a clamped stale frame), the track moves on screen but the dashed guide stays at the old screen position. The size is still worked out from pointer travel, not from where the track now sits under the pointer. The guide no longer lines up with the track being resized, and the size applied differs from what the user lined up visually.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 465,
+    "title": "All primary clicks (cell selection, hyperlinks, header selection) are ignored while a resize is pending",
+    "body": "pointerDown returns early whenever resizingPending is true, not just for resize hits. The PR measures about 2.1s per resize on a 1M-cell sheet, and during that time clicking a cell, selecting a row or column header, or following a hyperlink does nothing, with no feedback beyond 'Resizing preview...'. Only starting a new resize needs to be blocked.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 262,
+    "title": "Every frame now first asks for a larger wider display list, adding worker work on each frame",
+    "body": "wider used to be undefined; now every frame request carries bufferedViewport(viewport), and drawFrame always calls untruncated(workbook, wider) before falling back. For panes near the display-list cell limit (many narrow columns), the larger display list is built and then refused on every frame, and the exact viewport is built again. Where it succeeds, the worker paints and transfers a bitmap up to about 2x the size ((w+256)x(h+512) device pixels times ratio squared). Each scroll frame costs more worker CPU and GPU memory, which goes against the repo's performance rule.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 531,
+    "title": "A resize on a very large sheet can hit the RPC's 30s timeout and terminate the entire preview worker",
+    "body": "engine.call('resize') uses the worker-rpc client, which runs fail() and terminates the worker after 30s ('This document took too long to preview'). The PR measures the edit transaction at seconds for 1M cells, and it grows with sheet size. Frames queued behind the resize also run on their own 30s timers. A resize on a large enough workbook therefore kills the whole preview instead of showing 'could not be resized'.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

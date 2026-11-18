@@ -1,0 +1,106 @@
+[
+  {
+    "file": "apps/web/src/components/chat/copySnapshot.ts",
+    "line": 13,
+    "title": "Pasting into the focused web composer discards snapshot metadata",
+    "body": "The new clipboard item contains an image file as well as the context fragment. When pasted into a focused web composer, onComposerPaste handles image files first and calls addComposerAttachments, then stops propagation. It never imports the fragment, so the image arrives as an ordinary attachment without its snapshot source or accessibility data. ComposerPromptEditorTiptap also declines its context-import path when clipboardData.files is nonempty.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/web/src/components/chat/ChatComposer.tsx",
+    "line": 1359,
+    "title": "Copied draft snapshots cannot reliably be pasted into another client",
+    "body": "For a snapshot whose upload is pending or failed, the fragment binds the image to its local draft ID. The bytes are stored only in the current web client's in-memory copied-attachment cache. Both web and mobile context importers ignore the PNG on the clipboard and try that cache or the source environment's attachment endpoint; another browser or mobile client cannot resolve the local ID, so the paste fails even though the clipboard contains the image.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/web/src/components/chat/TimelineUserMessageRow.tsx",
+    "line": 603,
+    "title": "Copy fails for sent snapshots without an image context record",
+    "body": "The copy button is displayed for every sent snapshot with a preview, but this lookup requires an image record in message.context. Older messages can have a snapshot attachment without structured context; resolveUserMessageContext then returns no image record, and clicking Copy reports that the snapshot is no longer available even though the attachment and its source are present.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/web/src/components/chat/copySnapshot.ts",
+    "line": 29,
+    "title": "Clipboard fallback may lose the browser's user activation",
+    "body": "When the custom clipboard format is rejected asynchronously, the fallback starts a second clipboard.write only after awaiting the first rejection. Browsers that require transient user activation for clipboard writes can reject that second write, so the advertised HTML fallback does not work there. The test's clipboard mock accepts writes unconditionally and therefore cannot detect this platform behavior.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/web/src/components/chat/copySnapshot.ts",
+    "line": 13,
+    "title": "Pasting the copied PNG into the web composer drops snapshot metadata",
+    "body": "The clipboard item always contains an image file. On paste, ChatComposer's attachment handler prioritizes image files and calls addComposerAttachments without reading the context fragment; the editor's context-paste handler also returns early when clipboardData.files is nonempty. Consequently, a snapshot copied with this button is pasted as an ordinary image without its accessibility data or app details. The added tests exercise the payload and context import separately, not this combined paste path.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/mobile/src/lib/composerContextClipboard.ts",
+    "line": 260,
+    "title": "Mobile import ignores the PNG when the source draft is unavailable",
+    "body": "Copy a snapshot from a web composer before its upload has completed, then paste it into a mobile composer. The fragment references the web draft's local attachment ID, but mobile importAttachment only searches mobile-local drafts or downloads that ID from the source environment; it never consumes the PNG on the clipboard. The native editor prioritizes the context fragment over the image, so the import fails even though the image bytes are available on the clipboard. The same problem occurs if the source environment is disconnected or its attachment is no longer available.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/web/src/components/chat/TimelineUserMessageRow.tsx",
+    "line": 603,
+    "title": "Copy fails for sent snapshots without a matching context record",
+    "body": "A sent snapshot can have an image attachment and snapshot source but no matching image context record, for example in an older message without structured context. The UI still shows its copy button, but resolveUserMessageContext cannot synthesize an image record from the attachment, so this lookup fails and the button reports that the snapshot is no longer available despite the image being visible.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/web/src/components/chat/copySnapshot.ts",
+    "line": 13,
+    "title": "Pasting the copied PNG bypasses snapshot metadata in the web composer",
+    "body": "Copy a snapshot and paste it into a web composer with an active thread. The clipboard contains an image file, so ChatComposer's onComposerPaste handles it as an ordinary attachment before checking for a context fragment. That path attaches the PNG without its snapshot source; the Tiptap paste handler also skips fragment import when clipboardData.files is nonempty. The new import test calls importContextRecords directly, so it does not exercise this production paste path.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/web/src/components/chat/ChatComposer.tsx",
+    "line": 1333,
+    "title": "Copying an unuploaded draft snapshot cannot be imported on another device",
+    "body": "Copy a snapshot while its composer upload is still pending, then paste it into the mobile app or another browser session. The fragment falls back to the draft-local attachment ID, and its File is remembered only in the originating web session. Both importers try their local cache or download the attachment by ID from the source environment; neither uses the PNG included in the clipboard. The destination therefore cannot find the attachment, even though the copy succeeded and the clipboard contains its pixels.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/web/src/components/chat/TimelineUserMessageRow.tsx",
+    "line": 603,
+    "title": "Copy fails for sent snapshots without a matching context record",
+    "body": "Open an older sent message whose snapshot attachment has source metadata but whose message has no structured image context record, then click either snapshot copy button. The buttons are offered based on the attachment's snapshot source, but copySnapshot requires a matching record in resolvedContext.records and throws 'Snapshot is no longer available' when none exists. resolveUserMessageContext does not synthesize image records from message attachments, so the visible image cannot be copied through this feature.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/web/src/components/chat/copySnapshot.ts",
+    "line": 13,
+    "title": "Web paste handles the PNG before the snapshot fragment",
+    "body": "Copy a snapshot and paste it into a web composer. The clipboard contains an image file, so ChatComposer.onComposerPaste handles it as an ordinary attachment before checking the context fragment; ComposerPromptEditorTiptap also skips context import when clipboardData.files is nonempty. The image returns without its snapshot metadata. The new tests exercise payload creation and context import separately, not this combined paste path.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/mobile/src/lib/composerContextClipboard.ts",
+    "line": 253,
+    "title": "Mobile context paste cannot use the copied PNG for an unsaved snapshot",
+    "body": "Copy a snapshot from a web draft and paste it on mobile, where the source draft's local file is unavailable. The native context-paste path passes only text, fragment and HTML to importComposerContextClipboard; importAttachment then looks for a mobile-local draft file or downloads the attachment from the source environment. A snapshot not yet uploaded exists in neither place, even though its PNG is on the clipboard, so the import fails instead of attaching it.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/web/src/components/chat/TimelineUserMessageRow.tsx",
+    "line": 603,
+    "title": "Sent snapshots without an image context record cannot be copied",
+    "body": "Open a sent snapshot whose message has an image attachment and snapshot source but no matching image context record, such as a legacy message without message.context. The copy button is still shown, but this lookup fails and reports that the snapshot is no longer available even though its preview is present. resolveUserMessageContext upgrades legacy text but does not synthesize image records from attachments.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

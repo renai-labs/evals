@@ -1,0 +1,170 @@
+[
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 1456,
+    "title": "Load the stopped run's message before deciding whether it was sent",
+    "body": "If a normal request is interrupted before provider acceptance, getTurnStartContext loads the new resume run's message but not the stopped run's message; its SQL only additionally includes earlier /compact and /goal messages. Consequently this lookup returns undefined, so Resume invokes an empty native continuation or reports that the provider cannot resume instead of resending the original request and attachments. The new test fixture supplies both messages, unlike the real projection read, so it misses this failure.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 1681,
+    "title": "Do not replace continuation with a context-only prompt",
+    "body": "When a manual resume has an inline handoff or restart note, this branch removes the resume intent and sends an ordinary prompt containing the context followed by an empty 'User message:'. This occurs, for example, after switching providers or recovering a missing native session. The new provider receives history but no instruction to continue, and no native continuation is attempted; it can answer the context rather than resume the stopped work.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 1454,
+    "title": "Preserve an unsent request across repeated interrupted resumes",
+    "body": "If a manual continuation is itself stopped before its original request reaches the provider, the next Resume names that continuation as its source. This condition categorically excludes any source with manualContinuationOfRunId, so the original unsent request is no longer recovered and an empty native continuation is attempted instead. The source chain must be considered when no continuation in it was accepted.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/web/src/components/chat/useComposerResume.ts",
+    "line": 141,
+    "title": "Do not release held messages merely because resume was accepted",
+    "body": "The start-turn command acknowledges the orchestrator dispatch before the provider-turn start effect runs. For an unsupported provider, that effect now settles the continuation as failed, but this code can already release the held queue because the dispatch result was successful. The same sequence exists in mobile resume-thread.ts. Queued messages can therefore run despite the continuation failing, contrary to the intended ordering and the existing client tests' simulated synchronous failure.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 6973,
+    "title": "Do not record a successful resume before the provider starts",
+    "body": "The message is persisted as a system notification with outcome 'updated' and summary 'Resumed thread' when the continuation is dispatched, before the provider start effect runs. An unsupported provider or a later startup failure therefore leaves a successful-sounding resume notification in the conversation even though the thread did not resume.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 1454,
+    "title": "A second interruption loses the original unsent request",
+    "body": "If the original request is stopped before provider acceptance, Resume resends it. If that resume is also stopped before acceptance, the next Resume uses the first continuation as its source. Because that source has manualContinuationOfRunId, this guard refuses to recover the original message. An unsupported provider now errors instead of sending the still-unsent request; a supported provider attempts native resume despite never receiving it. The lookup needs to follow the continuation chain to the original request.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 1455,
+    "title": "A provider switch makes a delivered request look unsent",
+    "body": "acceptedAttempts is filtered to the destination provider thread at lines 845–848. If a user stops a request that the old provider accepted and selects a different provider before resuming, the source run has no accepted attempt in that filtered list, so it is classified as unsent and its original request is sent again. That can repeat work or side effects already performed by the old provider, and also bypasses the unsupported-resume check for the new provider.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 1480,
+    "title": "An unsent request can be delivered twice during resume",
+    "body": "When the stopped source run was never accepted, it also satisfies missedRuns at lines 913–919. prepareRetryHandoff therefore includes its user-message turn item in the history handoff, while this change separately restores the same original message as userText and attachments. On providers using inline handoffs, the resumed prompt contains the original request both as recovered history and as the new request; history-injection providers can likewise receive it twice. The resumed source should be excluded from the retry handoff when it is being resent directly.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 1776,
+    "title": "Automatic usage-limit recovery still sends the fabricated prompt",
+    "body": "Only manualContinuationOfRunId sets resume here. UsageLimitRecoveryWorker creates a separate usageLimitContinuationOfRunId run whose text is still \"Continue where you left off.\", so automatic recovery continues to call startTurn with that new user message even for Claude, Codex, and OpenCode. This reaches the same continuation state through a sibling path and retains the conversation pollution this change removes for manual Resume.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 1227,
+    "title": "Mixed interrupted tool results are not removed from Claude history",
+    "body": "If Claude records parallel tool results in one user message and only some were interrupted, blocks.every requires every result to be an interruption error. The mixed result message is therefore retained as the resume head after the stop marker is removed, so Claude sees the refused tool result as completed history rather than resuming from the pending tool call. The new history test covers only a message consisting entirely of interrupted results.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 1456,
+    "title": "Load the original message before attempting an unsent resume",
+    "body": "When a run is stopped before its request reaches the provider, this lookup normally cannot find its original message. ProjectionStore.getTurnStartContext loads the current run's message and earlier /compact or /goal messages, not the source run's ordinary message. Resume therefore takes the native-resume path with an empty prompt, or reports an unsupported provider, instead of resending the request and its attachments. The new test passes because its mock projection includes the original message, unlike the production query.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 1454,
+    "title": "Follow the original request through interrupted resume attempts",
+    "body": "If an unsent request is resumed but that continuation is itself stopped before provider acceptance, the next Resume targets a run with manualContinuationOfRunId set. This condition excludes that run without following its continuation link back to the original request. Even if the source message is loaded, the original request is lost and the server attempts an empty native resume or rejects it as unsupported.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 1463,
+    "title": "Keep queued messages held when native resume is unsupported",
+    "body": "For a stopped thread with held messages on an unsupported provider, the client dispatches the resume and then releases the queue after the command is accepted. The unsupported error is discovered asynchronously here, after the dispatch has already released held runs. settleStartFailure writes the failed run directly rather than re-holding the queue, so queued messages can proceed even though the requested continuation failed.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 1776,
+    "title": "Apply native continuation to automatic usage-limit recovery",
+    "body": "Automatic usage-limit recovery uses usageLimitContinuationOfRunId, not manualContinuationOfRunId. UsageLimitRecoveryWorker still sends \"Continue where you left off.\", so this condition routes automatic recovery through startTurn with a synthetic user prompt even for providers that support native resume. The original conversation-pollution problem therefore remains whenever a limit automatically resets.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 1229,
+    "title": "Handle mixed tool results when removing Claude interruption rows",
+    "body": "A Claude user history entry can contain multiple tool_result blocks. If one is a successful result and another is the interrupted-tool error, blocks.every fails, leaving the interruption error in the history head passed to resumeSessionAt. Resuming after parallel tool calls can consequently retain the refusal rather than continuing from the pre-interruption history. The test covers only a row consisting entirely of interrupted results.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 1455,
+    "title": "Check acceptance on the source provider when switching providers",
+    "body": "If a stopped run reached provider A and the user selects provider B before resuming, acceptedAttempts contains only attempts for B's provider thread. The source therefore appears unsent and its original request is sent again as a new prompt, even though A accepted and may already have acted on it. This can repeat side effects instead of continuing the stopped work.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 1454,
+    "title": "Follow continuation ancestry to recover an unsent request",
+    "body": "If the original run is interrupted before acceptance and its first manual continuation is also interrupted before acceptance, the next resume points at that continuation. The manualContinuationOfRunId check excludes it, so the original unsent message is not recovered. The adapter instead gets an empty native resume, or an unsupported-provider error, despite the original request never having reached the provider.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 1460,
+    "title": "Exclude the resent request from the missed-run handoff",
+    "body": "When resuming a request that was interrupted before provider acceptance, the source run also qualifies as a missed run. prepareRetryHandoff includes its user message in the history handoff, while the new unsentResumeMessage path sends that same message as the active prompt. The provider can therefore receive the original request twice, once as history or inline context and once as the new request.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 1459,
+    "title": "Recalculate handoff fit using the recovered original message",
+    "body": "The resumed-session fit probe at lines 1258–1272 can cache and evaluate the handoff budget before this branch restores the original unsent text, and the budget uses the empty resume message's attachments. A large original request or attachment can therefore be omitted from the fit calculation, allowing a handoff plus the resent request to exceed the model's context budget rather than selecting a fitting recovery.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 1463,
+    "title": "Keep the held queue held when native resume is unsupported",
+    "body": "For an unsupported provider, the resume command succeeds when the continuation run is created, but this failure is settled later by the effect worker. Both clients issue queue.resume immediately after the successful start command, so a held queue can be released and its messages run after this asynchronous failure instead of remaining held behind the stopped run.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 1227,
+    "title": "Handle interruption rows containing mixed tool results",
+    "body": "If Claude stops a batch of parallel tool calls and a single user history entry contains both a completed tool result and an interrupted error result, the blocks.every test does not remove that entry. The stop marker is removed but the refusal result remains in the resumed history, so Claude sees the tool as explicitly rejected instead of resuming the interrupted work. The added test only covers an interruption entry containing exclusively interrupted results.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

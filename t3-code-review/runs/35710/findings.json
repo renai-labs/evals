@@ -1,0 +1,21 @@
+[
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 699,
+    "title": "Workspace writes by provider startup hooks race the baseline capture",
+    "body": "`const baseline = yield* runExecution.forkBaseline({ appThread: projection.thread, run, checkpointScope })` now starts the workspace snapshot before `providerSessions.open(...)` and the rest of thread setup, and it is only awaited later in `startRootRun`. The comment above it says \"Opening a session does not prompt the provider, so the workspace is still unchanged\", but that is not always true. ACP providers run startup hooks while the session opens; the Grok fixtures record a `session_start` hook_execution before the first prompt. If such a hook writes project files, the concurrent baseline may contain none, some, or all of those writes. The turn diff then counts them as agent edits, and restoring the checkpoint removes them. Before this PR the capture ran in `startRootRun` after session startup, so hook output was always part of the baseline. To reproduce: configure a `session_start` hook that writes a file in the workspace, start a new thread, and check the first turn's diff.",
+    "sources": [
+      0
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 699,
+    "title": "Baseline captured before a failed, retried session open is reused, so edits made between tries count as agent changes",
+    "body": "`forkBaseline` starts the capture before `providerSessions.open`. If the capture finishes and the open then fails with a retryable error (`if (input.willRetry === true && !requiresSignIn) return yield* failure;`, line 730), the baseline ref for (scope, `run.ordinal - 1`) stays. The same happens when `loadFromProvider` fails (`if (input.willRetry === true) return yield* loaded.failure;`, line 745). The outbox/EffectWorker retries the same provider-turn.start for the same run up to 30s later (`delayMs: Math.min(30_000, 100 * 2 ** ...)`). On the retry, `CheckpointService.captureBaseline` finds the existing ref and returns early (`if (exists) { return; }`). Any workspace edits the user made between the two tries are left out of the baseline. The turn diff counts them as the agent's changes, and reverting the turn discards them. Before this PR the capture ran only inside `startRootRun`, after the run was marked running, so a failed open never left a baseline behind and the retry took a fresh one. Fix: discard or overwrite the baseline when start fails with a retry pending, or let the retry recapture instead of reusing the existing ref.",
+    "sources": [
+      1,
+      2
+    ]
+  }
+]

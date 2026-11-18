@@ -1,0 +1,11 @@
+[
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 14749,
+    "title": "Embedded metadata-update continuations skip the native-subagent read-only guard",
+    "body": "The client dispatch RPC accepts any OrchestrationV2Command (`dispatchCommand: { input: OrchestrationV2Command, ... }`), and this PR adds the optional `continuation` field to `thread.metadata.update`. Suppose a client sends `thread.metadata.update` with a continuation to a provider-native subagent thread. The new branch first runs `dispatchThreadMutation(command, ...)`, which only blocks native subagents for pull-request watches. It then runs `cancelUnsettledEffects = yield* dispatchMessage(continuation, events, effects);`. `dispatchMessage` does not check for native subagents. That check exists only in the `message.dispatch` case (`if (isProviderNativeSubagentThread(thread)) { return yield* new OrchestratorSubagentThreadReadOnlyError(...)`). As a result, a message and a run are created on a provider-owned conversation, which a plain `message.dispatch` would refuse. Fix: reject with the same `isProviderNativeSubagentThread` check before dispatching the continuation, or refuse `continuation` on client-originated commands.",
+    "sources": [
+      0
+    ]
+  }
+]

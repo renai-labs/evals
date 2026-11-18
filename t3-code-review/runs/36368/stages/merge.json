@@ -1,0 +1,48 @@
+[
+  {
+    "file": "apps/server/src/terminal/Manager.ts",
+    "line": 1055,
+    "title": "Server keeps the cut sequence's parser state privately, so attaching clients start in ground and print the sequence's live tail",
+    "body": "Trigger: a DCS/OSC/APC longer than historyByteLimit (or cut by the line limit) that is still unterminated. trim() drops the retained body with `while (this.sequenceState !== TERMINAL_SEQUENCE_GROUND && this.start < this.chunks.length) { ... this.trimChunk(dropped.length, ...) }`, so the non-ground state only survives in the private `sequenceState`. A client that attaches now receives `history: session.history.value()`, which is empty and carries no state, and resetOutput sets `sequenceState: TERMINAL_SEQUENCE_GROUND`. Later raw PTY output `SECRET\\x07OK` is appended and printed as `SECRET` + BEL + `OK`, but a terminal that saw the whole stream treats SECRET as sequence payload. The client-side cursor sequenceState added in this PR exists for exactly this case, yet the server's state never reaches it. The snapshot has to carry the server's sequence state, or the server has to drop the tail itself before sending it.",
+    "sources": [
+      0
+    ]
+  },
+  {
+    "file": "apps/server/src/terminal/Manager.ts",
+    "line": 2108,
+    "title": "Restored history still replays half a control sequence when readHistoryTail cuts the persisted file",
+    "body": "persistenceUpdate appends raw output while `previous.fileBytes + Buffer.byteLength(data) <= this.maxBytes * 2`, so the file can hold up to twice the limit. readHistoryTail seeks to `const offset = info.size > limit ? info.size - limit : 0n;` and returns those bytes. `new BoundedTerminalHistory(historyLineLimit, raw, historyByteLimit)` (line 2150) then starts that text in TERMINAL_SEQUENCE_GROUND. If the cut lands inside a sequence, the fragment comes back as visible text. Example: with a 16-byte limit, `ESC]0;aaaa BEL` followed by `12345678` restores as `]0;aaaa\\x0712345678`, while the in-memory history before the restart was `12345678`. Compaction also writes the fragment back to the file. This is the bug the PR sets out to fix, left in place on the restart path.",
+    "sources": [
+      1
+    ]
+  },
+  {
+    "file": "packages/client-runtime/src/state/terminalOutput.ts",
+    "line": 267,
+    "title": "resetOutput records ground state after trimming a snapshot that ends inside an unfinished control sequence",
+    "body": "Trigger: resetOutput with a snapshot such as `ESC]0;abcdef` and maxBufferBytes 4, or `\"\\u001b]0;\" + \"h\".repeat(20)` with 10. retainedTerminalHistory cuts inside the OSC, and terminalSequenceEnd never gets back to ground, so it returns \"\". resetOutput still records `sequenceState: TERMINAL_SEQUENCE_GROUND,` even though the first retained position is inside the OSC. A later output `HIDDEN\\x07OK` goes through appendOutput from ground, so readTerminalOutputUpdate returns an append (or reset) of `HIDDEN\\x07OK` instead of `OK`, and terminalOutputText contains HIDDEN too. The server's BoundedTerminalHistory keeps OSC state in this case and drops `HIDDEN\\x07`, so client and server disagree. This also contradicts the field's documented meaning (\"The terminal parser's state at the first retained code unit\"). Fix: compute the state after the cut (terminalSequenceStateAfter over the dropped prefix plus the retained text) and store it.",
+    "sources": [
+      2,
+      3
+    ]
+  },
+  {
+    "file": "packages/contracts/src/terminal.ts",
+    "line": 12,
+    "title": "Sequence tracker copies the pinned libghostty-vt parser, but iOS renders with GhosttyKit from a different fork revision",
+    "body": "The tracker copies libghostty-vt's byte-by-byte UTF-8/C1 handling outside ground and OSC (native/libghostty-vt/VERSION = 9f62873b). The iOS view uses GhosttyKit.xcframework built from Yash-Singh1/ghostty at cf8edc23 (apps/mobile/modules/t3-terminal/README.md). If that revision's Parser/Stream handles non-ASCII bytes inside DCS/SOS/PM/APC differently, a replay after a cut on iOS would either show payload text or hide visible text. To confirm, diff src/terminal/Parser.zig and stream.zig between the two revisions.",
+    "sources": [
+      4
+    ]
+  },
+  {
+    "file": "packages/contracts/src/terminal.ts",
+    "line": 91,
+    "title": "terminalSequenceEnd also drops the next complete sequence when ESC ends the cut sequence",
+    "body": "nextTerminalSequenceState returns SEQUENCE_ESCAPE for ESC from any state (`if (unit === 0x1b) return SEQUENCE_ESCAPE;`), and terminalSequenceEnd keeps looping `while (state !== TERMINAL_SEQUENCE_GROUND && index < text.length)`. So after a cut inside an OSC, the scan runs past the ESC that ends it and through the whole sequence that ESC starts. retainedTerminalHistory(\"prefix\\u001b]0;title\\u001b[31mRED\", 14) cuts at ';' in OSC state, scans ';title', then ESC, '[31', 'm' back to ground, and returns \"RED\". The SGR is dropped, but a real terminal (and the pre-PR replay) applies it. Alt-screen switches, hyperlinks and cursor saves that follow a cut DCS/APC/OSC are lost the same way, on the server (BoundedTerminalHistory.trim) and on the client (reset, terminalOutputText, cursor skip). Fix: stop at the ESC index instead of scanning through the sequence it starts.",
+    "sources": [
+      5
+    ]
+  }
+]

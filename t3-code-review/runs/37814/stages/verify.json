@@ -1,0 +1,339 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "plausible",
+    "file": "apps/mobile/src/features/issues/IssueCommentComposer.tsx",
+    "line": 85,
+    "title": "Two quick sends can post the same comment twice",
+    "body": "send() checks only the render-time `canSend` (`if (!canSend) return;`) and then awaits `editorRef.current?.flushPendingInput()`. On iOS that is a round trip to the native view (`nativeRef.current?.readState()`). Nothing sets state or a ref before the await. The parent's `setBusy(kind)` runs only inside `run()`, which is reached after the flush. A second tap on Send, or a Return-key submit, during that window uses the same render's closures, so it also passes `canSend`. It then calls the same `submitComment`, whose guard `if (busy !== null) return false;` still sees the stale `busy === null`. Both calls run `postComment` with the same body, so the comment is created twice. The thread composer avoids this with `if (inFlightThreadIdsRef.current.has(threadKey)) return; inFlightThreadIdsRef.current.add(threadKey);` before its flush. IssueEditScreen uses an `inFlight` ref the same way. This needs the second tap or Return to land inside one native readState round trip, before React re-renders, so it depends on timing. A device or simulator test with two rapid taps on Post comment, or Return followed by a tap, and a check that two comments were created would confirm it.",
+    "reason": "Missing synchronous in-flight guard is real; the duplicate post needs a second tap inside the native flush round trip, which is timing-dependent"
+  },
+  {
+    "candidate": 1,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "This composer passes no onPasteText, so `textPasteThresholdBytes={onPasteText ? PASTED_TEXT_ATTACHMENT_THRESHOLD_BYTES : 0}` is 0. `shouldInterceptTextPaste` returns false (`guard textPasteThresholdBytes > 0`) and plain pastes go through `super.paste` as ordinary changes that flushPendingInput does read. The only pastes that advance pasteEventCount here are context or thread-link pastes, and this composer drops those whenever they arrive (candidate 2). There is no separate pending-paste race to guard."
+  },
+  {
+    "candidate": 2,
+    "verdict": "confirmed",
+    "file": "apps/mobile/src/features/issues/IssueCommentComposer.tsx",
+    "line": 165,
+    "title": "Pasting copied T3 context or a thread link into an issue comment inserts nothing",
+    "body": "On iOS, T3ComposerEditorView.paste intercepts a clipboard holding a T3 context fragment (`onPasteContext?(context); return`), and also a single-item thread link. It skips `super.paste`, so the native text is unchanged and the editor relies on JS to insert. ComposerEditor always wires `onPasteContext={(clipboard) => void pasteContext(clipboard)}`, but pasteContext begins with `if (!draftKey || ...) return;`. IssueCommentComposer renders `<ComposerEditor ref={editorRef} multiline value={draft} ...>` with no draftKey, so the paste is silently dropped: neither the clipboard text nor the context is inserted into the comment.",
+    "reason": "The new issue composer has no draftKey, so the context-paste handler returns immediately after the native side has already cancelled the paste"
+  },
+  {
+    "candidate": 3,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The mobile Issues list has no project or environment selection to switch. It queries every connected environment (`const targets = connected.map((environment) => ({ environmentId: environment.environmentId, input: listInput }))`), and the filter search covers every listed scope (`/** Searches every listed scope's labels or people for the issue list's filter. */`). One app-wide filter state matches the single aggregated list it filters."
+  },
+  {
+    "candidate": 4,
+    "verdict": "confirmed",
+    "file": "apps/mobile/src/features/issues/IssueRouteScreen.tsx",
+    "line": 199,
+    "title": "Mobile issue page shows Linear user IDs instead of names",
+    "body": "The new Linear adapter maps actors with `login: user.id, name: user.displayName ?? user.name` (LinearIssueTracker.ts toActor). The mobile issue page renders `{issue.author?.login ?? \"Unknown author\"}` (line 199), `{actor.login}` for assignees (line 237), `{comment.author?.login ?? \"Unknown author\"}` (line 315) and `{event.actor?.login ?? \"Someone\"}` (line 337). For a Linear issue, every author, assignee, commenter and event actor appears as an opaque Linear user ID instead of the person's name. The fix is to show `name ?? login`, as the mobile list's assignee chip already does.",
+    "reason": "Linear's login is the user ID by design, and mobile displays login instead of name"
+  },
+  {
+    "candidate": 5,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Missing error/retry UI is an optional improvement, not a defect. The web IssueTrackerSettings does the same (`if (trackers.length === 0) return null;`). A tracker that rejects its credential is reported as status, not a query failure (`Effect.catch(... connected: true, account: null, detail ...)`), so only rare secret-store or bindings read failures hide the section."
+  },
+  {
+    "candidate": 6,
+    "verdict": "plausible",
+    "file": "apps/mobile/src/features/settings/components/IssueTrackerSection.tsx",
+    "line": 228,
+    "title": "Selecting the already-selected 'Not bound' deletes a binding to a different tracker",
+    "body": "For a project bound to another standalone tracker, `const value = bound?.tracker === tracker.tracker ? bound.scope : UNBOUND;` shows the row as Not bound. The mobile Menu fires `onPressAction` even for the item already marked on, and `change` sends `binding: scope === UNBOUND ? null : ...`. The repository then runs `DELETE FROM issue_tracker_bindings WHERE project_id = ${input.projectId}` without checking the tracker, which removes the other tracker's binding. The comment above says 'A project bound to another tracker keeps that binding'. Web avoids this because Select does not fire onValueChange for the current value.",
+    "reason": "The mechanism is real, but this PR registers only Linear as a standalone tracker (`const STANDALONE_TRACKERS = [LinearDriver.make];`), so no project can be bound to another tracker yet. It is confirmed once a server registers a second standalone tracker and this mobile client connects to it."
+  },
+  {
+    "candidate": 7,
+    "verdict": "confirmed",
+    "file": "apps/mobile/src/features/settings/components/IssueTrackerSection.tsx",
+    "line": 239,
+    "title": "Android binding menu ignores disabled/pending state",
+    "body": "IssueTrackerProjectRows passes `disabled={props.disabled || binding === project.id}` to the SettingsRow inside `<Menu>`. On Android, Menu renders AndroidAnchoredMenu, which wraps the child in `<Pressable ... onPress={open}><View pointerEvents=\"none\">{props.children}</View></Pressable>` and has no disabled prop, and Menu never receives one. A read-only user (where `disabled = !canWrite || !canEdit`) can still open the menu and send bindProject, and any user can send a second binding change for a project while the first is still pending.",
+    "reason": "The disabled flag only reaches the inner row, which has pointerEvents none; the outer Pressable always opens the menu."
+  },
+  {
+    "candidate": 8,
+    "verdict": "plausible",
+    "same_as": 6,
+    "reason": "Same defect as 6: the Not bound action sends `binding: null`, which deletes another tracker's binding."
+  },
+  {
+    "candidate": 9,
+    "verdict": "plausible",
+    "same_as": 6,
+    "reason": "Same defect as 6."
+  },
+  {
+    "candidate": 10,
+    "verdict": "confirmed",
+    "file": "apps/mobile/src/features/settings/components/IssueTrackerSection.tsx",
+    "line": 228,
+    "title": "Disabled/pending project binding rows still open the menu and dispatch bindProject on Android",
+    "body": "IssueTrackerProjectRows passes `disabled={props.disabled || binding === project.id}` only to the SettingsRow child, while `onPressAction={({ nativeEvent }) => void change(project.id, nativeEvent.event)}` is unconditional. On Android, Menu renders AndroidAnchoredMenu, which wraps children in its own `<Pressable ... onPress={open}>` with `<View pointerEvents=\"none\">{props.children}</View>`, so the row's disabled state never blocks the tap. A read-only session (no settings-write scope / no connect permission) or a row whose bind is still in flight can open the menu and call `change`, sending another bindProject request (the server rejects unauthorized ones, but in-flight rows can be re-submitted).",
+    "reason": "Menu trigger and handler ignore the disabled flag; Android wrapper Pressable is always enabled."
+  },
+  {
+    "candidate": 11,
+    "verdict": "confirmed",
+    "file": "apps/mobile/src/features/settings/components/SourceControlProvidersSection.tsx",
+    "line": 102,
+    "title": "Offer switches ignore the managed-policy lock on offeredSourceControlProviders",
+    "body": "The removed 'Project sources' switches used `disabled={disabledFor(\"offeredSourceControlProviders\")}`, where disabledFor includes `managed(key) !== undefined` (managedSettingReason: \"the server refuses the whole write then\"). The new toggle uses `const disabled = props.disabled || !canUpdate;` with no managedPolicy check. On a server whose managed policy locks offeredSourceControlProviders, the switch stays enabled, the user flips it, and the server refuses the write with no 'Managed by <org>' explanation. The same applies to the new token/host-field forms for sourceControlHosts.",
+    "reason": "Dropped the managed-policy guard the replaced control had."
+  },
+  {
+    "candidate": 12,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Discovery's RPC can only fail with EnvironmentAuthorizationError (`error: EnvironmentAuthorizationError`). Each probe has `timeoutMs: 5_000`, and `Effect.catch` turns a probe error into a status:\"missing\" item, so a hanging or failing CLI cannot keep the rows empty or put the section into its error state."
+  },
+  {
+    "candidate": 13,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Hidden fields exist only in hostCredentialSettingsFields (hosts/tokens/signIns), which only hosts with `credentials` use. Those hosts never get this form (`{!credentials && definition.settings ? <SourceControlHostFieldsForm .../>`). Bitbucket and GitCafe settings have no hidden fields, so Remove clears every saved key."
+  },
+  {
+    "candidate": 13,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Not being able to blank one field is a missing convenience: blank drafts mean 'keep the saved value' (the saved value is shown as the placeholder), and Remove clears every field. Saving still works, so this is an improvement, not a defect."
+  },
+  {
+    "candidate": 14,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Pre-existing: the AppSignInRow's `pending`/`attempt` state was already component-local on the 'Source control' settings page, which is also a pushed screen and lost the same state when left. The server sign-in behavior is unchanged, and the dialog says 'The server finishes signing in even if you leave the app.'"
+  },
+  {
+    "candidate": 15,
+    "verdict": "confirmed",
+    "file": "apps/mobile/src/features/settings/components/SourceControlSignInSection.tsx",
+    "line": 85,
+    "title": "App sign-in/sign-out does not refresh source-control discovery, leaving stale auth status",
+    "body": "Trigger: on the new mobile provider detail page (or the providers list), sign in with T3 Code for GitHub via AppSignInRow, or sign out. `const finished = await wait({ environmentId, input });` only clears local pending state, and `signOut` only calls `updateSettings`. Neither refreshes `sourceControlEnvironment.discovery`, which is a plain query atom family that waitForSignIn/updateSettings do not invalidate. The server's discovery result depends on the sign-in (`const signedIn = appSignIn.enabled && !savedToken && (settings.signIns[\"github.com\"] ?? \"\").trim() !== \"\"` in GitHubSourceControlProvider.ts), so the page summary (`sourceControlProviderSummary(item)`) and the list row's ready dot keep showing e.g. 'Not authenticated on this server…' while the row itself shows 'Signed in'. Token and host-field saves pass `onSaved={discovery.refresh}`; the app sign-in path has no equivalent. The provider page and list showing this status are new in this PR.",
+    "reason": "Discovery auth status depends on signIns, and nothing refreshes the mounted discovery query after app sign-in or sign-out"
+  },
+  {
+    "candidate": 16,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The detail page is only reachable from EnvironmentTrackers rows, which render only once `query.data?.trackers` is non-empty from the same `issueTrackerEnvironment.connections` atom. The list screen stays mounted underneath, so the data is already present. On a later refresh failure, `AsyncResult.getOrElse` returns the previous success (`Option.map(self.previousSuccess, ...)`), so `tracker` stays defined. The provider page's `definition` comes from the static `sourceControlClients.find(kind)`, not a loading query."
+  },
+  {
+    "candidate": 17,
+    "verdict": "plausible",
+    "file": "apps/server/src/issue/IssueService.ts",
+    "line": 354,
+    "title": "Viewer lookup cached per host from the first checkout gates listing for every scope on that host",
+    "body": "`if (viewerRequests.has(project.host)) continue;` caches one `getViewer({ cwd: project.project.workspaceRoot, host })` per host, and every scope's listIssues runs `viewerRequests.get(project.host)!.pipe(Effect.flatMap(...))`, even when involvement is 'all'. A failure for the first checkout therefore fails every scope on that host. Azure DevOps getViewer runs `az devops invoke --detect true` from the cwd, so it uses the first checkout's organization. Whether credentials can differ per checkout or organization on one host (for example two Azure DevOps orgs on dev.azure.com with only one logged in) cannot be established from the code alone; reproducing that setup with the signed-out org first would confirm it.",
+    "reason": "Mechanism is real; the per-checkout credential trigger depends on external CLI auth configuration"
+  },
+  {
+    "candidate": 18,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Clients re-sort by the selected order before display: web calls `groupIssues(held, debouncedQuery, projects, search.order ?? \"updated\")`, and mobile does `groups.flatMap(...).sort(issueOrder(sort))`, where `issueOrder` uses `Date.parse(sort === \"created\" ? issue.createdAt : issue.updatedAt)`. The server and merge ordering by updatedAt never reaches the user, and the MCP list tool exposes no sort."
+  },
+  {
+    "candidate": 19,
+    "verdict": "confirmed",
+    "file": "apps/server/src/issue/IssueService.ts",
+    "line": 620,
+    "title": "Linear issue URLs returned by list_issues cannot be passed back to issue tools",
+    "body": "For a project bound to Linear, list_issues returns entries with `url: issue.url` (a linear.app URL). The tool schema describes `url` as \"Preferred when you have it.\" and resolveTarget does `if (input.url !== undefined) { ... yield* issues.resolveUrl(input.url, preferred) }`. resolveUrl only does `const parsed = sourceControlDefinitions.parseIssueUrl(url);`, which iterates the built-in source-control definitions (GitHub, GitLab, Forgejo, Azure DevOps, ...). No Linear parser is registered, so parsed is null and read_issue, comment_on_issue or link_issue fail with 'This is not a recognised issue URL.'",
+    "reason": "resolveUrl has no Linear parser, yet Linear URLs are returned and preferred as targets"
+  },
+  {
+    "candidate": 20,
+    "verdict": "confirmed",
+    "file": "apps/server/src/issue/IssueService.ts",
+    "line": 620,
+    "title": "resolveUrl cannot parse Linear issue URLs, so URL-based MCP issue tools reject them",
+    "body": "resolveUrl starts with `const parsed = sourceControlDefinitions.parseIssueUrl(url);` and `sourceControlDefinitions` is `builtInSourceControlDefinitions`, which holds only git hosts (GitHub, GitLab, Forgejo, Bitbucket, Azure DevOps, ...). Linear is a standalone tracker (`isStandaloneIssueTracker`, host `linear.app`) with no source-control definition, so no URL parser claims it. Trigger: a project bound to Linear team ENG; list_issues or create_issue returns `url` = Linear's issue URL; passing that URL to read_issue, comment_on_issue, set_issue_state, link_issue or unlink_issue (the tool text says the URL is 'Preferred when you have it') hits `if (parsed === null) return yield* new IssueOperationError({ ... detail: \"This is not a recognised issue URL.\" })`. A URL the toolkit handed out cannot be used to reach the same issue.",
+    "reason": "resolveUrl only consults git-host definitions; standalone Linear URLs are never parsed"
+  },
+  {
+    "candidate": 21,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Only triggers if the SQLite delete in `bindings.removeTracker(api.kind)` fails after `secrets.remove` succeeds. That is an infrastructure-failure path; making the two steps atomic or reordering them is hardening. The normal disconnect flow removes both correctly."
+  },
+  {
+    "candidate": 22,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The mapped error's message reads `Project ${this.projectId} was not found or has no issue tracker.` (tools.ts:106), which covers tracker-unsupported. So the agent is not told the project doesn't exist. This is about message precision, not a behavior defect."
+  },
+  {
+    "candidate": 23,
+    "verdict": "confirmed",
+    "file": "apps/server/src/mcp/toolkits/issues/handlers.ts",
+    "line": 113,
+    "title": "Key-only MCP issue operations always pick the standalone (Linear) tracker for a dual-bound project",
+    "body": "For a project with a Linear binding and a GitHub remote, `resolveProjectTracker` puts the standalone binding first, and list_issues returns entries from both. A key-only target then does `const scope = yield* requireProjectScope(input.projectId);`, and `projectScope` picks `const [own] = supported;`, which is the Linear binding. The input schema (url/key/projectId) has no tracker or scope field. So calling read_issue / comment_on_issue / set_issue_state / link_issue with key `123` from a GitHub entry in the list builds a Linear ref. Linear then fails because `123` is not an identifier like `ENG-123` (or a matching key would hit a different issue). An identity returned by list_issues cannot be addressed by its key.",
+    "reason": "projectScope always returns the first (standalone) binding and the key-only input cannot name a tracker"
+  },
+  {
+    "candidate": 24,
+    "verdict": "confirmed",
+    "same_as": 23,
+    "reason": "Same defect as 23: key-only targets resolve through projectScope's first (Linear) binding."
+  },
+  {
+    "candidate": 25,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Deliberate: IssueService.resolveProjectTracker is documented 'The tracker bound in Settings leads, as the one the user chose for the project.' projectScope taking supported[0] follows from that choice. Not being able to target the git host from create_issue is a missing feature, not a defect."
+  },
+  {
+    "candidate": 26,
+    "verdict": "confirmed",
+    "file": "apps/server/src/mcp/toolkits/issues/handlers.ts",
+    "line": 282,
+    "title": "unlink_issue resolves the target before matching stored links, so Linear or orphaned links cannot be unlinked",
+    "body": "unlink_issue always runs `const target = yield* resolveTarget({...input, projectId: input.projectId ?? thread.projectId})` before it checks thread.issues. Trigger 1: the agent passes a Linear link's url (list_thread_issues returns it, and the tool says url is 'Preferred when you have it'). resolveUrl calls sourceControlDefinitions.parseIssueUrl, which only has git-host parsers, so it fails with 'This is not a recognised issue URL.' Trigger 2: the user disconnects Linear, which runs bindings.removeTracker. A key-only call then resolves through projectScope to the git host, so threadIssueKeysEqual never matches and the tool returns wasLinked:false. If the project has no tracker left, it errors instead. The stored link already has tracker, host, scope and key, which is enough to unlink, but the agent cannot remove it.",
+    "reason": "Unlink depends on live tracker resolution even though the stored link has every key field needed."
+  },
+  {
+    "candidate": 27,
+    "verdict": "confirmed",
+    "file": "apps/server/src/persistence/IssueTrackerBindings.ts",
+    "line": 78,
+    "title": "Issue tracker bindings outlive deleted projects and inflate the 'projects linked' count",
+    "body": "Rows in issue_tracker_bindings are deleted only by `set` with a null binding or by `removeTracker` (`DELETE FROM issue_tracker_bindings WHERE tracker = ${tracker}`) on disconnect. Nothing removes a row when a project is deleted with project.delete. IssueTrackerConnections.list returns every row, and issueTrackerSummary counts them all: `Object.values(bindings).filter((binding) => binding.tracker === tracker.tracker).length`. Bind two projects to Linear and delete one: web and mobile settings still show 'Connected as X · 2 projects linked' until the tracker is disconnected.",
+    "reason": "The binding is kept longer than the project it belongs to, so a stale count is shown."
+  },
+  {
+    "candidate": 28,
+    "verdict": "confirmed",
+    "file": "apps/web/src/components/issue/IssuesPage.tsx",
+    "line": 384,
+    "title": "Issues page hides one environment's failure when another environment answered",
+    "body": "The merged list keeps the first environment failure in `error` ('The first environment that failed outright; the others may still have answered'), and a failed environment adds no answer. IssuesPage only shows it under `noneAnswered && list.error ? (<PullRequestsUnavailableState ...`, and nothing else in the body renders list.error. With two environments where one listing fails outright and the other succeeds, only the working environment's groups and rows appear, with no sign that the other is missing. The Pull Requests page shows a `listError && shownCount > 0` banner for this same case.",
+    "reason": "The partial-failure error is computed but never shown once any environment answers."
+  },
+  {
+    "candidate": 29,
+    "verdict": "confirmed",
+    "file": "packages/client-runtime/src/issueList.ts",
+    "line": 122,
+    "title": "Standalone tracker list errors are attributed to the project's git-host group",
+    "body": "IssueListProjectError carries only projectId, projectTitle and message. groupIssues picks the group from the project's repository identity: `(host ? byTracker.get(`${kind} ${host.toLowerCase()}`) : undefined) ?? [...byTracker.values()][0]`. Take a project with a GitHub remote and a Linear binding. When Linear's listIssues fails with a non-auth error, so the tracker stays configured, the error appears under the GitHub group. The Linear group has no rows and no errors, so it shows 'No issues under these filters.'",
+    "reason": "Errors carry no tracker, so the client attributes them using the git host identity alone."
+  },
+  {
+    "candidate": 30,
+    "verdict": "confirmed",
+    "file": "packages/client-runtime/src/issueList.ts",
+    "line": 153,
+    "title": "Linear (standalone tracker) scopes never become filter candidate scopes",
+    "body": "IssueService.resolveProjectTracker returns the bound standalone tracker (Linear) and the git host binding for a project, so the list shows Linear issues. issueFilterScopes builds scopes only from the project's repositoryIdentity: `const scope = sourceControlClients.issueScope(identity); if (!identity || !kind || scope === null) continue;` and then matches a tracker by `String(t.tracker) === kind`. A Linear binding never produces a scope. Linear declares labels and assignees capabilities, supports `labels` and `assignee` list filters and serves team labels and members as candidates, yet its labels and assignees never reach the pickers. A project bound only to Linear with no supported git remote gives an empty scope list, so the pickers show no candidates.",
+    "reason": "Filter scopes come only from git repositoryIdentity; standalone tracker bindings introduced by this PR are ignored"
+  },
+  {
+    "candidate": 31,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The dedupe is deliberate (doc comment: \"each reached through one project\"). The same host and scope is the same repository, whose labels and assignable users do not depend on the environment or account asking: `s.input.scope.toLowerCase() === scope.toLowerCase() && s.input.host === host`."
+  },
+  {
+    "candidate": 32,
+    "verdict": "confirmed",
+    "file": "packages/client-runtime/src/state/issues.ts",
+    "line": 57,
+    "title": "Recovered scope's continuation error stays displayed after a successful retry",
+    "body": "When a continuation for a scope fails, the server keeps its cursor (`if (cursor !== undefined) nextCursors[key] = cursor;`) and returns an error for the project. continueIssuePage merges it into page.errors. Load more again: the retry for that scope succeeds with `errors: []`, and mergeIssueListErrors returns `if (page.length === 0) return held;`, so the stale error stays. groupIssues still pushes it into group.errors and IssuesPage renders it next to the recovered rows until a new first page arrives.",
+    "reason": "The empty-page early return keeps errors for scopes that have since succeeded"
+  },
+  {
+    "candidate": 33,
+    "verdict": "confirmed",
+    "file": "packages/client-runtime/src/state/issues.ts",
+    "line": 58,
+    "title": "Continuation error for one scope replaces another scope's error of the same project",
+    "body": "resolveProjectTracker gives one project both a Linear and a GitHub binding. If GitHub fails on the first page (no cursor kept) and a later Load more for the Linear scope fails, the continuation error has the same projectId. `const replaced = new Set(page.map((error) => error.projectId)); return [...held.filter((error) => !replaced.has(error.projectId)), ...page];` drops the GitHub failure. IssueListProjectError carries only projectId, projectTitle and message, so the merge cannot tell the scopes apart.",
+    "reason": "Errors are keyed by projectId while one project can have several scopes"
+  },
+  {
+    "candidate": 34,
+    "verdict": "confirmed",
+    "file": "packages/client-runtime/src/state/issues.ts",
+    "line": 229,
+    "title": "Module-level `asked` map of issue listings is never pruned",
+    "body": "`const asked = new Map<string, ReadonlyArray<IssueListTarget>>();` lives as long as the app, and `atom()` does `asked.set(key, targets)` for every distinct target set. The key is JSON of the input with query, labels, assignee, sort, state and host. Entries are never deleted. Each debounced search term or filter change on web or mobile adds one, and mobile's refreshIssueLists to refreshEnvironment iterates all of them, calling `family(key)` and checking liveness. Memory and per-write work grow without bound over a session.",
+    "reason": "Unbounded growth: entries are added for each listing and never removed"
+  },
+  {
+    "candidate": 35,
+    "verdict": "confirmed",
+    "file": "packages/issue-tracker-linear/src/server/LinearApi.graphql",
+    "line": 87,
+    "title": "Linear team list capped at the first 250 teams, so later teams cannot be bound",
+    "body": "`query T3Viewer { ... teams(first: 250) { nodes { id key name } } }` requests no pageInfo, and LinearApi.ts maps it straight to `teams: data.teams.nodes`. probeCredential turns that into `scopes: data.teams.map(...)`, and IssueTrackerConnections returns `scopes: probe.scopes`. Both settings pickers (web IssueTrackerSettings `tracker.scopes.map(...)`, mobile IssueTrackerSection `...tracker.scopes.map(...)`) list only those scopes, so in a workspace with more than 250 teams the teams past the first page can never be picked to bind a project.",
+    "reason": "Single unpaginated page, and that page is the only source of bindable scopes"
+  },
+  {
+    "candidate": 36,
+    "verdict": "confirmed",
+    "file": "packages/issue-tracker-linear/src/server/LinearIssueTracker.ts",
+    "line": 391,
+    "title": "Identifier search ignores the team prefix and matches the bound team's issue with the same number",
+    "body": "listIssues parses the query with `/^(?:[A-Za-z][A-Za-z0-9]*-|#)?(\\d+)$/`, which accepts any team prefix and keeps only the number, then adds `{ number: { eq: Number(reference[1]) } }` to an OR inside `team: { key: { eq: input.scope... } }`. Searching `OPS-12` in a project bound to ENG returns ENG-12, a different issue. The code comment says the search is meant to cover this team only: \"`ENG-12`, `#12` or `12` asks for one issue of this team by number.\"",
+    "reason": "A prefix from another team still produces a number match in the bound team"
+  },
+  {
+    "candidate": 37,
+    "verdict": "confirmed",
+    "file": "packages/issue-tracker-linear/src/server/LinearIssueTracker.ts",
+    "line": 408,
+    "title": "Explicit assignee filter overwrites the assigned-to-me constraint",
+    "body": "`...involvementFilter(input)` returns `{ assignee: { id: { eq: input.viewer } } }` for \"assigned\". A later spread, `...(input.assignee === undefined ? {} : { assignee: { id: { eq: input.assignee } } })`, writes the same `assignee` key and replaces it. The web IssuesPage sends both `involvement: search.who` and `assignee: search.assignee`, so with \"Assigned to me\" on and another person selected, the list shows that person's issues instead of the (empty) set matching both filters.",
+    "reason": "Object-spread key collision drops the viewer filter"
+  },
+  {
+    "candidate": 38,
+    "verdict": "confirmed",
+    "same_as": 37,
+    "file": "packages/issue-tracker-linear/src/server/LinearIssueTracker.ts",
+    "line": 408,
+    "title": "Same defect as 37",
+    "body": "Same `assignee` key overwrite as candidate 37.",
+    "reason": "Duplicate of 37"
+  },
+  {
+    "candidate": 39,
+    "verdict": "confirmed",
+    "file": "packages/issue-tracker-linear/src/server/LinearIssueTracker.ts",
+    "line": 438,
+    "title": "getIssue does not check the issue's team, so another team's issue is reported as writable under the bound scope",
+    "body": "getIssue only runs `requireIdentifier(\"getIssue\", input.key)` and `linear.getIssue(identifier, ...)`, with no team check; only the write path's requireTeamIssue checks `issue.team.key !== team`. The MCP handler's key-only resolveTarget uses the project's own scope (`...scope, key: input.key, ... writable: true`), and IssueService.requireProject sets `writable = scope.toLowerCase() === own.scope.toLowerCase()`, so read_issue with key OPS-12 in an ENG project returns the OPS issue labelled scope ENG and writable. Later writes fail with the 'belongs to Linear team OPS' error, and linking persists scope ENG for OPS-12.",
+    "reason": "The read path lacks the team check that the write path has"
+  },
+  {
+    "candidate": 40,
+    "verdict": "confirmed",
+    "file": "packages/issue-tracker-linear/src/server/LinearIssueTracker.ts",
+    "line": 529,
+    "title": "Linear setReaction acts on any comment ID without checking it belongs to the team-verified issue",
+    "body": "setReaction calls requireTeamIssue(\"setReaction\", input), which checks only input.key against the bound team. It then builds `input.subjectId === undefined ? { issueId: issue.id } : { commentId: input.subjectId }` and calls linear.createReaction / listReactions + deleteReaction with that commentId. Nothing checks that the comment belongs to `issue`. Trigger: an issues.react RPC call with key = an issue in the bound team (e.g. ENG-1) and subjectId = the ID of a comment on another team's issue (OPS-5). Linear comment IDs are workspace-wide, so the reaction is added to or removed from a comment outside the project's bound scope. requireTeamIssue's doc says writes are \"refused unless it sits in the bound team\", and the GitHub adapter explicitly checks this case with IssueCommentScope (\"Node ids are global: prove the comment belongs to this issue before writing.\"). The Linear adapter is new in this PR.",
+    "reason": "The scope check covers only the issue key; the comment ID goes to Linear unchecked, unlike the GitHub adapter's explicit check."
+  },
+  {
+    "candidate": 41,
+    "verdict": "confirmed",
+    "same_as": 40,
+    "reason": "Same missing comment-to-issue check in Linear setReaction."
+  }
+]

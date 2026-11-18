@@ -1,0 +1,130 @@
+[
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 151,
+    "title": "Team membership changes leave historical cache ranges incomplete",
+    "body": "If a user joins a team after their account history has already been cached, discovery eventually picks up the new team, but CursorUsageAccounts requests only the last hour on subsequent refreshes. Older events visible for that team are never fetched, so the cache remains marked complete while omitting them. Conversely, after leaving a team, its older cached events remain in totals. The cached history needs to be invalidated or reconciled when the discovered team set changes.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 269,
+    "title": "Page timeout includes time waiting for the shared semaphore",
+    "body": "The 10-second timeout wraps acquisition of the shared page permit as well as the HTTP request. When personal and team histories both have multiple pages, six requests can hold all permits while another six wait. For example, if each successful request takes six seconds, queued requests get only four seconds to finish before the entire read fails, even though no individual request exceeds the intended 10-second limit.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 55,
+    "title": "Unrecognized team discovery responses are accepted as no teams",
+    "body": "GetTeams accepts any object without a teams property, including an unexpected successful error envelope such as {\"detail\":\"upstream unavailable\"}. Because teams is optional and unknown fields are ignored, this becomes an empty team list and the reader returns personal-only totals as a successful complete read. The existing error-envelope check only recognizes error, message, and code.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 423,
+    "title": "One overall deadline makes sufficiently many team scopes impossible to read",
+    "body": "All team scopes share the original 60-second deadline while at most two scopes run concurrently. An account with many teams, or moderately slow team endpoints, can exceed that deadline even when every individual request succeeds within its own timeout. For example, twelve team histories taking ten seconds each require at least 60 seconds in addition to discovery and the personal scope, so every refresh fails and no account history is returned.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 151,
+    "title": "Backfill history when discovered team membership changes",
+    "body": "If a team becomes visible after an account has already been cached, subsequent refreshes request only the last hour via cursorFetchRange. The newly discovered team is therefore read only for that hour, while the cache remains marked complete for the whole retention window. Older usage for that team stays missing indefinitely. The session cache refreshes the team IDs, but the persisted account cache does not record the scopes used to populate it or trigger a full backfill when they change.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 269,
+    "title": "Do not count semaphore queue time against the page request timeout",
+    "body": "When personal and team histories both have enough pages to prefetch, they can enqueue twelve requests behind six permits. The ten-second timeout wraps permit acquisition as well as the HTTP request. If the first six requests take six seconds and the next six each take six seconds, the queued requests time out after only four seconds on the network, despite every individual Cursor request completing within the intended ten-second limit. This fails the entire account read; the former single-scope reader did not have a competing scope occupying the permits.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 54,
+    "title": "Reject unrecognized membership responses instead of treating them as no teams",
+    "body": "GetTeams responses such as {\"detail\":\"upstream failure\"} or an unexpected success schema pass the optional-teams decoder and become an empty team list. The read then succeeds with personal history only, contrary to the all-scopes-or-error guarantee. The resulting cache can also mark the full historical range complete, so a later correct discovery only fetches the recent overlap rather than recovering the omitted team history.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 136,
+    "title": "Preserve the authentication error path for membership requests",
+    "body": "If the access token is rejected with 401 or 403 by GetMe or GetTeams, discovery fails before any history request, and the reader returns the generic 'could not be read' error. Previously a rejected dashboard history request returned the actionable 'Sign in to Cursor again' message; the new membership endpoints can now reach the same rejected-session state without that handling.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 151,
+    "title": "Refresh the historical range when the discovered team set changes",
+    "body": "If a user gains access to a team with existing usage after an initial successful scan, discovery eventually includes the new team, but CursorUsageAccounts requests only the last hour plus new time from the existing account cache. Older records for the newly discovered team are never fetched, while the cache remains marked complete. The reader returns no team-set identity that would let its caller invalidate or backfill the cached range.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 269,
+    "title": "Start the page timeout after acquiring a semaphore permit",
+    "body": "The ten-second timeout wraps both the semaphore wait and the HTTP request. When personal and team histories both have several pages, six requests can occupy all permits while other prefetched pages wait. For example, if each request takes eight seconds, a queued page can time out after only two seconds on the network, even though every request individually meets the intended ten-second limit. The whole account read then fails.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 55,
+    "title": "Reject unrecognized team-discovery responses instead of treating them as empty",
+    "body": "GetTeams responses with no teams property are accepted as an empty team list, even when they contain unrelated fields such as {\"detail\":\"upstream unavailable\"}. membershipRequest only rejects error, message, and code envelopes. Such a response skips every team and reports personal-only history as successful; the caller then caches that incomplete range as complete. The tests always supply the expected teams field and do not cover this response.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 406,
+    "title": "Account for all team scopes in the overall read deadline",
+    "body": "All scopes share the original 60-second whole-read deadline, but only two scopes can run at once. An account with 13 teams whose otherwise successful scope requests each take nine seconds needs seven batches, so the read always times out and discards every result despite each request finishing within its own deadline. Previously the deadline covered only the personal scope.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 151,
+    "title": "Backfill history when the discovered team set changes",
+    "body": "If an account joins a team after its account cache has been populated, discovery eventually includes the new team, but CursorUsageAccounts still requests only the last hour of history via cursorFetchRange. Older usage visible to the newly discovered team is never fetched, while the cache continues to claim the entire retention range is complete. The same gap can occur for usage recorded while the five-minute membership cache still contains the old team list. The persisted cache needs to account for changes in the set of scopes whose history it covers.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 269,
+    "title": "Exclude semaphore queue time from the per-page request timeout",
+    "body": "The ten-second timeout wraps pageSlots.withPermit, so it includes time waiting for a slot as well as the HTTP request. When personal and team histories both have many pages, they can each schedule six page fibers against the shared six slots. For example, if each response takes six seconds, waiting fibers time out after ten seconds even though every actual request completes within the intended ten-second request limit. This makes otherwise successful multi-scope reads fail under normal upstream latency.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 54,
+    "title": "Do not treat an unrecognized team discovery response as an empty team list",
+    "body": "decodeTeams permits the teams field to be absent and strips unrecognized fields. Consequently a successful HTTP response such as {\"detail\":\"temporarily unavailable\"} is accepted as no teams: membershipRequest only rejects error, message, and code. The reader then returns and caches personal-only totals as complete, rather than failing the read as it does for an incomplete history scope. An actual empty protobuf response may need to remain supported, but a nonempty unrecognized envelope should not establish that there are no teams.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 406,
+    "title": "Stop other scopes when an authorization result is returned",
+    "body": "A 401 or 403 is returned as a successful scope result rather than an effect failure. Effect.forEach therefore waits for the other scope and starts any remaining teams before inspecting that result. If a team rejects immediately while personal history is slow or fails, the eventual timeout or other error hides the actionable sign-in error; even when the other scopes succeed, an already known failure can be delayed by all remaining team scans. Handle the authorization result as a failure that interrupts the other scopes while preserving its specific message.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

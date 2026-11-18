@@ -1,0 +1,146 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The spawner's finalizer sends SIGTERM and then waits for the child to exit (NodeChildProcessSpawner.ts: `yield* Deferred.await(exitSignal)` in terminateProcessGroup) before the later-registered forget finalizer runs. The entry is forgotten early only if signalling the server's own non-detached, same-user child fails. The connector never changes credentials, so this trigger is not realistic and this is a hardening concern."
+  },
+  {
+    "candidate": 1,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The record can only be written after spawn because it is keyed by pid and start time, so a hard kill in that short window is a limit of the approach, not a regression. Before this PR every crash orphaned the client (main had no ledger); the PR shrinks the problem and does not create this window. The log ordering only affects a manual reproduction procedure."
+  },
+  {
+    "candidate": 2,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Pre-existing. On main the same interruptible span ran from the spawner acquire through `Effect.tap(logInfo(...))` to an unprotected `Ref.set(activeRef, connector)`, so an interrupt there already left connectorScope open. The PR narrows the window by making the track-and-Ref.set block uninterruptible and does not widen the post-spawn part."
+  },
+  {
+    "candidate": 3,
+    "verdict": "confirmed",
+    "file": "apps/server/src/cloud/ManagedEndpointRuntime.ts",
+    "line": 849,
+    "title": "Interrupt during track leaves the active connector unsupervised",
+    "body": "Trigger: applyConfig (called from CloudLink link/activate handlers) is interrupted while `relayClientLedger.track(...)` runs inside `Effect.uninterruptible(...)` (lines 831-848). On macOS this step can take noticeable time because it shells out to ps. The interrupt is held until the block finishes, after `yield* Ref.set(activeRef, connector)`, and then takes effect before `yield* Effect.forkIn(observeConnectorOutput(connector), connectorScope);` and the supervise, registration and readiness forks (lines 849-852) run. Wrong result: activeRef owns a running cloudflared child that has no supervisor to restart it, no stdout/stderr reader and no registration or readiness watcher. The next applyConfig with the same config hits `if (active?.configKey === nextConfigKey) { ... if (isRunning) return { status: \"running\", ... } }` (lines 724-733) and returns without starting them, so the tunnel stays unmonitored and is not restarted if it exits. The PR's interruption test immediately calls applyConfig(null), so it never sees this state. Fix: start the forks inside the uninterruptible block, or close the scope when interrupted.",
+    "reason": "The new uninterruptible block moves an interrupt that arrives during the new slow track step to just after Ref.set and before the watchers start, leaving an owned but unsupervised connector."
+  },
+  {
+    "candidate": 4,
+    "verdict": "refuted",
+    "same_as": 1,
+    "reason": "Same crash window between spawn and the ledger write as candidate 1; inherent to recording by pid and not introduced by the PR."
+  },
+  {
+    "candidate": 5,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Inherent window: the pid is only known after spawn. Before the PR every crash left the client orphaned; the PR narrows that and introduces no regression. Closing the remaining window is hardening, not a defect."
+  },
+  {
+    "candidate": 6,
+    "verdict": "refuted",
+    "same_as": 5,
+    "reason": "Same crash-before-record window as candidate 5."
+  },
+  {
+    "candidate": 7,
+    "verdict": "confirmed",
+    "file": "apps/server/src/cloud/ManagedEndpointRuntime.ts",
+    "line": 849,
+    "title": "Interrupt during track installs connector in activeRef but skips its supervisor/observer forks",
+    "body": "Trigger: applyConfig/reconcileConfig is interrupted while relayClientLedger.track is suspended (ps spawn on darwin, atomic write). The interrupt is deferred by `Effect.uninterruptible(...)`, which still runs `yield* Ref.set(activeRef, connector)`. It then fires at the next interruptible point, `yield* Effect.forkIn(observeConnectorOutput(connector), connectorScope);`, so observeConnectorOutput, superviseConnector, watchConnectorRegistration and watchConnectorReadiness are never forked. Wrong result: cloudflared keeps running as the active connector with no output observation, no restart on exit and no registration or readiness watching. A later applyConfig with the same config returns \"running\" via `if (active?.configKey === nextConfigKey) { ... if (isRunning) return { status: \"running\", ... } }` without forking anything. Before the PR there was no async step between spawn and the forks, so this state was unreachable. The new test calls applyConfig(null) immediately and does not observe it. Fix: fork the fibers inside the uninterruptible region.",
+    "reason": "The uninterruptible block defers the interrupt to the point right after activeRef is set and before the supervisor forks."
+  },
+  {
+    "candidate": 8,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Test-suite shape on Windows. windows-tests.yml is manual only and states \"nothing in the suite passes on Windows yet\". This is a test harness convention, not a product defect."
+  },
+  {
+    "candidate": 9,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Requires an exact pid, start-tick and full cloudflared command-line match (`observed.command === identity.command`) for a T3-managed tunnel after a reboot, while the recorded owner is gone. The identity check is designed against pid reuse, and adding a boot id is optional hardening against a practically impossible collision."
+  },
+  {
+    "candidate": 10,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Owner is the server's own unchanging process, so resolving it once is intended. On failure the code warns explicitly: \"Could not record the relay client; it will keep running if this server crashes\". Re-identifying lazily after a rare startup ps failure is hardening, not a defect."
+  },
+  {
+    "candidate": 11,
+    "verdict": "confirmed",
+    "file": "apps/server/src/cloud/RelayClientLedger.ts",
+    "line": 160,
+    "title": "Ledger can record the /usr/bin/env trampoline's cmdline, so the orphaned cloudflared is later treated as gone and never stopped",
+    "body": "In production on Linux with GNU env, NonBlockingSpawner rewrites the cloudflared spawn to `ChildProcess.make(trampoline.command, trampoline.args, options)`, i.e. `/usr/bin/env -- <cloudflared> tunnel ...`, which later execs cloudflared under the same PID. ManagedEndpointRuntime calls `relayClientLedger.track(Number(child.pid))` right after spawn resolves, and track reads `/proc/<pid>/cmdline` via `const client = yield* identify(pid);`. If that read happens before env's execvp, the entry stores `command: \"/usr/bin/env -- /path/cloudflared tunnel ...\"`. The start time is the same across exec, but after a server crash `compare` checks `(identity.command === undefined || observed.command === identity.command)`, which fails against cloudflared's real cmdline and returns \"gone\". reapEntry then removes the record (`if (!(yield* stopOrphan(entry.value.client))) return;` -> stopOrphan returns true for gone) and leaves the orphaned cloudflared running, which is exactly the outcome the ledger exists to prevent. The ledger tests spawn `sleep` directly, so they never exercise the trampoline.",
+    "reason": "The production spawner execs through env under the same PID, and track snapshots the cmdline with no wait for the exec."
+  },
+  {
+    "candidate": 12,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Leftover temp dirs come from the shared writeFileStringAtomically helper used across the codebase. They only appear if the server is hard-killed inside the brief write window, at most one empty dir per such crash. That is a pre-existing general limitation, not unbounded growth this PR introduces."
+  },
+  {
+    "candidate": 13,
+    "verdict": "plausible",
+    "same_as": null,
+    "reason": "The finalizer does `fs.remove(entryPath, { force: true })` on `${pid}.json` without checking the owner. Within one server the supervisor closes the old scope (`stopConnector(connector)`) before reconcileConfig spawns a new one, so a clash needs two servers sharing one stateDir plus PID reuse inside the backoff window. Confirming it would need that multi-server setup to be supported and a PID recycled in that window."
+  },
+  {
+    "candidate": 14,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Each signal is sent immediately after a confirming compare (`if (state !== \"same\") return ...` / the poll loop). The leftover millisecond TOCTOU is the inherent limit of PID-based signalling without pidfds, so closing it would be hardening, not a defect this design creates."
+  },
+  {
+    "candidate": 15,
+    "verdict": "plausible",
+    "file": "apps/server/src/cloud/RelayClientLedger.ts",
+    "line": 200,
+    "title": "PID can be recycled between the identity check and process.kill",
+    "body": "stopOrphan checks identity with `let state = yield* compare(client);` (and again in the polling loop), then separately runs `signal(client.pid, name);`, which is a raw `process.kill(pid, name)`. If the orphaned relay client exits and its PID is reassigned in the gap between compare finishing (an async /proc read on Linux, or a spawned /bin/ps on macOS) and the kill call, SIGTERM (or SIGKILL after polling) reaches an unrelated process. That breaks the comment's promise that 'a recycled pid is never touched'. The gap is tiny and sequential PID allocation would have to wrap within it, so whether it happens depends on OS and timing rather than anything the code alone can show. It could be confirmed by forcing fast PID wraparound, for example with a low pid_max on Linux. A full fix needs pidfd-style signalling.",
+    "reason": "Real check-then-signal gap, but it only triggers if a PID is reused within a very short timing window"
+  },
+  {
+    "candidate": 16,
+    "verdict": "plausible",
+    "same_as": 15,
+    "reason": "Same check-then-signal PID reuse gap at line 200"
+  },
+  {
+    "candidate": 17,
+    "verdict": "plausible",
+    "same_as": 15,
+    "reason": "Same check-then-signal PID reuse gap at line 200"
+  },
+  {
+    "candidate": 18,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Two servers cannot share a state dir: layerMakeServer first runs `ServerOwnership.acquireServerOwnership(config.serverRuntimeStatePath)` ('one server per T3 home'), an exclusive SQLite lock that fails with ServerAlreadyRunningError while another server is alive and is released only when that process exits. So when the ledger scans, any earlier owner is already gone."
+  },
+  {
+    "candidate": 19,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "No other writer can run during reaping. The ownership lock keeps other servers off this state dir, and inside one server the ledger layer runs `yield* ledger.reapOrphans` before it returns `track` ('Reaping finishes before any connector starts'), so no new entry can be written while reaping runs."
+  },
+  {
+    "candidate": 20,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Blocking reap is deliberate (\"Reaping finishes before any connector starts, so exactly one serves the tunnel.\"), and it is bounded: a hanging ps hits `Effect.timeout(\"5 seconds\")` and `orElseSucceed(() => undefined)`, so compare returns \"unknown\" and reapEntry exits early (`if ((yield* compare(entry.value.owner)) !== \"gone\") return;`). Entries run with concurrency \"unbounded\", so the worst case is seconds, not minutes, which makes this a performance concern rather than a defect."
+  },
+  {
+    "candidate": 21,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Deliberate conservative design: `// \"unknown\" means the pid exists but could not be read, so nothing may be concluded about it.` The record is kept and retried at the next startup. Before this PR orphans were never stopped, so this is no regression; retrying during the server's lifetime would be hardening."
+  }
+]

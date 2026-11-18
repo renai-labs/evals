@@ -1,0 +1,58 @@
+[
+  {
+    "file": "apps/web/src/components/files/sourceSelection.ts",
+    "line": 187,
+    "title": "Scrolling gradually back toward an off-screen selection end replaces its stored offset with the clamped edge position",
+    "body": "When an end is unmounted, #draw places it at mounted.start or mounted.end, inside the current edge row. If the user then scrolls toward that end a little at a time, the virtualizer mounts new rows on that side and keeps the row holding the drawn end. render() then calls #read(root, true). The end is inRow at the old edge row's offset, which no longer equals mounted.start or mounted.end, so keeps() returns false and the stored anchor or focus is overwritten with the clamped position. Reproduced in headless Chromium with a temporary browser test. (a) Select lines 5-20, scroll down 100px at a time to 3000, then back up 100px at a time: once the window becomes lines 51-200 the selection collapses to a caret at line 101 and is treated as a new click, and copy at the top returns ''. (b) Select lines 5-90 with lines 1-150 mounted, scroll down until lines 51-200 are mounted (anchor drawn at line 51), then scroll back up 100px at a time: copy returns 'line 51 ... line 90' instead of 'line 5 ... line 90'. The PR's scroll test only passes because it sets scrollTop = 0 in one jump, which replaces every mounted row.",
+    "sure": 5,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/files/ReadOnlySourcePreview.browser.test.tsx",
+    "line": 89,
+    "title": "Scroll test jumps back to the top in one step, hiding the gradual-scroll loss of off-screen ends",
+    "body": "The test returns with scroller.scrollTop = 0, which replaces the whole mounted window, so the drawn edge row is always unmounted and the end is kept by the afterRender path. A normal wheel or trackpad scroll back toward the selection keeps the drawn row mounted, which loses the stored end (shown above with 100px steps, where the same assertion fails). The test therefore passes while the behaviour users hit is broken.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/files/sourceSelection.ts",
+    "line": 164,
+    "title": "A render after the selection is cleared keeps the old offsets and redraws them",
+    "body": "In #read, when the document selection has no range and afterRender is true, #ends is left as it is, and render() then calls #draw, which runs setBaseAndExtent. If script or the UI clears the selection (removeAllRanges, Selection.empty) and the File re-renders before the async selectionchange runs sync() (scroll, highlight completion, wrap toggle, or the parent's onPostRender triggering a re-render), the cleared selection is drawn back in the preview. A later copy then returns text the user deselected.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/files/sourceSelection.ts",
+    "line": 233,
+    "title": "A selection scrolled fully out of the mounted rows is only a caret, so copy depends on a copy event firing for a collapsed selection",
+    "body": "When both ends are on the same side of the mounted window, #pointAt clamps them to the same point and setBaseAndExtent draws a collapsed caret. The browser then has no range selection: the context-menu Copy item is missing or disabled, and keyboard copy only reaches the handler if Chromium dispatches copy for a caret. The 'copy returns the selected lines after scrolling' behaviour is never exercised while the selection is fully off-screen; the test only copies after scrolling back.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/files/ReadOnlySourcePreview.tsx",
+    "line": 62,
+    "title": "Drag-and-drop of a redrawn partial selection carries only the mounted rows",
+    "body": "The fix draws a partially unmounted selection back onto the mounted rows and corrects only the copy event. Pressing inside that highlight and dragging starts native text drag-and-drop, whose payload is the DOM selection: only the mounted part (for example lines 51-90 of a 5-90 selection). Dropping it into the composer inserts different text from what Copy gives. There is no dragstart handling.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/files/ReadOnlySourcePreview.tsx",
+    "line": 64,
+    "title": "The pressed flag stays set when no pointerup or pointercancel reaches the window",
+    "body": "press() runs on every pointerdown inside the preview, including right-click, and is cleared only by window pointerup or pointercancel. On macOS a right-click opens the native context menu, which can take the mouseup, so #pressed stays true. Later renders with collapsed clamped ends are then 'parked' instead of drawn, and sync ignores selection changes that match the parked range, until some later pointerup clears it.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/files/ReadOnlySourcePreview.browser.test.tsx",
+    "line": 121,
+    "title": "Autoscroll test leaves the mouse button held when a wait fails before release",
+    "body": "The test sends a raw CDP mousePressed and releases only after vi.waitFor succeeds, with no try/finally. If the wait times out or a later step throws before mouseReleased, Chromium keeps the left button down. The next test in the file (the Shift+click test using userEvent.click) then runs with a held button, so one failure turns into confusing failures in later tests. resetPointer only moves Playwright's mouse; it does not release CDP-pressed buttons.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

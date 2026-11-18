@@ -1,0 +1,176 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Pre-existing gap, not a regression. A session-scoped write failure releases the session with runtime_error, and for Codex the release cleanup is skipped (`input.entry.runtime.backgroundTasksEndWithProcess !== true` returns []), so its open work stays Running. It stayed Running the same way on main. The PR leaves this path out of its fix but does not make it worse or newly reachable; the inaccurate part is a code comment."
+  },
+  {
+    "candidate": 1,
+    "verdict": "confirmed",
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.test.ts",
+    "line": 4047,
+    "title": "Identity-based conditional-write mock lets the 'stopped' case pass without the settled-row filter",
+    "body": "In the `{ ended: false, stopped: true }` case, `settleStored` returns new copies with status `interrupted` from loadUnsettledWork but leaves the mock's `stored` maps holding the original running objects. The mock only commits when `stored.subagents.get(payload.expected.id) === payload.expected` (and the same check for turnItems), so it rejects any write built from those copies. If the `!isSettledSubagentStatus(subagent.status)` / `!isSettledTurnItemStatus(item.status)` filters in loadTrackedWork were removed, endWorkLostAfterRootRun would try to write `failed` over the interrupted rows, the mock would refuse, and the test would still see only `run.updated:waiting`. The real EventSink compares `ProjectionStore.encodeSubagentPayload(input.expected)` with the stored payload_json. The stored row really is interrupted, so production would commit and overwrite Stop's result. The test's stated guarantee ('A Stop that already settled the subagent keeps its result') depends on mock behavior that production does not have.",
+    "reason": "The mock behaves differently from the real EventSink (object identity vs payload equality), and the stopped test passes because of that difference rather than because of the production filter."
+  },
+  {
+    "candidate": 2,
+    "verdict": "confirmed",
+    "same_as": 1,
+    "reason": "Same identity-vs-payload mock defect and the same stopped test as candidate 1."
+  },
+  {
+    "candidate": 3,
+    "verdict": "confirmed",
+    "same_as": 1,
+    "reason": "Same conditional-write mock comparing object identity instead of the encoded stored payload; same fix as candidate 1."
+  },
+  {
+    "candidate": 4,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The mock does store an event before a failing ingestNormalized runs, but no test depends on it. The stored rows are only read through loadUnsettledWork, which runs only when `runtimeLost` (an adapter ProviderAdapterEventStreamError without raisedByT3). The fixture tests with failing ingestion (SQLITE_FULL at 3592, publish errors at 3334/3458) never combine that with an adapter stream failure that reads the stored rows, so this is a fixture-shape concern."
+  },
+  {
+    "candidate": 5,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Deliberate scope: `processBoundToolCallTypes` is commented \"Tool calls that only a live provider process can end\" and matches the background-capable types. file_change, web_search and file_search are not background work, and the shared `BACKGROUND_TURN_ITEM_TYPES` covers only command_execution, dynamic_tool and subagent. Leaving those other items open was already the behavior before this PR. Pending approval and user-input requests are handled separately in ProviderSessionManager (around lines 828 and 876)."
+  },
+  {
+    "candidate": 6,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Deliberate status choice, not a defect. `interruptLostToolCalls` writes `status: \"interrupted\"` by design, as its name says, and the PR's tests assert `subagent.updated:failed` for the cascade path. Which terminal label a crashed tool call gets is a design decision; no wrong behavior follows from it."
+  },
+  {
+    "candidate": 7,
+    "verdict": "confirmed",
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1214,
+    "title": "Inherited background tool calls are never tracked for cleanup when the provider dies",
+    "body": "Trigger: a run inherits an open background command_execution or dynamic_tool, such as a dev server, from an earlier interrupted or failed run. The earlier run's consumer has already stopped, because `shouldStopProviderEventIngestion` returns true for a non-completed terminal. The new run seeds `activeBackgroundTurnItems` with `new Set(inheritedBackgroundTurnItemsById.keys())`, but starts `const openRootToolCalls = new Set<TurnItemId>();` empty, and only adds IDs when a new turn_item.updated event arrives (lines 1517-1526). If the provider process dies before such an event, `loadTrackedWork` leaves the item out of `trackedItemIds`, and both `loadLostRootToolCalls` and `endWorkLostAfterRootRun` skip it (`if (!openRootToolCalls.has(toolCall.id)) continue;`). Wrong result: the inherited command stays Running after its process is gone, which is exactly the outcome this PR is meant to fix. Fix: seed `openRootToolCalls` with the inherited command and dynamic-tool IDs.",
+    "reason": "The PR's new cleanup relies on `openRootToolCalls`, which never includes inherited background items that the run is subscribed to and tracking."
+  },
+  {
+    "candidate": 8,
+    "verdict": "confirmed",
+    "same_as": 7,
+    "reason": "Same defect: `openRootToolCalls` is not seeded with inherited background items."
+  },
+  {
+    "candidate": 9,
+    "verdict": "confirmed",
+    "same_as": 7,
+    "reason": "Same defect: `openRootToolCalls` is not seeded with inherited background items."
+  },
+  {
+    "candidate": 10,
+    "verdict": "confirmed",
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1214,
+    "title": "Inherited open root tool calls are never ended when the provider runtime dies",
+    "body": "Trigger: run N is interrupted/failed/cancelled while a command_execution (e.g. a Codex background terminal) on the same provider thread is still running, so selectInheritedBackgroundTurnItems hands it to run N+1. Run N+1 seeds it into activeBackgroundTurnItems (`>(new Set(inheritedBackgroundTurnItemsById.keys()));`) but `const openRootToolCalls = new Set<TurnItemId>();` starts empty and only gains the id from a later turn_item.updated (the PR even accepts `belongsToInheritedBackgroundItem` there). If the provider process dies before such an update, the runtime-loss path filters by `openRootToolCalls.has(item.id)` in loadLostRootToolCalls / endWorkLostAfterRootRun, so the inherited command is skipped and stays Running permanently. For Codex there is no release cleanup (backgroundTasksEndWithProcess is unset), so nothing else ends it. Fix: seed openRootToolCalls with inherited process-bound items.",
+    "reason": "Inherited items are tracked by the run but not seeded into the new runtime-loss set"
+  },
+  {
+    "candidate": 11,
+    "verdict": "plausible",
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1342,
+    "title": "Runtime-loss cleanup ends child nodes/items but not child provider turns",
+    "body": "endWorkLostAfterRootRun builds its cascade from subagents, nodes and turnItems only; cascadeTerminalizeRunOwnedSubagents emits no provider-turn.updated, unlike the release/Stop/recovery paths that call endRunlessRootTurns. For a Codex native subagent outliving its root, the child root_turn node becomes failed while its provider turn stays running. Because endRunlessRootTurns skips nodes that are not active (`!isOrchestrationV2WorkActive(node.status)) continue`), restart recovery no longer ends that provider turn either. What would confirm: a consumer (UI, steering, recovery selection) that treats a running child provider turn as live work.",
+    "reason": "Mechanism real; visible impact of the leftover running provider turn not established"
+  },
+  {
+    "candidate": 12,
+    "verdict": "plausible",
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1377,
+    "title": "Subagent-guarded write also overwrites child items/nodes from stale snapshots",
+    "body": "`yield* eventSink.writeIfSubagentUnchanged({ expected: subagent, events });` compares only the subagent payload (EventSink selects from orchestration_v2_projection_subagents), while the events carry full snapshots of child-thread turn items and nodes read earlier. A child record settled between read and write without the parent row changing would be overwritten with failed. Stop, release and recovery all rewrite the parent subagent in the same write, and the dead process emits nothing, so a concrete writer is not evident. What would confirm: a path that updates child-thread items/nodes alone during that window.",
+    "reason": "Guard gap is real, but no concrete concurrent writer that leaves the parent row unchanged"
+  },
+  {
+    "candidate": 13,
+    "verdict": "plausible",
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1377,
+    "title": "Refused conditional write is ignored and tracked work cleared without reread",
+    "body": "The result of writeIfSubagentUnchanged/writeIfTurnItemUnchanged is discarded and then `yield* Ref.set(openRunOwnedSubagents, emptyOpenRunOwnedSubagentProjection()); openRootToolCalls.clear();` runs, so a write refused by a non-settling concurrent update leaves the work Running with no retry. ProviderSessionManager's analogous release cleanup rereads up to 3 passes. Confirming requires a writer that stores a non-terminal update of the subagent/tool call after this run's stream failed (e.g. queued events ingested by another subscriber), which depends on timing and routing.",
+    "reason": "No-retry mechanism real; concurrent non-settling update after the stream died depends on timing and routing"
+  },
+  {
+    "candidate": 14,
+    "verdict": "plausible",
+    "same_as": 12,
+    "reason": "Same defect as 12: only the parent subagent row is compared, while child item and node snapshots are overwritten"
+  },
+  {
+    "candidate": 15,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "No writer can move an open subagent row to another open state after the read. Subagent events are stored only by this run's event consumer, which has already ended when endWorkLostAfterRootRun runs; the session manager ingests only session-scoped artifacts (sessionScopedArtifactThreadId covers runtime requests, session-scoped command items, approval and user-input items). The writers left (Stop, the release cleanup) settle the row, so a refused `writeIfSubagentUnchanged({ expected: subagent, events })` means the work is already ended and a retry has nothing to do."
+  },
+  {
+    "candidate": 16,
+    "verdict": "plausible",
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1381,
+    "title": "A parent subagent's conditional cleanup overwrites nested or child records settled after the read",
+    "body": "For each stored subagent P, the cascade includes `nodes: [...stored.nodes].filter(([id, node]) => id === subagent.id || node.threadId === subagent.childThreadId)` and the tracked child-thread turn items. A runless native subagent N nested on P's child thread is tracked in open.nodes and open.childTurnItems, so its node and subagent item go into P's events, built from the snapshot loadTrackedWork read. The write is guarded only by P's own row: `yield* eventSink.writeIfSubagentUnchanged({ expected: subagent, events });`. If Stop, or the session manager's runtime_error release cleanup, settles N or a child tool call between the read and this write, P's row is unchanged, so the write commits and replaces the newer interrupted node or item with the stale copy marked failed. N's own write is then refused because N's row changed, which leaves N's row interrupted while its node and item read failed. This contradicts the PR's stated intent that a Stop's settlement holds. Confirming it needs the concurrent settle to land in the short read-to-write window, for example by gating the release cleanup or Stop between loadTrackedWork and the write in a test.",
+    "reason": "The guard checks only the parent row while the events also overwrite child records; the trigger depends on timing."
+  },
+  {
+    "candidate": 17,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Same claim as 15. After the stream fails, nothing stores a non-terminal update for the subagent, because this run's consumer is the only place subagent events are ingested and it has stopped. A refused write therefore means Stop or the release cleanup already settled the row."
+  },
+  {
+    "candidate": 18,
+    "verdict": "plausible",
+    "same_as": 16,
+    "reason": "Same defect as 16: the events also replace the node, subagent item and child-thread items read earlier, but only the subagent row is compared."
+  },
+  {
+    "candidate": 19,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The nested node is written twice (by P's cascade and by N's own write, through `id === subagent.id`), but both writes mark it failed with the same values, so the extra events do no harm. N's write is refused only when N's row changed, which happens only when Stop or the release cleanup settled it; that case is candidate 16. The 'row stays running' split state needs N's write itself to error out, which is a general partial-failure case."
+  },
+  {
+    "candidate": 20,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The new post-root cleanup is best effort and is logged when it fails. Before this PR, nothing ended this work at all, so a storage failure leaves it as it was before; retrying would be hardening, not a new defect."
+  },
+  {
+    "candidate": 21,
+    "verdict": "confirmed",
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 2023,
+    "title": "Pi process exit mid-turn leaves the running root tool call Running; the failed terminal stops ingestion before the stream failure",
+    "body": "Trigger: the Pi process exits while a bash or other tool call of the active turn is running. In its catchCause handler, the Pi adapter runs `yield* finalizeTurn(state, false);` before `yield* Queue.fail(events, new ProviderAdapter.ProviderAdapterEventStreamError({...}))`. finalizeTurn only runs `completeOpenStreamItems(turn)` (text stream items) and then emits a failed `turn.terminal`. Tool items emitted by emitToolItem are left running. In RunExecutionService the terminal is ingested and finalizeRootRun writes the failed run without lostToolCalls. Then `shouldStopProviderEventIngestion` returns true on `terminal !== null && terminal.status !== \"completed\" && !childTurnsContinue(terminal)`, and ingestion stops before the queue failure arrives. So `const runtimeLost = ... squashed.cause.raisedByT3 !== true` never runs, and neither loadLostRootToolCalls nor endWorkLostAfterRootRun ends the command. Wrong result: the run is failed, but the command_execution or dynamic_tool stays Running for a dead Pi process. This is the case the PR sets out to fix, and its tests fail the stream without emitting a terminal first.",
+    "reason": "Pi emits its failed terminal before failing the stream, so the new runtime-loss path is never reached for Pi mid-turn"
+  },
+  {
+    "candidate": 22,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Falling back to an empty list on a failed read leaves the tool calls as they were before this PR, which ended none of them. More resilient retries would be hardening."
+  },
+  {
+    "candidate": 23,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The start-failure path is unchanged and pre-existing. A run's root tool calls stream only after the provider accepts the turn. OpenCode raises EventStreamError before `state.active = turn`, and its failAll settles running calls (`settleCall(call, \"failed\")`)."
+  },
+  {
+    "candidate": 24,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Muse ends its own work. Its finish() publishes every inProgress item with the failed status (`yield* publishItem(turn, item, item.status === \"inProgress\" ? status : undefined)`), and failHost calls `settleObservedChildren(\"failed\")` with or without an active turn. Nothing stays Running, so only the PR description's wording is off."
+  }
+]

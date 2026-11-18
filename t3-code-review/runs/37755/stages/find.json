@@ -1,0 +1,122 @@
+[
+  {
+    "file": ".github/actions/drop-checkout-credentials/action.yml",
+    "line": 19,
+    "title": "Credential cleanup fails when checkout uses include files",
+    "body": "The composite step explicitly uses `shell: bash`, which runs with `-e -o pipefail` on GitHub Actions. When checkout stores its credential in an `includeIf` file, there is normally no local `http.*.extraheader` key: `git config --get-regexp` returns 1, so this pipeline fails the step before the final checks. The same problem affects the first pipeline when there is no includeIf key. I reproduced the no-match pipeline exiting 1 under the GitHub bash options. This can stop all four mobile workflows before they build.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": ".github/workflows/mobile-dev-client.yml",
+    "line": 110,
+    "title": "Dispatching a build for an older commit cannot load the cleanup action",
+    "body": "The workflow is dispatched from main with `inputs.ref` set to the commit whose native client is wanted. Checkout switches the workspace to that commit, so a commit predating this PR does not contain `./.github/actions/drop-checkout-credentials`; the local action fails to load before the build. This breaks remote cache-miss builds for older main commits and branches that have not incorporated this action. The iOS job has the same issue.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": ".github/actions/record-build-tag/action.yml",
+    "line": 34,
+    "title": "Retry loop exits immediately if the remote tag lookup fails",
+    "body": "If `git ls-remote` encounters a transient GitHub or network error, the command substitution returns a failure under the composite step's `bash -e -o pipefail`, terminating the step on the first attempt rather than reaching the retry loop. For store builds this happens after submission, leaving no record and causing a later reconciliation to rebuild and resubmit. The retry needs to cover lookup failures as well as push failures.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": ".github/actions/eas-local-build/action.yml",
+    "line": 156,
+    "title": "Do not require the Android Google services file for preview builds",
+    "body": "The shared action now throws when the preview environment lacks `T3CODE_ANDROID_GOOGLE_SERVICES_FILE`, although both previous Android preview build paths treated it as optional and `app.config.ts` also conditionally includes it. If the preview environment intentionally omits that production integration, same-repository and fork Android previews now fail before building. The existing production-only requirement should remain scoped to production.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": ".github/actions/drop-checkout-credentials/action.yml",
+    "line": 15,
+    "title": "Allow credential patterns that have no matches",
+    "body": "Composite steps explicitly using `shell: bash` run with pipefail. Therefore, either `git config --get-regexp` pipeline exits the step when its pattern has no matches. Checkout normally uses an includeif credential file rather than an extraheader, so the second pipeline fails after removing the include; a checkout without an include fails at the first pipeline. This blocks the preview, fork preview, store, and dev-client jobs before their builds. The replaced workflow steps used the default shell without pipefail. I reproduced the nonzero exit with an unmatched pattern under `bash -eo pipefail`.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": ".github/workflows/mobile-dev-client.yml",
+    "line": 110,
+    "title": "Load the cleanup action independently of the requested build commit",
+    "body": "A workflow_dispatch can request an older main commit or branch head, and checkout switches the workspace to that commit before resolving this local action. If that commit predates the new action, the runner cannot find its action.yml and the requested dev-client build fails on both platforms. The previous inline cleanup worked regardless of whether the requested commit contained this new action.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": ".github/actions/record-build-tag/action.yml",
+    "line": 33,
+    "title": "Retry failures while looking up the remote tag",
+    "body": "If `git ls-remote` encounters a transient network or GitHub ref-service error, pipefail makes the assignment fail and `bash -e` exits immediately, before the retry loop reaches its push or sleep. This affects both preview and submitted store builds; a store submission can succeed but be left unrecorded, causing a later merge to rebuild it. The previous store implementation continued its retry loop when the ref lookup failed.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": ".github/actions/eas-local-build/action.yml",
+    "line": 156,
+    "title": "Preserve optional Google services configuration for preview builds",
+    "body": "If the preview EAS environment omits `T3CODE_ANDROID_GOOGLE_SERVICES_FILE`, both same-repository and fork Android preview builds now fail before building. Previously those paths exported the value only when present, and app.config.ts permits it to be absent. Their preceding fingerprint and OTA steps still treat it as optional, so they can publish an update and then fail to produce its matching client. The mandatory check previously applied only to production.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": ".github/workflows/mobile-dev-client.yml",
+    "line": 110,
+    "title": "Historical dev-client refs do not contain the new local action",
+    "body": "A workflow dispatch can request an older main commit or branch head through inputs.ref. Checkout places that commit in the workspace, so the following local action is resolved from that commit, not from the workflow's current revision. Commits predating this change lack .github/actions/drop-checkout-credentials, causing both Android and iOS dev-client jobs to fail before building. This breaks the supported cache-miss path for developers working on older checkouts.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": ".github/actions/eas-local-build/action.yml",
+    "line": 156,
+    "title": "Do not require production's Google services variable for preview builds",
+    "body": "When the preview EAS environment has no T3CODE_ANDROID_GOOGLE_SERVICES_FILE, both fork and same-repository Android preview builds now fail here. Previously their environment-pull steps treated the variable as optional, as does apps/mobile/app.config.ts; the production build alone required it. The shared check applies that production precondition to preview callers as well.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": ".github/actions/record-build-tag/action.yml",
+    "line": 33,
+    "title": "Retry failures while reading the remote tag too",
+    "body": "If git ls-remote encounters a transient GitHub or network failure, its pipeline fails under the composite step's bash -e -o pipefail settings. The assignment exits the step immediately, before the retry loop can retry, so a successfully submitted store build remains unrecorded and a later merge can build and submit it again. The retry currently only handles failures from git push.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": ".github/workflows/mobile-dev-client.yml",
+    "line": 110,
+    "title": "Historical dev-client dispatches cannot load the new cleanup action",
+    "body": "A workflow_dispatch can request a commit on main from before this PR. Checkout switches the workspace to that commit, which does not contain .github/actions/drop-checkout-credentials, so the local action fails to load before either platform builds. The dispatch explicitly accepts historical main commits; previously the cleanup was inline in the running workflow.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": ".github/actions/eas-local-build/action.yml",
+    "line": 156,
+    "title": "Android previews now require a previously optional Google services file",
+    "body": "If the preview EAS environment has no T3CODE_ANDROID_GOOGLE_SERVICES_FILE, both same-repository and fork Android preview builds now fail before building. Previously both preview paths exported it only when present, and app.config.ts also treats it as optional. The new requirement was copied from production but applies to every Android environment.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": ".github/actions/record-build-tag/action.yml",
+    "line": 34,
+    "title": "A failed remote lookup bypasses the tag retry loop",
+    "body": "If git ls-remote encounters a transient GitHub or network error after a build has been submitted, bash's pipefail and errexit cause the assignment to fail and the action to exit immediately. None of the three attempts or their delays is reached, so the submitted build is left unrecorded and a later reconciliation can build and submit it again.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": ".github/actions/record-build-tag/action.yml",
+    "line": 47,
+    "title": "Replacing an iOS preview record can overwrite a newer record",
+    "body": "If another actor updates an expired iOS preview tag while this job is building, the action reads that newer tag immediately before pushing and uses it as its lease, then replaces it with this job's record. Previously the lease used the tag observed before the build, so a concurrent update caused the push to fail instead of silently overwriting the newer install link. The per-fingerprint workflow concurrency does not protect against an external tag writer.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

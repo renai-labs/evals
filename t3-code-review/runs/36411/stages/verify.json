@@ -1,0 +1,110 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Only a short window between the run ending and the finalizer writing the result. After that, readTask's `task.result !== null` branch reports the terminal status. Original tasks (delegatedTaskProgress) also count background work without checking cancellation, so this matches existing behavior."
+  },
+  {
+    "candidate": 1,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Deliberate. Comment at Orchestrator.ts:781: \"Provider wakes can start follow-up work; monitor updates only report progress.\" delegatedTaskProgress also leaves monitor runs out of the result for original tasks."
+  },
+  {
+    "candidate": 2,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Deliberate and matches original tasks. The new comment says \"A wake continues the latest follow-up while it is open, as it continues the original task\". While an original task is open, any non-monitor notification run counts toward it (`if (original === undefined || original.result === null) return;`)."
+  },
+  {
+    "candidate": 3,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "ProviderContinuationService.ts:251 always sets a notification: `notification: request.notification ?? { source: { kind: \"background_task\" }, outcome: \"updated\", ... }`. So mayStartSubagentFollowup lets the wake through and the new attribution applies."
+  },
+  {
+    "candidate": 4,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Performance only. One runs read per notification dispatch that starts a new attempt on a subagent child. Not per event, not unbounded, not a hot path. The same function already reads all of the parent's runs."
+  },
+  {
+    "candidate": 5,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The new comment states the rule as 'A wake continues the latest follow-up while it is open', and the lookup implements exactly that. In the scenario, A still settles with its interim reply and the wake opens its own task, which is what happened on main (A closed with the interim reply and the wake created a new task). The PR's own comment ('A cancelled task does not wait for the background work its cancel is stopping') also suggests cancelling B stops the child's background work, so A's awaited wake may never arrive. The change does not make this worse than before."
+  },
+  {
+    "candidate": 6,
+    "verdict": "refuted",
+    "same_as": 5,
+    "reason": "Same scenario and lookup as candidate 5: the latest tagged run is B's, which is cancelled, so the wake opens a new task, matching the stated 'latest follow-up while it is open' rule and pre-PR behavior."
+  },
+  {
+    "candidate": 7,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Deliberate: '// A wake continues the latest follow-up while it is open, as it continues the original task.' The original task's delegatedTaskProgress likewise counts every untagged non-monitor wake run on the child thread as its work and result, whatever caused the wake. The follow-up now mirrors that on purpose."
+  },
+  {
+    "candidate": 8,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Monitor-completion wakes are deliberately treated as finished work that starts or continues a follow-up. mayStartSubagentFollowup only excludes `command.notification.source.kind !== \"monitor\" || command.notification.outcome !== \"updated\"`, and the existing test says 'A monitor that ends is finished work too; only its per-line updates are progress', with the monitor wake's reply as the follow-up's result. Giving that wake to an open follow-up applies the same rule; an unrelated wake being absorbed is the deliberate design discussed in candidate 7."
+  },
+  {
+    "candidate": 9,
+    "verdict": "plausible",
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 9516,
+    "title": "A queue-held follow-up counts as open and can settle with a wake's reply before its own prompt runs",
+    "body": "openFollowup checks only `task.cancelledRunId === undefined && task.result === null`, so a follow-up whose only run is queued with queueHeld (task status 'idle', for example after a stop held the queue) absorbs a notification run: `payload: { ...run, delegatedTaskId: openFollowup.id }`. delegatedTaskResultRun drops held runs from `awaited` (`!(run.status === \"queued\" && run.queueHeld === true)`), so the wake run becomes the task's result run. When that run completes, finalizeAppOwnedSubagentTask settles the follow-up with the wake's reply and wakes the parent. Later, when the held run executes, finalizeAppOwnedSubagent skips the task because a subagent_result transfer already exists, so the follow-up's real answer is never delivered as its result. Before this PR the wake created its own task. The trigger needs the wake run to start while the follow-up's run stays held, which only the wakeSkipsHold path allows: a provider wake arriving after a stop is requested but before it reaches the active run.",
+    "reason": "The mechanism is real and new in this PR, but triggering it needs the narrow wakeSkipsHold timing (a provider wake slipping past a stop-held queue). A test that holds the follow-up's run, dispatches a provider wake while a run is active, and completes the wake would confirm it."
+  },
+  {
+    "candidate": 10,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Pre-existing race. The original task uses the same roster-based hold (`progress.state !== \"result_available\"` via delegatedTaskProgress, which reads providerThreads.pendingBackgroundTasks), so an empty roster committed before the wake closes the original task with its interim reply too. Before this PR a follow-up closed with the interim reply as soon as its run completed, so in this ordering the outcome is the same as before and the PR does not make it worse."
+  },
+  {
+    "candidate": 11,
+    "verdict": "refuted",
+    "same_as": 10,
+    "reason": "Same empty-roster-before-wake ordering as candidate 10. The race is pre-existing and shared with the original task's hold; the PR does not make it worse."
+  },
+  {
+    "candidate": 12,
+    "verdict": "refuted",
+    "same_as": 10,
+    "reason": "Same empty-roster-before-wake ordering as candidate 10."
+  },
+  {
+    "candidate": 13,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Pre-existing behavior, the same as for the original task. A child or parent Stop never sets cancelledRunId; only cancelDelegatedTask does (`? { ...task, cancelledRunId: cancelledRun.id, updatedAt: now }`). cancelIdleOrphans and dispatchSubagentStop skip the original task and tagged follow-ups alike (`child.runs.some((run) => run.delegatedTaskId === task.id)`). So an original task held by background work also settles 'completed' with its interim reply when the child is stopped, and before this PR the follow-up already had that result once its run completed."
+  },
+  {
+    "candidate": 14,
+    "verdict": "confirmed",
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 15831,
+    "title": "task_cancel on a follow-up held by awaited background work settles it as completed and wakes the parent",
+    "body": "Trigger: a follow-up's run has completed with an interim reply, and the PR now keeps the task 'running' because the child's awaited background command is still running. The parent cancels the task (cancelDelegatedTask). For a follow-up, `unsettled` is computed only from the run's status: `: delegatedTaskTerminalStatus(runOutcome(followUpRun)) === null;`. The run is completed, so `unsettled` is false and no cancelledRunId is written. The new exception at line 14154 (`options.task.cancelledRunId === undefined ? childControls : { subagents: childControls.subagents, providerThreads: [] }`) therefore never applies. When the stop clears the background roster, delegatedTaskAwaitsWork returns false and finalizeAppOwnedSubagentTask settles the task as 'completed' with the interim text (no `cancelled && terminalStatus === \"completed\"` → 'interrupted' rewrite), and planDelegatedCompletionDelivery can wake the parent. The original task in the same state is correctly marked cancelled because its check counts background work (`progressAfterTurn(child).state !== \"result_available\"`). Before this PR the follow-up was already closed in this state and could not be cancelled, so the PR makes this newly reachable. Fix: make the follow-up's check also count awaited work, e.g. `|| delegatedTaskAwaitsWork(followUpRuns, child)`.",
+    "reason": "The follow-up's cancel check ignores the background work the PR now holds the task open for, so the cancel is lost and the task settles as completed."
+  },
+  {
+    "candidate": 15,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Not new: the original task's delegatedTaskProgress (subagentProjection.ts:298-301) checks only `projection.providerThreads.some((thread) => backgroundWorkHoldsCompletion(...))` and has the same roster-before-wake race. If the roster clears first, the follow-up closes with its interim reply and the wake creates a new task through followUpOwnerRun, which is exactly what happened to every follow-up before this PR. The change only improves the case where the wake arrives first."
+  },
+  {
+    "candidate": 16,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Deliberate, mirrors the original task: the doc comment says 'or the child still awaits background work, as the original task waits on both', and delegatedTaskProgress applies the same thread-wide, unscoped backgroundWorkHoldsCompletion check. Holding on subagent/background_task kinds without `awaited` is shared policy ('Commands and monitors ... hold only when the agent marks them awaited'). The example also fails: child runs are queued one after another, so A finalizes before B's run starts."
+  }
+]

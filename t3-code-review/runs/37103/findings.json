@@ -1,0 +1,75 @@
+[
+  {
+    "file": "apps/web/src/components/terminal/terminalInputWriter.ts",
+    "line": 42,
+    "title": "A first chunk that never reached the PTY still arms paste recovery, which later sends a lone ESC[201~",
+    "body": "The drawer's send callback returns \"not-dispatched\" only for its own local checks. Every RPC failure becomes `return false;`, including EnvironmentRpcUnavailableError, which `currentSession()` raises immediately while the socket is down. In that case nothing reached the PTY. The writer still runs `if (result !== \"not-dispatched\") opened = bracketed;`, and the finally block sets `closeInterruptedPaste = recover`. After a reconnect with the same PID, `terminalBufferStateFromSnapshot` keeps `current.pty`, so recovery gets past `if (current.pty !== session.pty) return true;` and sends `writeInputChunk(\"\\x1b[201~\")`. The program receives an end-of-paste marker without a matching ESC[200~, which shows up as garbage input in readline, zsh or raw-mode programs. Failures that are known to be undelivered (the RPC was never available) should be treated as \"not-dispatched\".",
+    "sources": [
+      0
+    ]
+  },
+  {
+    "file": "apps/web/src/components/terminal/terminalInputWriter.ts",
+    "line": 88,
+    "title": "Filling the 8-write window makes all later input go one write per round trip until the backlog drains",
+    "body": "Immediate dispatch requires `pending === null`. With 8 single-chunk writes outstanding, the ninth runs `const previous = pending ?? (immediate.size > 0 ? Promise.allSettled(immediate) : null); const current = previous === null ? run() : previous.then(run, run); pending = current;`. Every later keystroke then sees `pending !== null` and chains behind it, so input goes out one write per round trip until the whole chain is drained. Key repeat (about 30/s) or a short RPC stall on a 250 ms remote link fills the window. Sustained input then drains at about 4 writes/s, and the lag grows without bound. Before this PR, every write was dispatched immediately.",
+    "sources": [
+      1
+    ]
+  },
+  {
+    "file": "apps/web/src/components/terminal/terminalInputWriter.ts",
+    "line": 89,
+    "title": "A write that never settles blocks input to a replacement shell or a remounted view",
+    "body": "There is one writer per [environmentId, threadId, terminalId], and later input chains with `previous.then(run, run)`. The lifecycle checks in `send` run only after the previous promise settles. If a split-paste chunk RPC never resolves (for example, the client RPC stays pending on a dropped socket), input for a restarted shell or a remounted view waits behind it forever. Nothing bounds the wait, and a lifecycle change does not abandon the queue.",
+    "sources": [
+      2
+    ]
+  },
+  {
+    "file": "apps/web/src/components/ThreadTerminalDrawer.tsx",
+    "line": 938,
+    "title": "The writer key leaves out launch identity, so a failed recovery from one session blocks input to another",
+    "body": "`terminalInputWriter(JSON.stringify([environmentId, threadId, terminalId]), () => appAtomRegistry.mount(terminalSessionAtom))` leaves out cwd, worktreePath and env, which the session atom family key includes. It returns an existing writer without calling `retain`, so the writer keeps only the first view's atom mounted, and its `recover` closure reads that view's session.\n\nSymptom 1: a split bracketed paste is interrupted, for example because the program exits mid-paste. Recovery then returns false through `if (current.pty === null) return false;` or `writableSessionGeneration(...) === null` against the exited session. The drawer closes the terminal, and `nextTerminalId` reuses `term-1`. The writer is never idle while `closeInterruptedPaste !== null`, so it survives. The new terminal, with the same id but a different launch key, gets a fresh atom, yet every input first runs `if (closeInterruptedPaste !== null && !(await closePaste())) { interrupted(); return; }` against the old session. Every keystroke is dropped with \"Terminal paste interrupted\".\n\nSymptom 2 (terminalInputWriter.ts:104): a view with a different launch key reuses a busy writer, its bracketed paste is interrupted, recovery fails, and the view unmounts. Its `recover` then calls `appAtomRegistry.get(terminalSessionAtom)` on an atom nothing keeps mounted. That rebuilds the projection with `pty: null`, recovery returns false, and later input stays blocked.\n\nOne fix covers both: key the writer by the full session identity, or drop the recovery obligation once its session no longer exists.",
+    "sources": [
+      3,
+      6
+    ]
+  },
+  {
+    "file": "apps/web/src/components/terminal/terminalInputWriter.ts",
+    "line": 64,
+    "title": "A blocked paste recovery keeps a closed viewport's attach, and its PTY viewer grid, alive",
+    "body": "`terminalInputWriter` mounts the view's `terminalSessionAtom` and releases it only from `onIdle`. That needs `if (pending === null && immediate.size === 0 && closeInterruptedPaste === null) onIdle();`. The session atom depends on `terminalEnvironment.attach`, and on the server each attach is a viewer whose grid feeds `sharedViewerGrid`, the smallest grid across all viewers. Trigger: in a large bracketed paste, a later chunk fails and the closing `\\x1b[201~` also fails (for example while offline), then the user closes the terminal. The attach subscription stays alive until a later input recovers or the page reloads, and other devices stay limited to the closed viewport's size. Before this PR, unmounting released the attach.",
+    "sources": [
+      4
+    ]
+  },
+  {
+    "file": "apps/web/src/components/ThreadTerminalDrawer.tsx",
+    "line": 953,
+    "title": "Keystrokes queued behind a split paste are dropped without notice after a reconnect snapshot",
+    "body": "A `snapshot` event after a reconnect bumps `lifecycleVersion` and `output.generation` (the reattach branch in terminalSession.ts). Keys typed while a split paste waits for acknowledgements are queued behind `pending` and run after the snapshot. The check `currentSession.lifecycleVersion !== lifecycleVersion || writableSessionGeneration(...) !== generation` returns \"not-dispatched\". In the writer, `if (chunks.length > 1) interrupted();` skips the notice for single-chunk writes, so the keys disappear with no message.",
+    "sources": [
+      5
+    ]
+  },
+  {
+    "file": "apps/web/src/state/terminalSessions.ts",
+    "line": 187,
+    "title": "Re-attaching to the same process can replace the pty identity, so the interrupted-paste close is skipped",
+    "body": "Trigger 1: the session-state fetch fails during a reconnect. `sessionHasScope` returns false for a Failure, so neither attach nor observe is read, the attach atom (idleTtlMs: 0) is dropped, and `buffer.pty` is null. That leaves `canOperate: buffer.pty === null ? (previous?.canOperate ?? canOperate) : canOperate` at true. Trigger 2: `followStream` switches to a new registry entry, which restarts `Stream.scan(nextTerminalAttachSeedState, ...)`. In both cases the re-attach snapshot for the same pid builds a new `{pid}` object, because the seed has pty null. So `newProcess = previous?.canOperate === canOperate && previous?.source !== null && previous?.source !== buffer.pty` is true, and the identity becomes `buffer.pty`. Recovery in ThreadTerminalDrawer then returns early at `if (current.pty !== session.pty) return true;` and never sends ESC[201~. The program, still running, stays in bracketed-paste mode and treats the user's later typing as paste content.",
+    "sources": [
+      7
+    ]
+  },
+  {
+    "file": "scripts/scenarios/terminal-large-paste-reaches-program.e2e.ts",
+    "line": 87,
+    "title": "The scenario may paste before the browser terminal has turned on bracketed-paste mode",
+    "body": "The probe runs `process.stdout.write(\"\\x1b[?2004h\"); writeFileSync(new URL(\"ready\", ...))`, and the scenario dispatches the paste as soon as `read(\"ready\")` returns \"ready\". Nothing waits for the mode sequence to travel over the WebSocket and be processed by the Ghostty surface. A paste sent in that gap goes through without bracket markers, the probe never sees ESC[201~, and the exact-byte comparison fails intermittently.",
+    "sources": [
+      8
+    ]
+  }
+]

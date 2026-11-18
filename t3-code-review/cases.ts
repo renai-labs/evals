@@ -20,6 +20,10 @@ export type Round = { commit: string; startedAt: string; completedAt: string }
 
 export type ReviewCase = {
   pr: number
+  /** The draw the case came from, 1 or 2. Each batch is a separate random draw with select.ts. */
+  batch: number
+  /** The cutoff of the history notes the agent reads for this case. See history.ts. */
+  historyCutoff: string
   title: string
   /** The pull request description as first posted. */
   description: string
@@ -58,6 +62,8 @@ for (const [index, each] of loaded.cases.entries()) {
   const invalid = (field: string): never => { throw new Error(`cases.json: cases[${index}].${field} is missing or invalid`) }
   if (!record(each)) invalid("case")
   if (!count(each.pr) || each.pr === 0) invalid("pr")
+  if (!count(each.batch) || each.batch === 0) invalid("batch")
+  if (typeof each.historyCutoff !== "string" || !Number.isFinite(Date.parse(each.historyCutoff))) invalid("historyCutoff")
   for (const field of ["title", "description", "snapshot", "base", "snapshotPushedAt"])
     if (typeof each[field] !== "string" || (field !== "description" && !each[field])) invalid(field)
   if (!Number.isFinite(Date.parse(each.snapshotPushedAt as string))) invalid("snapshotPushedAt")

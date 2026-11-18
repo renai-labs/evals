@@ -1,0 +1,34 @@
+[
+  {
+    "file": "apps/desktop/src/preview/DesktopBrowserHost.ts",
+    "line": 566,
+    "title": "Drawn flag outlives the capture's painting request, so a back-to-back screenshot is sent while the client has already reverted to scale()",
+    "body": "drawnTabs is only cleared when the client reports drawn=false; the host never clears it when painting goes inactive (syncPainting publishing active=false). Sequence: screenshot 1 completes -> host publishes painting false -> Manager updates tab.capturing -> renderer releases backgroundActivity -> HostedBrowserWebview re-renders with resolveBrowserViewportTransform(scale, false) = scale() and paints it -> only afterwards the passive-effect cleanup enqueues setCaptureDrawn(false) through withDesktopTab and IPC. If the agent's next Page.captureScreenshot reaches the host in that window (common: snapshot after each action), paintUntilAnswered sees drawnTabs.has(key) and sends synchronously, while the guest is drawn (or about to be redrawn) at the low-resolution scale() raster; the client then flips back to matrix3d on painting=true, but the capture already raced it, yielding the blurred image this PR fixes. The acknowledgement should be scoped to the painting episode (clear drawnTabs when painting turns false / tie the ack to the request) rather than relying on a later client report.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/browser/HostedBrowserWebview.tsx",
+    "line": 314,
+    "title": "Two embedder animation frames do not prove the out-of-process guest has re-rastered at full detail",
+    "body": "The drawn report is computed from what the embedder requested (style committed + two rAFs in the host renderer), not from what the guest produced. The guest webview is a separate renderer process; the new compositing scale reaches it via browser-process IPC and it re-rasters on its own schedule. The host then sends Page.captureScreenshot immediately on the drawn report, so on a busy guest (heavy page, slow raster) the capture can still copy the previous low-resolution raster. The PR's own experiment showed a style change landing 60ms late still produces a blurred capture, and it did not verify that two embedder frames are sufficient for the guest frame in the real app.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/browser/HostedBrowserWebview.tsx",
+    "line": 309,
+    "title": "Picture-in-picture keeps the guest at full raster resolution permanently, even with no capture pending",
+    "body": "fullDetail includes pictureInPicture, so while the mini player (scale ~0.25) is open the guest is always rastered at scale 1, about 16x the pixels of what is shown, for as long as PiP stays open, even when nothing is capturing. Captures already flip to full detail via backgroundActivity (capturing/screencast painting), so PiP does not need it for correctness. This raises GPU/raster cost on a surface users leave open all day, contrary to the repo's performance priority.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/desktop/src/preview/DesktopBrowserHost.test.ts",
+    "line": 22,
+    "title": "All existing screenshot tests now bypass the new draw wait, leaving its interactions with navigation, release, detach and queuing untested",
+    "body": "makeDrawnHost pre-marks tab-1 as drawn and replaces DesktopBrowserHost.make in every existing test, so the tests for navigation superseding a screenshot, released relays, detached sessions, queued screenshots, focus holds and painting all run only on the synchronous fast path. The new whenDrawn path (screenshot held up to 1s while capturing/painting/focus holds are active, then a stale recheck) is covered by a single happy-path test. Regressions such as a navigation or relay release during the wait leaking painting/focus state or sending a superseded capture would not be caught.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

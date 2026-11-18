@@ -1,0 +1,39 @@
+[
+  {
+    "file": "apps/web/src/components/settings/ProviderInstanceCard.tsx",
+    "line": 731,
+    "title": "Merged echo of repeated snapshots retires only the first match, so a later external change looks like an echo",
+    "body": "Trigger: save snapshots A, B, A. All three reply with storedAtReply = O, and the config stream merges them into one A. `const echoed = saves.findIndex((entry) => entry.key === storedKey);` retires only the first A. Then `echoed >= 0 || entry.storedAtReply === storedKey` keeps the acknowledged B and A as [B, A]. If another client then sets the list to B, findIndex treats the stale B as an echo and keeps the stale A again. `const current = saves.at(-1)?.models ?? stored;` stays A while the server stores B. The card shows A, and the next custom-model edit writes A over the external B.",
+    "sources": [
+      0
+    ]
+  },
+  {
+    "file": "apps/web/src/components/settings/ProviderInstanceCard.tsx",
+    "line": 763,
+    "title": "Delayed reply records an unmatched external list as storedAtReply, pinning the overwritten save as current",
+    "body": "Trigger: save S1/A is in flight. The server commits it, then another client writes X/E. Because echoes can be merged, this card's stored list goes straight to X without A's echo, before A's reply. pendingCustomModelSaves finds no match (echoed = -1) and keeps the save because `entry.storedAtReply === undefined ? [entry]`. When the reply arrives, settle runs `saved ? [{ ...entry, storedAtReply: storedKey }]` with storedKey = X, which is the list already shown. Reconciliation only runs on a later stored-key change, and the `entry.storedAtReply === storedKey` check keeps the save alive anyway, so it never retires. `const current = saves.at(-1)?.models ?? stored;` keeps showing A instead of X, and the next model edit builds on A and overwrites the external change. The external-refresh tests always deliver the matching echo first, so they miss this order.",
+    "sources": [
+      1,
+      4
+    ]
+  },
+  {
+    "file": "apps/web/src/components/settings/ProviderInstanceCard.tsx",
+    "line": 754,
+    "title": "Reconciliation runs only on a stored-key change, so an echo and a revert in the same render leave a replied save stuck",
+    "body": "Reconciliation runs only when the key differs between renders: `if (previousStoredKey !== storedKey) { ... setSaves((list) => pendingCustomModelSaves(list, storedKey)); }`. Save S1 (K1) replies while stored is K0, so its storedAtReply = K0. Its echo K1 can then land in the same render as a revert to K0, from another device or from another field write on this card that resends the old instance.config. In that case storedKey stays K0 and S1 never retires. `const current = saves.at(-1)?.models ?? stored;` shows K1 while the server holds K0, and the next custom-model edit writes K1 back. The same gap leaves S1 (K1) and S2 (K0) queued after a merged K1->K0 update. A later external change to K1 then leaves S2's stale list as current.",
+    "sources": [
+      2
+    ]
+  },
+  {
+    "file": "apps/web/src/components/settings/ProviderInstanceCard.tsx",
+    "line": 759,
+    "title": "A queued later save still persists an earlier failed custom-model edit",
+    "body": "Edit and save model A, then edit and save model B before A replies. B is built from `const current = saves.at(-1)?.models ?? stored;`, which includes A's pending edit. Config commands run with `mode: \"serial\"`, so B's fixed payload is sent after A finishes. If A fails, persistInstance shows a 'Could not update provider instance' toast and settle drops A, but B's request still writes A's edit to the server. A's editor is not kept open for retry either, because editing B replaces editingSlug.",
+    "sources": [
+      3
+    ]
+  }
+]

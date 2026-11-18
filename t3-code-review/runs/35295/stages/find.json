@@ -1,0 +1,138 @@
+[
+  {
+    "file": "packages/source-control-azure-devops/src/server/AzureDevOpsPullRequestProvider.ts",
+    "line": 504,
+    "title": "A missing blob makes both file sides fall back",
+    "body": "When only one side is absent from the archive, fromBlobs returns null and readTexts invokes the per-file API for both sides, discarding the side that was successfully fetched. A PR with many files where only one side needs fallback can therefore still exceed the client timeout. The new test confirms the behavior by expecting both base:b.ts and head:b.ts reads, despite the batch containing the head.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "packages/source-control-azure-devops/src/server/AzureDevOpsPullRequestProvider.ts",
+    "line": 528,
+    "title": "A processing batch can cross the blob-batch boundary",
+    "body": "batchWidth() can return up to four even when fewer than four files remain before blobsUntil. If a prior variable-width batch leaves index at, for example, 99, the processing batch includes files 100 onward without fetching their blob IDs; those files fall back to per-file subprocesses instead. The next blob batch starts only after those files have already been processed. The added boundary test uses uniform widths that land exactly on 100 and misses this case.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "packages/source-control-azure-devops/src/server/azureDevOpsBlobZip.ts",
+    "line": 62,
+    "title": "The archive limit does not bound decompressed batch memory",
+    "body": "A valid archive under 64 MiB can contain 200 highly compressible blobs just under 4 MiB each. readBlobZip synchronously inflates and retains all of them, potentially allocating nearly 800 MiB for one request before converting them to strings; concurrent requests can multiply that and stall or exhaust the server. Previously only a few file sides were in flight at once, and most of these large files will ultimately be rejected by the 512 KiB diff limit.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "packages/source-control-azure-devops/src/server/AzureDevOpsPullRequestProvider.test.ts",
+    "line": 256,
+    "title": "Blob mock accepts IDs that the real reader always drops",
+    "body": "The new provider tests use IDs such as A.TS-OLD and f0.ts-new, and their mock returns content for them. The real readBlobs filters every ID that is not 40 hexadecimal characters, so these fixtures cannot exercise the real batch path and would fall back instead. In particular, the tests can pass while the provider and CLI disagree on which IDs are usable.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "packages/source-control-azure-devops/src/server/azureDevOpsBlobZip.ts",
+    "line": 64,
+    "title": "Bound the total inflated batch, not only each entry",
+    "body": "A PR with many highly compressible large files can produce an archive well below 64 MiB while its 200 requested blob sides inflate to hundreds of MiB. readBlobZip synchronously inflates and retains every entry before any slice budget is applied; readBlobs then also decodes them into strings. This can block the server event loop or exhaust memory even when the first file would fill the diff page. The 4 MiB per-entry and 64 MiB compressed-archive limits do not bound the total inflated data.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/source-control-azure-devops/src/server/AzureDevOpsPullRequestCli.ts",
+    "line": 674,
+    "title": "Apply the archive limit while downloading",
+    "body": "The 64 MiB check happens only after az has finished writing the entire archive. A batch containing large or incompressible blobs can therefore download and write gigabytes to the server's temporary filesystem before being rejected and retried through per-file reads. This can fill the disk or exceed the client timeout despite the advertised archive limit.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/source-control-azure-devops/src/server/AzureDevOpsPullRequestProvider.ts",
+    "line": 504,
+    "title": "Reuse the available side when only one blob is missing",
+    "body": "If one side of a changed file is absent from the zip or needs Azure's encoding conversion, fromBlobs returns null and readTexts launches per-file reads for both sides, even when the other side was successfully batched. A PR with many files changing from UTF-8 to UTF-16, for example, still incurs two az processes per file and can hit the original timeout. The new test explicitly expects both reads for this case, contrary to the per-side fallback described by the PR.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/source-control-azure-devops/src/server/AzureDevOpsPullRequestProvider.ts",
+    "line": 528,
+    "title": "Keep a file-read batch inside the prefetched blob range",
+    "body": "batchWidth can vary with the slice budgets, so index need not land exactly on blobsUntil. If a read batch starts before the 100-file boundary and extends past it, those later files are not in the current blob map and fall back to two per-file az reads each; the next blob batch starts only after they have already been consumed. The added boundary test uses uniform header-only files, making the width divide 100 and missing this case.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/source-control-azure-devops/src/server/azureDevOpsBlobZip.ts",
+    "line": 65,
+    "title": "Bound the total inflated batch size, not just each entry",
+    "body": "A batch can contain 200 distinct blobs, each just under the 4 MiB entry limit. Highly compressible files can keep the ZIP below 64 MiB while this synchronous loop inflates and retains nearly 800 MiB, before blobContent creates the decoded strings. A PR containing large generated text files can therefore block the server event loop or exhaust its memory even though the diff renderer would truncate these files at 512 KiB.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/source-control-azure-devops/src/server/AzureDevOpsPullRequestCli.ts",
+    "line": 674,
+    "title": "Enforce the archive limit while downloading",
+    "body": "The 64 MiB limit is checked only after az has finished writing the entire ZIP to disk. A batch containing large or incompressible blobs can therefore write gigabytes into the temporary directory before being rejected, potentially filling the disk or timing out before the fallback starts. The per-file output limit does not constrain this output because az writes it directly to --out-file.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/source-control-azure-devops/src/server/AzureDevOpsPullRequestProvider.ts",
+    "line": 528,
+    "title": "Do not read past the current blob batch",
+    "body": "batchWidth can be 1, 2, 3, or 4 as the slice budgets change, but the file batch is not capped at blobsUntil. If a batch starts at index 99 with width 4, files 100–102 are not in the fetched blob map and unnecessarily fall back to two az processes each; the next blob batch then starts at 103. This can recur on large pages and defeats the promised one-batch read for those boundary files.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/source-control-azure-devops/src/server/AzureDevOpsPullRequestProvider.ts",
+    "line": 504,
+    "title": "Fallback only for the missing blob side",
+    "body": "When only one side is absent from the ZIP, fromBlobs discards the side that was successfully fetched and readTexts invokes az for both sides. For example, an edit from UTF-16 to UTF-8 causes two per-file calls rather than the one needed for the UTF-16 side; the new test explicitly expects both calls. A page of such files can again exceed the client timeout despite having successfully batched half of its contents.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/source-control-azure-devops/src/server/AzureDevOpsPullRequestCli.ts",
+    "line": 674,
+    "title": "The archive limit is enforced only after the entire download",
+    "body": "If a batch includes large binary blobs, az downloads the complete ZIP to disk before its size is checked. A batch containing gigabytes of poorly compressible files can fill temporary storage or hit the 30-second az timeout before the 64 MiB limit triggers; fallback then adds the per-file reads. This can bring back the Code tab timeout the change is intended to avoid.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "packages/source-control-azure-devops/src/server/azureDevOpsBlobZip.ts",
+    "line": 62,
+    "title": "Per-entry limits do not bound aggregate inflation or synchronous work",
+    "body": "A ZIP smaller than 64 MiB can contain up to 200 highly compressible blobs just under 4 MiB each. The parser synchronously inflates and retains all of them before the provider can process even the first file, potentially allocating roughly 800 MiB and blocking the server event loop. The page may need only a few of those files before its diff budget closes.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "packages/source-control-azure-devops/src/server/AzureDevOpsPullRequestProvider.ts",
+    "line": 253,
+    "title": "Change-list cache assumes the comparison base cannot change",
+    "body": "The cached value is keyed only by working directory, PR number and source iteration ID, but the API's default comparison is against the common commit of the source and target branches. If the PR is retargeted or the target branch advances so that the common commit changes without a new source push, the same iteration can have a different comparison. Subsequent fresh Code-tab loads, changed-file counts and viewed-file revisions can continue using the old list for the lifetime of the cache. The iteration-changes API documentation identifies the common commit as the default comparison base.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "packages/source-control-azure-devops/src/server/AzureDevOpsPullRequestProvider.ts",
+    "line": 528,
+    "title": "A file batch can cross the end of the blob batch",
+    "body": "When the current index is just below blobsUntil and batchWidth() is greater than the remaining number of prefetched files, changes.slice includes files whose IDs were not requested. Those files unnecessarily take two per-file az reads before the next blob batch starts. Variable batch widths make this possible even though 100 is divisible by the maximum width.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "packages/source-control-azure-devops/src/server/AzureDevOpsPullRequestProvider.ts",
+    "line": 504,
+    "title": "One missing side discards the successfully fetched side",
+    "body": "When only one side of a changed file is missing from the ZIP, for example because its old version is UTF-16 while its new version is UTF-8, fromBlobs returns null and readTexts launches per-file reads for both sides. A page of such files still needs two az processes per file despite already having half the contents, so it can retain the original timeout behavior. The new provider test explicitly expects both reads for this case.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

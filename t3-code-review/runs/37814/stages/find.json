@@ -1,0 +1,234 @@
+[
+  {
+    "file": "apps/mobile/src/features/settings/components/SourceControlSignInSection.tsx",
+    "line": 85,
+    "title": "Refresh provider discovery after app sign-in or sign-out",
+    "body": "After a successful GitHub app sign-in, the settings record can update, but neither the wait command nor this handler refreshes the mounted source-control discovery query. The provider page and list can therefore continue to report the old authentication status and status dot. Sign-out has the same problem. Token saves explicitly call discovery.refresh, but these paths do not.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "packages/issue-tracker-linear/src/server/LinearIssueTracker.ts",
+    "line": 408,
+    "title": "Combine the assigned-to-me and explicit assignee filters",
+    "body": "When the involvement filter is 'assigned' and the user also selects an assignee, the later assignee property overwrites the viewer constraint from involvementFilter. Selecting another person consequently returns that person's issues despite 'assigned to me' still being active, rather than returning the intersection.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "packages/issue-tracker-linear/src/server/LinearIssueTracker.ts",
+    "line": 529,
+    "title": "Verify that a reaction's comment belongs to the authorized issue",
+    "body": "A caller can supply the key of an issue in the project's bound team together with the comment ID of an issue in another team. requireTeamIssue verifies only the first issue; the reaction mutation then operates directly on the unrelated comment ID. This bypasses the service's restriction that writes stay within the project's bound scope.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "packages/issue-tracker-linear/src/server/LinearApi.graphql",
+    "line": 87,
+    "title": "Paginate the teams available for project binding",
+    "body": "A Linear workspace with more than 250 teams only returns the first page here, and viewer discards pagination information. Teams beyond that page never appear in either settings client's team picker, so their projects cannot be bound to those teams.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/mobile/src/features/issues/IssueRouteScreen.tsx",
+    "line": 199,
+    "title": "Display Linear actor names instead of internal IDs",
+    "body": "Linear maps an actor's login to its opaque user ID and puts the human-readable name in actor.name. The mobile issue page displays login for authors, assignees, comments and events, so Linear users see UUIDs rather than people's names.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "packages/issue-tracker-linear/src/server/LinearIssueTracker.ts",
+    "line": 394,
+    "title": "Respect the team prefix in identifier searches",
+    "body": "Searching for an identifier such as OPS-12 while viewing an ENG team strips the OPS prefix and adds a number-equals-12 filter within ENG. This can return ENG-12 as a match for OPS-12, even though it is a different issue.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/mobile/src/features/settings/components/IssueTrackerSection.tsx",
+    "line": 228,
+    "title": "Selecting Not bound can remove another tracker's binding",
+    "body": "If a project is bound to a different standalone tracker, this row displays Not bound, but selecting that menu item still calls change with an empty scope and sends binding: null. The server then removes the project's existing binding, despite the comment saying the other tracker's binding is kept. This requires a server with more than one standalone tracker.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/mobile/src/features/issues/IssueCommentComposer.tsx",
+    "line": 87,
+    "title": "A pending paste can be omitted from a posted comment",
+    "body": "On iOS, if a paste has reached the native editor but its event has not reached JavaScript when Send is tapped, flushPendingInput deliberately does not read past that pending paste. This composer nevertheless immediately submits latestDraft, so it can post the pre-paste text and leave the pasted content arriving afterward. The thread composer has additional pending-paste submission guards for this case.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/mobile/src/features/issues/IssueCommentComposer.tsx",
+    "line": 85,
+    "title": "Two quick sends can post the same comment twice",
+    "body": "Two taps before the asynchronous flush and posting state update complete both pass canSend and enter onSubmit with the same draft. There is no synchronous in-flight guard before the await, unlike the thread composer, so both requests can create a comment.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/mobile/src/features/issues/IssueCommentComposer.tsx",
+    "line": 165,
+    "title": "Pasting copied T3 context into a comment silently drops it",
+    "body": "The issue composer uses ComposerEditor without a draftKey. ComposerEditor installs its context-paste handler regardless, but that handler immediately returns when draftKey is absent. Consequently, pasting a copied T3 context fragment into an issue comment does not insert its text or import its context.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/mobile/src/features/settings/components/IssueTrackerSection.tsx",
+    "line": 217,
+    "title": "Android project menus remain active when the row is disabled",
+    "body": "On Android, Menu wraps its child in an independent Pressable and renders the child with pointerEvents=\"none\". Setting disabled on SettingsRow therefore does not disable the menu. A read-only user can still open it and attempt a binding change; more importantly, a user can submit another change while a previous binding is pending despite the intended lock. The server permission guard still rejects unauthorized writes.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/mobile/src/features/settings/components/IssueTrackerSection.tsx",
+    "line": 228,
+    "title": "Selecting Not bound can clear a different tracker's binding",
+    "body": "If a project is bound to another standalone tracker, this page displays it as Not bound. Selecting that already-selected menu item nevertheless calls change with an empty scope, and the server's null binding removes the project's actual binding, including the other tracker's. The comment above the row says that binding should be kept.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/issue/IssueService.ts",
+    "line": 408,
+    "title": "Newest issue sorting is overwritten by updated-time sorting",
+    "body": "When the user selects Newest, the service passes sort=\"created\" to each tracker but then unconditionally sorts the returned entries by updatedAt. An older issue updated recently appears ahead of a newer one, and the client merge in packages/client-runtime/src/state/issues.ts also sorts by updatedAt. Pagination can therefore show an order inconsistent with the selected sort.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/issue/IssueService.ts",
+    "line": 620,
+    "title": "Linear issue URLs returned by the tools cannot be resolved",
+    "body": "For a project bound to Linear, list_issues returns Linear issue URLs, and the issue tools explicitly prefer URLs as targets. resolveUrl only consults sourceControlDefinitions.parseIssueUrl, which registers git-host parsers but no Linear parser, so passing a returned Linear URL to read_issue, comment_on_issue, or link_issue fails as an unrecognised URL.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/mcp/toolkits/issues/handlers.ts",
+    "line": 113,
+    "title": "Key-only issue tools cannot target the git host when Linear is bound",
+    "body": "list_issues returns both a project's Linear and git-host issues, but a subsequent key-only read or mutation always uses projectScope, which selects the standalone binding first. For example, reading GitHub issue 123 returned by the list instead tries to resolve 123 as a Linear identifier. The input schema has no tracker or scope field to select the returned git-host identity; users must discover and pass its URL instead.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/issue-tracker-linear/src/server/LinearIssueTracker.ts",
+    "line": 528,
+    "title": "Reaction writes do not verify that the comment belongs to the selected issue",
+    "body": "A reaction request can name an issue in the project's bound Linear team while supplying the ID of a comment on a different issue or team. requireTeamIssue validates only the issue; the supplied commentId is sent directly to Linear for creation or removal. This bypasses the service's intended restriction that writes target the project's bound scope. The GitHub adapter explicitly verifies comment membership before performing the same operation.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/issue-tracker-linear/src/server/LinearIssueTracker.ts",
+    "line": 437,
+    "title": "Linear reads can return a different team's issue as writable",
+    "body": "For a project bound to team ENG, a key-only request for another team's identifier such as OPS-12 is resolved using that identifier without checking the issue's actual team. IssueService marks the result writable because the request scope is ENG, so the UI or MCP caller receives an OPS issue represented as belonging to ENG and writable; later writes fail the adapter's team check. Linking it can also persist the incorrect scope.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/client-runtime/src/issueList.ts",
+    "line": 153,
+    "title": "Standalone tracker scopes are omitted from issue filter candidates",
+    "body": "When a project is bound to Linear, its Linear issues appear in the list, but filter scopes are derived exclusively from the project's repository identity. Consequently Linear's team labels and members never populate the label and assignee pickers; a project without a supported git remote yields no candidates at all.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "packages/client-runtime/src/issueList.ts",
+    "line": 162,
+    "title": "Candidate deduplication drops scopes from other environments",
+    "body": "If two environments contain the same repository host and scope but use different accounts or permissions, the second scope is discarded without comparing environmentId. Its labels and assignees are therefore missing from the merged filter picker, even though its issues are included in the list.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/issue/IssueService.ts",
+    "line": 354,
+    "title": "A viewer failure for one checkout prevents listing every checkout on that host",
+    "body": "Viewer requests are cached solely by host and use the first project's working directory. When credentials are checkout-specific, an unauthenticated or failing first checkout makes every scope on that host fail without trying its own credentials; conversely, other scopes receive the first checkout's viewer identity for involvement filtering.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "packages/client-runtime/src/issueList.ts",
+    "line": 122,
+    "title": "Attribute standalone tracker errors to the tracker that actually failed",
+    "body": "When a project has both a git-host tracker and a Linear binding, an error from either is attributed using only the project's repository identity. A Linear authentication or listing failure is therefore displayed under GitHub or another git host, while the Linear group can misleadingly say there are no matching issues. IssueListProjectError currently carries no tracker or scope with which to distinguish the failures.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/mcp/toolkits/issues/handlers.ts",
+    "line": 113,
+    "title": "Key-only MCP operations select the wrong tracker for a dual-bound project",
+    "body": "For a project bound to Linear as well as GitHub, list_issues returns issues from both trackers, but a subsequent key-only read, comment, state change, or link always resolves via projectScope, which chooses the Linear binding first. A GitHub issue key returned by the list is consequently sent to Linear rather than to GitHub. Passing its GitHub URL works, but the listed key alone does not identify the same issue.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/issue/IssueService.ts",
+    "line": 620,
+    "title": "Linear issue URLs cannot be resolved by MCP issue tools",
+    "body": "resolveUrl only calls the source-control definitions' issue URL parsers; Linear is registered as a standalone issue tracker rather than a source-control definition. Thus a Linear URL returned by list_issues or create_issue is rejected as unrecognised by read_issue, link_issue and other URL-based tools, even when its team is bound to the project.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "packages/issue-tracker-linear/src/server/LinearIssueTracker.ts",
+    "line": 408,
+    "title": "Preserve the assigned-to-me filter when an assignee is also selected",
+    "body": "When involvement is assigned and the user also chooses an assignee, the later assignee property overwrites the assignee predicate from involvementFilter. The resulting query returns the selected person's issues even if that person is not the viewer, rather than satisfying both active filters.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/mobile/src/features/settings/components/IssueTrackerSection.tsx",
+    "line": 228,
+    "title": "Prevent disabled project binding menus from dispatching changes",
+    "body": "The disabled flag is applied only to the SettingsRow inside Menu, not to the menu trigger or its action handler. On Android, AndroidAnchoredMenu wraps the child in its own enabled Pressable and disables the child's pointer events, so a read-only or pending row still opens and invokes change. Server authorization rejects unauthorized writes, but pending operations can still be submitted repeatedly and users are offered a control that should be locked.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/web/src/components/issue/IssuesPage.tsx",
+    "line": 384,
+    "title": "Show environment-level errors even when another environment answered",
+    "body": "With multiple environments, if one issue-list request fails outright and another succeeds, list.error is rendered only when noneAnswered is true. The successful environment's rows appear without any indication that the other environment is missing, so users can mistake a partial list for a complete one.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "packages/client-runtime/src/state/issues.ts",
+    "line": 57,
+    "title": "Clear recovered per-scope errors after a successful continuation",
+    "body": "When a continuation for one scope fails, the server preserves its cursor so it can be retried. If the retry succeeds and returns no errors, mergeIssueListErrors returns the old failures unchanged. The recovered scope's issues are shown but its failure remains displayed until the entire first page is refreshed.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/issue/IssueTrackerConnections.ts",
+    "line": 125,
+    "title": "Avoid leaving bindings behind after a partially failed disconnect",
+    "body": "Disconnect removes the credential before deleting project bindings. If removing the bindings fails, the request reports failure but the credential is already gone; the client subsequently shows the tracker as disconnected and no longer offers Disconnect, while the surviving bindings continue causing issue-list failures. Reconnecting also silently revives those old bindings.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/mobile/src/features/settings/components/IssueTrackerSection.tsx",
+    "line": 213,
+    "title": "Do not erase another tracker's binding when selecting Not bound",
+    "body": "For a project already bound to another standalone tracker, this screen displays Not bound. Selecting that menu item still sends binding: null, which deletes the project's existing binding regardless of tracker. This becomes destructive as soon as a server offers more than one standalone tracker.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

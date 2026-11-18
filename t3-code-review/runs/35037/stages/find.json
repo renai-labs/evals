@@ -1,0 +1,130 @@
+[
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts",
+    "line": 6904,
+    "title": "Regression test passes without any running text updates",
+    "body": "The test waits until the snapshot and terminal result before inspecting events, then checks only the item's ID, final text, and completed status. An implementation that buffers every delta until content_block_stop and never emits a running item would pass, even though paragraph-by-paragraph streaming is still broken. Assert that an assistant item containing the first paragraph was emitted with streaming enabled before completing the block.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 10890,
+    "title": "Repeated snapshot clears the reply needed for steer interruption",
+    "body": "If a streamed block completes, its snapshot sets lastReply, but a repeated frame with the same uuid skips the snapshot-processing branch and leaves streamedSnapshotReply null. This assignment then clears lastReply; the duplicate is suppressed later. If a steer subsequently ends with aborted_streaming, the completed stream item is no longer in the coalescer and cutOffReply is null, so the cut-off reply remains marked completed instead of interrupted.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 11033,
+    "title": "Marking a streamed reply interrupted changes its creation time",
+    "body": "When aborted_streaming follows a completed streamed block and its snapshot, this re-publication omits createdAt. buildAssistantArtifacts therefore sets the existing message's createdAt to completedAt instead of the stable stream start time. A steer can consequently change the persisted creation time and ordering of an existing reply. Pass the streamed item's original creation time when republishing it.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 11007,
+    "title": "Partial streamed text suppresses a complete result fallback",
+    "body": "If Claude delivers some text deltas but the stream ends without a block snapshot, any emitted delta adds its item ID to emittedNativeItemIds. A successful result containing the full reply is then excluded by this condition, and finalization flushes only the partial buffered stream. The user sees a truncated reply even though the result frame contains the complete text.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 11029,
+    "title": "A steer can leave a cut-off streamed reply marked completed",
+    "body": "If a steer produces aborted_streaming after content_block_stop but before the assistant snapshot, complete() has already removed the text from the coalescer, while lastReply is still null. cutOffStreamedText() changes the stored status but flushTurn() has nothing left to emit, so the partial reply remains completed rather than interrupted. This is the streaming counterpart of the existing steer cut-off case.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 10890,
+    "title": "Repeated snapshots clear the reply needed for steer interruption",
+    "body": "After a streamed block's snapshot is processed, a repeated frame with the same UUID skips the snapshot-matching branch, leaving streamedSnapshotReply null. This assignment then clears lastReply, and the emitted-ID guard prevents the repeated snapshot from restoring it. If an aborted_streaming steer result follows, the already-completed stream item is no longer buffered and is not marked interrupted.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 11033,
+    "title": "Steer interruption changes a streamed message's creation time",
+    "body": "When a streamed snapshot is followed by an aborted_streaming steer result, this update republishes the stream item without createdAt. buildAssistantArtifacts therefore substitutes completedAt, replacing the stable stream-start creation timestamp with the interruption time. The projection persists the replacement, which can reorder the reply relative to messages created in the meantime.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts",
+    "line": 6904,
+    "title": "Regression test does not assert that any text streamed",
+    "body": "The test waits until the snapshot and terminal result and only checks the final item ID, text, and status. An implementation that emits nothing while text_delta frames arrive but constructs the same stream ID at content_block_stop or from the snapshot would pass, even though paragraph-by-paragraph streaming is broken again. The test needs an assertion on a running streaming item before the snapshot.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 11030,
+    "title": "A steer can leave a cut-off streamed reply marked completed",
+    "body": "If Claude sends content_block_stop and then an aborted_streaming result for a steer before the assistant snapshot arrives, complete() has already removed the item from the coalescer, while lastReply is still null. cutOffStreamedText therefore has nothing to flush and the reply remains completed instead of interrupted. The stream-start branch clears lastReply, and only the snapshot branch sets it to the streamed item.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 10890,
+    "title": "A repeated snapshot clears the reply needed for steer interruption",
+    "body": "After a streamed block's snapshot sets lastReply, a repeated frame with the same UUID skips the snapshot-processing branch, leaving streamedSnapshotReply null. This assignment then clears lastReply; the UUID guard prevents re-emission, but a subsequent steered aborted_streaming result cannot mark the already-completed item interrupted. Repeated snapshot frames are explicitly handled by the new code.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 11033,
+    "title": "Interrupting a streamed reply changes its creation time",
+    "body": "When a streamed snapshot is followed by a steered aborted_streaming result, this republish omits createdAt. buildAssistantArtifacts consequently replaces the stream's original createdAt with completedAt. ProjectionStore overwrites the persisted creation timestamp on message updates, so the reply can move relative to intervening messages and show the wrong time. Pass the streamed item's original timestamp when republishing it.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts",
+    "line": 6901,
+    "title": "The streaming regression test only checks the completed item",
+    "body": "The test waits until the snapshot and terminal result before inspecting events, and only checks item identity, final text, and final status. An implementation that buffers every delta and emits the entire item only at content_block_stop would pass, even though it reproduces the user-visible failure this PR is meant to prevent. Assert that a running item containing the first paragraph is emitted before the block stops or its snapshot arrives, synchronizing with the event consumer.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 11029,
+    "title": "A steer after block stop can leave an unsnapshotted reply marked completed",
+    "body": "If Claude sends content_block_stop and then a steer ends the segment with aborted_streaming before the assistant snapshot arrives, content_block_stop has already completed and removed the item from the coalescer. cutOffStreamedText only flushes items still buffered, while lastReply is still null, so no interrupted update is emitted for that reply. The cut-off partial reply remains marked completed.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 10890,
+    "title": "A repeated snapshot clears the reply needed for steer interruption",
+    "body": "When an assistant snapshot is repeated, the snapshots set skips the reconciliation block, leaving streamedSnapshotReply null. This assignment then clears lastReply, and the subsequent duplicate-emission guard prevents it from being restored. If an aborted_streaming steer result follows, the already-completed stream item is not marked interrupted.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 11033,
+    "title": "Steer interruption changes the streamed message's creation timestamp",
+    "body": "When a snapshot has set lastReply and an aborted_streaming steer republishes it as interrupted, this call omits createdAt. buildAssistantArtifacts therefore uses the interruption time as createdAt instead of the stream item's original startedAt. The existing message can move in chronological ordering or acquire an incorrect creation time after a steer.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts",
+    "line": 6905,
+    "title": "Streaming regression test does not assert that any text streams",
+    "body": "The test waits until the terminal result and checks only the final item ID, text, and status. An implementation that buffers every delta and emits one completed item with the stream ID at content_block_stop would pass, even though users again receive no paragraph-by-paragraph updates. Assert a running item containing the first paragraph before offering the stop or snapshot, using synchronization with the event consumer.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

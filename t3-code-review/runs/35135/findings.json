@@ -1,0 +1,21 @@
+[
+  {
+    "file": "apps/server/src/preview/Manager.ts",
+    "line": 415,
+    "title": "Interrupting a close during the before-close unload leaves the tab half-closed but its session still listed",
+    "body": "`close` now runs `yield* Effect.forEach([...beforeClose], (handler) => handler(targets.map((target) => target.snapshot)), { discard: true })` before the `SynchronizedRef.modifyEffect` that deletes the session and publishes `closed`. For a desktop tab, the ServerBrowser before-close handler immediately runs `void tab.control.close().catch(constVoid)`, sets `tab.closing = true`, and starts `unloadDesktopPage(tab.page)`. It then waits up to PAGE_CLOSE_GRACE_MS. If the close fiber is interrupted during that wait, the state update never runs. This happens when a client sends previewClose (ws.ts `[WS_METHODS.previewClose]: (input) => previewManager.close(input)`) and disconnects, since RpcServer interrupts a disconnected client's in-flight requests, or when the MCP non-server close path is cancelled. If the page also stalls and never closes, `page.on(\"close\")` never triggers dropTab. The session stays listed, desktop clients keep showing the tab, and every operation on it fails with `if (tab.closing) throw new Error(\"The preview tab closed.\")` until another close is issued. Before this PR, the client close path only updated state, so this window did not exist. Fix: once the unload has started, make the close finish without interruption (for example, make the hook-plus-commit section uninterruptible), or roll back `tab.closing` if it is interrupted.",
+    "sources": [
+      0
+    ]
+  },
+  {
+    "file": "apps/server/src/preview/ServerBrowser.ts",
+    "line": 1542,
+    "title": "Idle-slot reclamation waits for the unload between evicting a tab and reserving its slot, so concurrent opens can share or steal the freed slot",
+    "body": "`freeIdleAgentSlot` now does `await runPromise(manager.close({ threadId: longestIdle.threadId, tabId: longestIdle.tabId })); dropTab(longestIdle, false);`. The open path in `Effect.tryPromise` awaits it before `assertTabCapacity(input.automationOwner)` and `pendingTabs.set(key, reservation)`. For a desktop tab, that wait lasts up to PAGE_CLOSE_GRACE_MS. During the wait, the tab stays in `tabs`, and `idleAgentTabs()` does not filter out closing tabs. Two problems follow. (1) A second reclaiming open still sees `serverAtTabLimit()` as true and picks the same longest-idle tab, sharing its close instead of evicting another idle tab. Only one slot frees up, so one of the openers fails with tabLimit. (2) Any other open can pass its check and run `pendingTabs.set(key, reservation)` during the wait, for example a popup adopted via adoptPopup or another agent's open. When the wait ends, the original opener's tab X has been closed and dropped, but `assertTabCapacity` sees the server full again and throws tabLimit. The agent's idle tab is destroyed and no replacement opens. Before this PR, eviction, the capacity check and the reservation ran in one synchronous block, so no other open could run in between. Fix: before the await, take the victim out of the idle candidates and the capacity count and reserve the slot for this opener. Then wait for the unload.",
+    "sources": [
+      1,
+      2
+    ]
+  }
+]

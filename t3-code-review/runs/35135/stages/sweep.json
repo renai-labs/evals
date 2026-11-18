@@ -1,0 +1,34 @@
+[
+  {
+    "file": "apps/web/src/components/preview/closePreviewSession.ts",
+    "line": 25,
+    "title": "Desktop-initiated client close still removes the webview before the server can request unload",
+    "body": "Trigger: a user closes a natively rendered server preview tab in the desktop app (the primary client-close path the PR claims to fix). closePreviewSession calls beginPreviewSessionClose before sending previewClose; that calls removeSession, which deletes the tab from previewState.sessions synchronously. ElectronBrowserHost.hostedBrowserSessions builds the hosted webviews directly from previewState.sessions, so the desktop unmounts/destroys the webview before the server receives the RPC. The new registerBeforeClose hook in ServerBrowser then calls unloadDesktopPage on a page whose surface is already gone (or finds the tab already dropped by the detach stream), so beforeunload/pagehide never run in order. The server-side wait only helps closes from other clients, agents or eviction; the tests call manager.close directly and never exercise the client's optimistic removal.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/preview/Manager.ts",
+    "line": 418,
+    "title": "Thread archive/delete cleanup now blocks an effect-worker slot on desktop page unloads",
+    "body": "ResourceCleanupService.cleanupPreviews (preview.cleanup effect run by the orchestration EffectWorker) calls previews.close({ threadId }). With this change close first awaits every before-close handler, i.e. unloadDesktopPage for each desktop tab in the thread, up to PAGE_CLOSE_GRACE_MS (5s) when a page stalls or its pagehide is never delivered. The worker has limited concurrency, so archiving or deleting threads with desktop browser tabs now occupies worker slots for seconds and delays unrelated queued effects (turn starts, checkpoints, titles). Before, cleanup published the closed events immediately.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/preview/Manager.ts",
+    "line": 418,
+    "title": "Close-all delays every tab's closed event until the slowest page finishes unloading",
+    "body": "For close without tabId, all targets go to the handler together and ServerBrowser awaits Promise.all of every desktop unload before any closed event is published. Meanwhile the handler has already called tab.control.close() on every targeted tab, including headless ones. One stalled page therefore keeps every other tab in the thread listed for up to the 5s grace period. Their controls are already closed, so agent operations on them fail and clients still show them. Publishing per tab as each unload completes would avoid coupling them.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/preview/ServerBrowser.ts",
+    "line": 2233,
+    "title": "Failed initial navigation now waits for a desktop unload inside the agent's control action",
+    "body": "When an agent-opened desktop tab's initial navigation fails, the catch handler runs inside tab.control.agent(...) and calls manager.close. That close now runs the before-close hook, which closes the control and runs unloadDesktopPage (beforeunload plus a wait for pagehide, up to 5s) before the session is removed. Before this change the error path removed the tab immediately. Now the agent's failed open can be delayed by up to the grace period, and a beforeunload is run on a page that failed to load.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

@@ -1,0 +1,90 @@
+[
+  {
+    "file": "apps/mobile/src/lib/threadActivity.ts",
+    "line": 1736,
+    "title": "Runless work loses its elapsed-time indicator",
+    "body": "A provider-native subagent can have active runless work with a non-null activeWorkStartedAt but no latest run, as covered by the existing runless-tool-call test. activeRunId is then null, so no live timer row is created. Since this PR also removes the floating working timer, that work no longer displays its elapsed time anywhere.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/mobile/src/lib/threadActivity.ts",
+    "line": 1751,
+    "title": "A steer before the first output displaces the live row",
+    "body": "If a user sends a steer before the agent produces its first non-user entry, both the original prompt and steer take this branch. The live fold is consequently placed after the steer rather than after the original prompt. When work later settles, the fold can be keyed as a steer segment instead, so the live row does not transition in place as intended.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/mobile/src/lib/threadActivity.ts",
+    "line": 1736,
+    "title": "Runless active work loses its elapsed-time indicator",
+    "body": "When a provider-native subagent has active runless work, `activeWorkStartedAt` is populated but `latestRun` can be null, as in the existing runless tool-call test. The `activeRunId !== null` guard then prevents the new timer row from being created. Because the floating working timer was removed, this work no longer shows an elapsed duration at all.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/mobile/src/lib/threadActivity.ts",
+    "line": 1732,
+    "title": "Live timer claims the agent is working while awaiting user input",
+    "body": "If an active run pauses for an approval or question, the former floating-status selection suppressed the Working pill whenever `activePendingApproval` or `activePendingUserInput` was present. The new live row has no equivalent guard and continues to display and increment “Working for …” while the agent is waiting for the user. This can mislead someone reviewing a long-pending request about whether the agent is still executing.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/mobile/src/lib/threadActivity.ts",
+    "line": 1753,
+    "title": "Live fold moves when a visible activity precedes foldable work",
+    "body": "If a run first produces a prominent activity, notification, or another item that remains visible, followed by foldable work, the live row is inserted before that first activity. The settled fold is instead anchored at the first hidden entry in deriveThreadFeedRunFolds, after the visible activity. When the run finishes, the supposedly stable row moves across that activity and changes the feed layout.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/mobile/src/features/threads/ThreadFeed.tsx",
+    "line": 2743,
+    "title": "Optimistic prompts can appear below their live working row",
+    "body": "If the run becomes active before its user message arrives in the projected feed, deriveThreadFeedPresentation appends the live fold to the feed, and appendPendingThreadMessages then appends the optimistic user message after it. The working row therefore appears above the prompt; when the projected message arrives, it moves below the prompt, causing another layout shift.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/mobile/src/lib/threadActivity.ts",
+    "line": 1736,
+    "title": "Runless active work loses its duration entirely",
+    "body": "Provider-native subagent threads can have active runless work: use-thread-composer-state supplies activeWorkStartedAt from runlessWorkStartedAt, but latestRun can be null. The new activeRunId requirement prevents a live timer in that case, and the old floating working timer has been removed. The existing runless-work test exercises this state, so these threads now have no elapsed working duration.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/mobile/src/lib/threadActivity.ts",
+    "line": 1753,
+    "title": "Steered turns can replace the live fold with a differently keyed row",
+    "body": "When a run has output before a steer but its only foldable work occurs after the steer, the live row uses run-fold:<runId> above the earlier output. On settlement deriveThreadFeedRunFolds skips the empty top segment and creates a Continued fold keyed to the steer after the steer message. Thus a turn with foldable work still loses the live row and inserts a different row lower in the feed, shifting content rather than changing the label in place.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/mobile/src/lib/threadActivity.ts",
+    "line": 1736,
+    "title": "[P2] Preserve the working timer for provider-native subagent threads",
+    "body": "Provider-native subagent threads have runless root turns, so `deriveRunlessWorkStartedAt` can provide an active start time while `activeRunId` is null. This condition then suppresses the live timer, and the floating timer has also been removed. Opening a working native subagent thread therefore no longer shows its elapsed working time; the existing runless-work test exercises this state.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/mobile/src/lib/threadActivity.ts",
+    "line": 1753,
+    "title": "[P2] Anchor the live timer to the eventual fold position",
+    "body": "The live row is inserted before the first non-user entry belonging to the run, but the settled fold is anchored at the first hidden entry. Entries such as prominent activities, notifications, handoffs, and live subagent work are deliberately retained rather than hidden. If one precedes foldable work, the timer appears above it and the settled fold appears below it, moving the row and shifting the intervening content when the turn finishes.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/mobile/src/lib/threadActivity.ts",
+    "line": 1838,
+    "title": "[P2] Keep the live row after an optimistic prompt",
+    "body": "If work starts before its prompt is present in the projected feed, this fallback appends the live row to the presented feed. Pending messages are appended only afterwards by `appendPendingThreadMessages` in `useThreadFeedPresentation`, so the timer appears above the optimistic prompt. When the projected prompt arrives, the timer moves below it, causing the same kind of feed movement this change is intended to avoid.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

@@ -1,0 +1,102 @@
+[
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 12123,
+    "title": "Claude Resume always replaces the live process and fails while background tasks or subagents are still running",
+    "body": "Trigger: a Claude run is stopped (interrupt, not close, so `existing.stopping` stays false) or hits a usage limit while its live query process still has background shells or subagents running, and the user presses Resume. Both reuse branches in openQuery now start with `!turnInput.resume &&`, so the matching live process is never reused. openQuery then reaches the replacement guard `if (existing !== null && (existing.nativeThreadId === nativeThreadId || ...) && !existing.stopping && (yield* liveProcessRunsBackgroundWork(existing))) { return yield* new ClaudeBackgroundWorkBlocksQueryReplacementError(); }`. The continuation run fails with a misleading 'model or setting change' message. Before this PR, the 'Continue where you left off.' prompt went through startTurn and reused the live process. The failed continuation can't be resumed again either, because the Orchestrator only accepts an `interrupted` source or a `failed` source whose failure class is usage_limit.",
+    "sources": [
+      0
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 12495,
+    "title": "Claude Resume after a usage limit sends an empty-content user message with no interrupted-turn marker",
+    "body": "A usage-limited source run's transcript has no '[Request interrupted…]' rows, so `claudeResumeSessionAt` returns undefined and resumeSessionAt falls back to the stored head. The adapter still offers `message: { role: \"user\" as const, content: [] }` with `CLAUDE_CODE_RESUME_INTERRUPTED_TURN: \"1\"`. Whether the CLI continues, ends with an empty turn, or rejects the empty content depends on the Claude CLI's interrupted-turn detection, which the repo doesn't show. A live run of Resume after a Claude usage limit would settle it.",
+    "sources": [
+      1
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderSessionManager.ts",
+    "line": 2317,
+    "title": "resumeTurn bypasses the session manager's busy/hold/metrics wrapper",
+    "body": "decorateRuntime returns `{ ...runtime, ..., startTurn: (input) => observeActivity(... ensureThreadAttached ...).pipe(Effect.andThen(holdThreadLoaded(...)), Effect.andThen(Effect.acquireUseRelease(markBusy(...), () => runtime.startTurn(input).pipe(turnMetrics(...)), ... markIdle ...))) }` but does not wrap `resumeTurn`. The adapter's raw `resumeTurn: (input) => runtime.startTurn(ProviderAdapter.resumeTurnInput(input))` passes through the spread and calls the undecorated adapter startTurn. ProviderTurnStartService (`session.resumeTurn({ ...resumeInput, messageId })`) and RunExecutionService (`input.session.resumeTurn?.(...)`) both call it. A natively resumed turn is never added to busyTurns. The idle fiber is not cancelled, and `releaseIfStillIdle` checks only `entry.busyTurns.size > 0`, so the session can be released during the resumed turn after idleTimeoutMs of provider silence. Thread hold/unload and the markIdle-on-failure path are also skipped, and turn metrics are not counted.",
+    "sources": [
+      2
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 1454,
+    "title": "Unsent original request is lost when its manual continuation is also interrupted before acceptance",
+    "body": "Trigger: run A is interrupted before the provider accepts it. Resume creates continuation B, which resends A's request, and B is also interrupted before acceptance. The Orchestrator only accepts a resume from the latest executed run, so the next Resume targets B. B has `manualContinuationOfRunId = A`, and the guard `resumeSource.manualContinuationOfRunId === undefined &&` excludes it without following the chain back to A. So `unsentResumeMessage` is undefined and `resume: run.manualContinuationOfRunId !== undefined && unsentResumeMessage === undefined` is true. A native-capable provider gets an empty resume for a request it never received, and an unsupported provider fails with ProviderResumeUnsupportedError instead of resending. B's own message is the empty resume message, so the fix has to walk the continuation chain back to the original run.",
+    "sources": [
+      3
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 1455,
+    "title": "Resuming on a different provider resends a request the old provider already accepted",
+    "body": "Trigger: provider A accepts the request in run A, the user stops it, picks another provider in the composer, and presses Resume. useComposerResume sends the composer's modelSelection, so the resume run targets provider B's thread. `acceptedAttempts` is filtered to that thread (`source.providerThreadId === providerThread.id && deliveredAttemptIds.has(source.id)`), so `!acceptedAttempts.some((attempt) => attempt.runId === resumeSource.id)` holds even though A was delivered. A's message becomes `unsentResumeMessage` and is resent as `withInlineContext(context, userText)`, on top of a handoff summary that already carries A's request and the old provider's partial work. The new provider is told to redo the request, which can repeat side effects, and the unsupported-resume check is skipped. The intended switch path is the context followed by empty text. Today the missing message load (see the getTurnStartContext finding) hides this for ordinary messages, but it triggers for messages that query does load, such as `/goal ...`. Fix: check acceptance against the source run's own provider thread, or across all threads.",
+    "sources": [
+      4,
+      5
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 1455,
+    "title": "Provider turn emitted before prompt admission makes an unsent request look delivered",
+    "body": "deliveredAttemptIds comes from `projection.providerTurns.map((turn) => turn.runAttemptId)`. OpenCode calls `emitProviderTurn(state, turn, \"running\", null)` before `submitPrompt`, which first resolves the model variant and may load commands over the network. Claude's attachTurn emits `provider_turn.updated` running before `querySession.query.offer(userMessage, ...)`. A stop in that window leaves a provider turn for a prompt the provider never got, so `!acceptedAttempts.some(...)` is false and Resume takes the native-resume or unsupported path instead of resending the original request. Confirming it needs a stop during that window and a check that the native session lacks the prompt.",
+    "sources": [
+      6
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProjectionStore.ts",
+    "line": 5087,
+    "title": "Stopped run's original message is not loaded, so unsent requests are never resent",
+    "body": "getTurnStartContext loads only `message_id IN (SELECT json_extract(payload_json, '$.userMessageId') FROM orchestration_v2_projection_runs WHERE thread_id = ${threadId} AND run_id = ${runId})` plus `/compact` and `/goal*` user messages. The resume source run's message is not among them. For an ordinary request stopped before provider acceptance, `projection.messages.find((source) => source.id === resumeSource.userMessageId)` in ProviderTurnStartService.ts:1456 returns undefined. Resume then fails with ProviderResumeUnsupportedError for providers without resumeTurn, or runs with `resume: true` and an empty prompt, instead of resending the original text and attachments. The test harness puts the original message in its mock projection, so the tests miss this.",
+    "sources": [
+      7
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 1459,
+    "title": "Handoff budget ignores the recovered original request and attachments",
+    "body": "The budget effect calls handoffBudget with `userText` and `attachments: message.attachments`, where `message` is the empty resume message. In the resumed-session path `context.budget = yield* Effect.cached(context.budget)` is evaluated by the fit probe before `userText` is reassigned to the unsent original. The attachments are always the resume message's (empty), never `providerMessage.attachments`. handoffBudget subtracts `Buffer.byteLength(JSON.stringify(input.userText)) + attachmentTokenAllowance(input.attachments)`, so a large resent request or attachment is not counted. Reaching this needs the unsent path and a request big enough to use up the `Math.max(16_000, Math.ceil(window / 4))` reserve.",
+    "sources": [
+      8
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 1480,
+    "title": "Unsent resumed request is both in the retry handoff and resent as the prompt",
+    "body": "Trigger: Resume on a run that was stopped or usage-limited before any attempt was accepted. unsentResumeMessage is set and userText/attachments are replaced with the original message. The same source run also matches missedRuns (`source.ordinal < run.ordinal && source.providerThreadId === providerThread.id && (source.status === \"failed\" || source.status === \"interrupted\") && !deliveredAttemptIds.has(source.activeAttemptId)`). Its user_message turn item is not excluded, so `const retryHandoff = resumedRetryHandoff ?? (yield* prepareRetryHandoff(handoffContext));` puts the original request into the history handoff. startWithHandoffs then sends `withInlineContext(context, userText)`, or injects that history first. Either way the provider receives the original request twice: as history and as the new user message. The unit test misses this because its getTurnStartHistory mock returns [].",
+    "sources": [
+      9
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 6967,
+    "title": "Manual Resume becomes a notification, so its model-switch divider is dropped and later dividers are computed from the wrong run",
+    "body": "Trigger: the user stops a run on model A, picks model B or a different effort on the same provider instance, and presses Resume. The manual-continuation guard accepts the model change, and the PR always sets a notification: `const notification = command.manualContinuationOfRunId === undefined ? command.notification : { source: { kind: \"system\" }, outcome: \"updated\", summary: \"Resumed thread\" };`. The stored message carries it, so `notificationTurnItem(turnItem, message, ...)` turns the user_message (which had `...modelSwitchSince(projection, modelSelection)`) into a notification and strips `modelSwitch`. No divider is shown for the switch. On the next real message, `modelSwitchSince` skips the resume run (`if (!shown.has(run.userMessageId) && run.contextHandoffId === null) continue;`) and compares against the stopped run. The A→B divider then appears on the wrong message, or disappears if the user switched back.",
+    "sources": [
+      10
+    ]
+  },
+  {
+    "file": "packages/provider-opencode/src/server/adapter.ts",
+    "line": 2893,
+    "title": "OpenCode native resume sends an empty prompt that some model providers may reject",
+    "body": "On a manual Resume of a stopped OpenCode thread whose original request was already accepted, `if (turnInput.resume) return [];` in resolvePromptParts skips the `throw protocolError(\"OpenCode turns require text or at least one valid attachment\")` guard. The v2 adapter likewise sends `turnInput.resume ? \"\" : yield* promptText(turnInput)` (packages/provider-opencode/src/server/v2/adapter.ts:4501). OpenCode then gets a prompt with no parts. If OpenCode forwards an empty user message, or drops it so the conversation ends on the interrupted assistant turn, model providers that reject empty content or assistant-final conversations (some Anthropic models) would fail the resumed turn. This depends on OpenCode's message conversion and the upstream API, which this repo doesn't contain.",
+    "sources": [
+      11
+    ]
+  }
+]

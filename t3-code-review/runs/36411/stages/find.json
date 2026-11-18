@@ -1,0 +1,98 @@
+[
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 14156,
+    "title": "Cancelling a follow-up held after its run completed is not marked as cancelled",
+    "body": "If the follow-up run has already completed but its awaited background command is still running, task cancellation computes `unsettled` from the terminal run status and does not set `cancelledRunId` (lines 15823–15831 and 15861–15864). This new cancellation exception therefore does not apply. When stopping clears the background roster, the follow-up can settle as completed with its interim reply and wake the parent, rather than settling as interrupted without a wake. The existing cancellation test uses a `waiting` run, so it does not cover the completed-run state in the new reproduction.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RestartBackgroundNote.ts",
+    "line": 247,
+    "title": "Roster clearance can finalize the interim result before the wake is recorded",
+    "body": "If an awaited background task disappears from the provider-thread roster before its continuation request has committed a new run, this predicate becomes false while the only owned run is still the completed interim run. The provider-thread event reactor immediately calls `finalizeAppOwnedSubagent`, so it can deliver the interim result; the subsequently dispatched wake sees a closed follow-up and creates another task. The new test cannot expose this ordering because it dispatches the wake first and only then writes the empty roster together with the wake's completion. A roster update and continuation dispatch are independently processed events, so their ordering matters here.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 9494,
+    "title": "Unrelated notifications are absorbed into an open follow-up",
+    "body": "The new attribution treats every notification as a continuation of the latest open follow-up, without checking what caused the notification. For example, a pull-request watch or peer-link notification can start a child run while an unrelated follow-up is held on a background command or subagent. That run is tagged as part of the follow-up and can become its latest result run, so its reply is delivered as the follow-up result instead of being reported as separate work. Notification producers include sources other than provider background work, so the presence of `notification` alone does not establish ownership.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 14154,
+    "title": "A settled background roster can close the follow-up before its wake is dispatched",
+    "body": "If the provider-thread update removing the last awaited task is processed before the provider continuation has dispatched its wake, the work-settlement listener calls finalizeAppOwnedSubagent while the only tagged run is the completed interim run. This check no longer holds it, so the parent receives INTERIM; the subsequent wake finds a closed task and creates another follow-up. The new test avoids this ordering by dispatching the wake before writing the empty roster.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 9493,
+    "title": "Monitor-update wakes bypass follow-up attribution",
+    "body": "An awaited monitor can produce an updated notification that starts a wake run, but mayStartSubagentFollowup explicitly excludes monitor/updated notifications, so this new attribution code never runs for it. If the monitor stops holding completion while that wake is executing, delegatedTaskRuns does not include the untagged wake and the follow-up can finish with its earlier interim reply instead of waiting for the wake's result.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 9499,
+    "title": "A closed latest task hides an older open follow-up from wake attribution",
+    "body": "The lookup selects the latest tagged run before checking whether its task is open. For example, follow-up A is held by awaited background work, then follow-up B starts and is cancelled and settles while A remains open. When A's background work wakes the child, B is still the latest tagged run, so openFollowup is undefined and the wake creates a new task rather than continuing A. A can then deliver its interim response separately from the wake's final response.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 14154,
+    "title": "Keep the follow-up open between the empty roster and the wake",
+    "body": "Claude can publish an empty background-task roster before its task notification arrives; ClaudeAdapterV2 explicitly documents this ordering. When that happens after the follow-up's interim run has completed, settlesChildWork invokes finalization while there is no tagged wake run yet. delegatedTaskAwaitsWork now returns false, so the follow-up is completed with the interim reply and the later notification creates a separate task. This reproduces the reported double-result failure despite the new hold. The added test instead dispatches the wake before clearing the roster, so it cannot exercise this ordering.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 14154,
+    "title": "An empty background roster can finalize the follow-up before its wake is dispatched",
+    "body": "Claude can publish an empty background-task roster before its task notification arrives, as noted in ClaudeAdapterV2.ts near the wake-eligibility tracking. The provider-thread event then triggers finalizeAppOwnedSubagent; with no awaited work remaining and no wake run yet, this check allows the follow-up to complete with its interim reply. The later wake sees a closed follow-up and creates another task, reproducing the original double-result failure. The new test dispatches the wake before clearing the roster, so it does not exercise this ordering.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 9494,
+    "title": "Provider wakes without a notification cannot join the open follow-up",
+    "body": "ClaudeAdapterV2.offerWakeContinuation omits notification when backgroundWorkNotification has no reports, including opaque wake frames. ProviderContinuationService consequently dispatches a server-created wake without command.notification. mayStartSubagentFollowup rejects that command before this attribution code runs, so its run remains untagged and delegatedTaskRuns cannot include it. If such a wake supplies the final answer for a held follow-up, that answer is not used to finish the task; the parent can receive the interim result instead.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 9499,
+    "title": "The newest tagged run can hide an older open follow-up",
+    "body": "This selects the newest tagged run before checking whether its task is open. For example, follow-up A is held on awaited work, then follow-up B is cancelled while A is still open. A subsequent notification selects B's id, rejects B because it is cancelled, and creates a new task rather than joining A. The wake's final reply is then delivered as a separate result while A can settle with its earlier reply. Selecting the latest open task requires considering older tagged runs after rejecting B.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/mcp/OrchestratorMcpService.ts",
+    "line": 1643,
+    "title": "A cancelled follow-up is reported as waiting on background work being stopped",
+    "body": "finalizeAppOwnedSubagentTask deliberately excludes background work when cancelledRunId is set, but this status calculation still includes every provider thread's awaited work. If the follow-up's run has stopped while cancellation of its background command is still in progress, a task_status read before finalization reports running/waiting_for_children instead of its interrupted terminal result. This disagrees with the cancellation rule implemented in the finalizer.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 9516,
+    "title": "Unrelated notifications can overwrite a held follow-up's result",
+    "body": "Every qualifying notification is attributed to the latest open follow-up without checking its source or whether it belongs to work awaited by that follow-up. For example, a pre-existing PR watch can finish while a follow-up is held awaiting a different child task. Its notification run is tagged to the follow-up, and delegatedTaskResultRun can later select that run's reply as the follow-up result, even though it concerns the unrelated watch. Before this change that notification opened its own task instead of replacing the follow-up's answer.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

@@ -1,0 +1,99 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "confirmed",
+    "file": "apps/web/src/components/settings/ProviderInstanceCard.tsx",
+    "line": 731,
+    "title": "Coalesced repeated echo leaves acknowledged saves pending, so an external change matching an intermediate snapshot is mistaken for an echo",
+    "body": "Trigger: save snapshots A, B, A; all three reply (storedAtReply = O); the config stream coalesces them into one A. `const echoed = saves.findIndex((entry) => entry.key === storedKey);` retires only the first A, and line 737 `echoed >= 0 || entry.storedAtReply === storedKey` keeps the acknowledged B and A as [B, A]. When another client then sets the list to B, findIndex matches the stale B as an echo and the stale A is kept again, so `const current = saves.at(-1)?.models ?? stored;` is A while the server stores B. The card shows A, and the next custom-model edit writes A over the external B.",
+    "reason": "Acknowledged saves are kept after a coalesced echo, so a later external change that matches an intermediate snapshot leaves a stale snapshot as current and it gets written back."
+  },
+  {
+    "candidate": 1,
+    "verdict": "confirmed",
+    "same_as": 0,
+    "reason": "Same coalesced A,B,A echo followed by an external B update"
+  },
+  {
+    "candidate": 2,
+    "verdict": "confirmed",
+    "same_as": 0,
+    "reason": "Same coalesced A,B,A echo followed by an external B update"
+  },
+  {
+    "candidate": 3,
+    "verdict": "confirmed",
+    "file": "apps/web/src/components/settings/ProviderInstanceCard.tsx",
+    "line": 763,
+    "title": "A delayed reply records an external snapshot as storedAtReply, keeping an overwritten save as current",
+    "body": "Trigger: save A is in flight; another client overwrites the list with X after A commits; the stream delivers only X (A's echo is coalesced away). pendingCustomModelSaves keeps A because `entry.storedAtReply === undefined ? [entry]`. When A's reply arrives, settle runs `saved ? [{ ...entry, storedAtReply: storedKey }]` with storedKey = X, so A survives every later check against X and `current = saves.at(-1)?.models ?? stored` stays A while the server holds X. The UI shows A, and the next custom-model edit writes A back over X until some unrelated stored change drops it.",
+    "reason": "settle treats the stored list at reply time as older than the write, but it can already be a newer external snapshot."
+  },
+  {
+    "candidate": 4,
+    "verdict": "confirmed",
+    "same_as": 3,
+    "reason": "Same delayed reply stamped with an external snapshot"
+  },
+  {
+    "candidate": 5,
+    "verdict": "plausible",
+    "file": "apps/web/src/components/settings/ProviderInstanceCard.tsx",
+    "line": 754,
+    "title": "Coalesced echo + revert to the pre-save list leaves a replied save pinned as current",
+    "body": "Reconciliation only runs on a key transition between renders: `if (previousStoredKey !== storedKey) { ... setSaves((list) => pendingCustomModelSaves(list, storedKey)); }`. Save S1 (K1) replies while stored is K0, so storedAtReply = K0. If S1's echo K1 and a later revert to K0 (another device, or another field write from this card that resends the old instance.config) are applied in one render, storedKey stays K0 and S1 is never retired. `const current = saves.at(-1)?.models ?? stored;` then shows K1 while the server holds K0, and the next custom-model edit writes K1 back. The same gap lets S1 (K1) and S2 (K0) stay queued after a coalesced K1->K0, and a later external change to K1 then leaves S2's stale list as current.",
+    "reason": "The mechanism is real, but it only triggers when two config updates are rendered together. The server sends one update per write (PubSub), and the client can receive several in one message. A test sending echo and revert in the same chunk would confirm it."
+  },
+  {
+    "candidate": 6,
+    "verdict": "plausible",
+    "file": "apps/web/src/components/settings/ProviderInstanceCard.tsx",
+    "line": 759,
+    "title": "A queued later save still persists an earlier failed custom model edit",
+    "body": "Edit and save model A, then edit and save model B before A replies. B is built from `const current = saves.at(-1)?.models ?? stored;`, which includes A's pending edit. Config commands run with `mode: \"serial\"`, so B's fixed payload is sent after A finishes. If A fails, persistInstance shows a 'Could not update provider instance' toast and settle drops A, but B's request still writes A's edit. Note: A's editor is not kept open, because editing B replaces editingSlug.",
+    "reason": "It needs a failure that hits A but not B, such as a temporary server write error. A content-based rejection of A would also reject B, which contains A's edit. A test where A fails and B succeeds would confirm it."
+  },
+  {
+    "candidate": 7,
+    "verdict": "plausible",
+    "same_as": 6,
+    "reason": "Same defect as 6: B's whole-list snapshot includes A's edit after A fails."
+  },
+  {
+    "candidate": 8,
+    "verdict": "plausible",
+    "same_as": 6,
+    "reason": "Same defect as 6. Also, A's draft is not kept open, because editing B closes A's editor."
+  },
+  {
+    "candidate": 9,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Before this PR, handleSaveEdit called `setEditingSlug(null)` right after starting the save, so a failed edit always lost its draft. In the filtered case the draft is still lost, which is the same as before, so this is not a regression."
+  },
+  {
+    "candidate": 10,
+    "verdict": "confirmed",
+    "file": "apps/web/src/components/settings/ProviderInstanceCard.tsx",
+    "line": 763,
+    "title": "Delayed save receipt after an unmatched external snapshot pins the stale submitted list",
+    "body": "Trigger: save S1 is in flight; the server commits S1, then another client writes E; this card's stored list changes straight to E (stream/render coalescing, which the PR's own tests treat as possible) before S1's receipt. pendingCustomModelSaves finds no key match (echoed = -1) and keeps S1 because `entry.storedAtReply === undefined ? [entry]`. The receipt then runs settle, `saved ? [{ ...entry, storedAtReply: storedKey }]`, recording E, the already-current list. Reconciliation runs only on a stored-key change, so S1 is never retired. `const current = saves.at(-1)?.models ?? stored;` keeps showing S1's list instead of E, and the next model edit builds on S1's list and overwrites the external change. The external-refresh tests always deliver the matching echo first, so they miss this order.",
+    "reason": "Deterministic given the ordering; the PR's hook keeps the stale save pinned indefinitely and later saves overwrite external edits."
+  },
+  {
+    "candidate": 11,
+    "verdict": "confirmed",
+    "same_as": 10,
+    "reason": "Same defect as 10: a receipt recording an already-current external snapshot as storedAtReply pins the old save."
+  },
+  {
+    "candidate": 12,
+    "verdict": "refuted",
+    "reason": "Every draft edit goes through updateDraft, which calls onDraftChange and bumps editAttemptRef, so a reopened editor with user input fails `attempt === editAttemptRef.current` and stays open. With no input it is the same edit session for the same editingSlug, and closing it on success is intended."
+  },
+  {
+    "candidate": 13,
+    "verdict": "refuted",
+    "reason": "Pre-existing and user-initiated: before the PR, handleSaveEdit closed the editor immediately (`setEditingSlug(null)`), so any failed save lost the draft. The PR keeps the draft whenever the editor stays open; losing it only after the user cancels or switches to another model is no worse than before."
+  }
+]

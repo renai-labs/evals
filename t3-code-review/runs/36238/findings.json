@@ -1,0 +1,93 @@
+[
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderEventIngestor.ts",
+    "line": 668,
+    "title": "Hub endpoint comes from the instance-wide provider snapshot, not the failing run's actual route",
+    "body": "The ingestor resolves the hub via `instances.getInstance(...)` -> `snapshot.getSnapshot` -> `auth.endpoint`, which describes the provider's machine/user-level routing rather than where the failing run was sent. Claude: checkClaudeProviderStatus computes `endpoint` from `readClaudeSettingsEnv(claudeSettings, cwd /* stateDir */, ...)`, reading only user and managed settings, but runs start with `settingSources: [\"user\", \"project\", \"local\"]` (ClaudeAdapterV2.ts ~5314/5346), so a project `.claude/settings.json` `env.ANTHROPIC_BASE_URL` can route the run elsewhere. Codex (CodexProvider.ts:774): the endpoint is derived from `config/read` with `includeLayers: false`, which excludes the launch project's config, so a trusted project's `.codex/config.toml` model_provider/base_url can differ. Result: `usageLimitResets.resetAt(driver, A, model)` stamps hub A's pool reset on a failure hub A never served, or the run's real hub (set only at project level) is never consulted and resetAt stays null. The fix is to record and use the endpoint the run actually used.",
+    "sources": [
+      0,
+      4
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts",
+    "line": 4814,
+    "title": "Codex adapter's stale limited item can overwrite the hub-derived resetAt",
+    "body": "publishRootTerminal keeps the failure item in `limitedTurnItems` with the adapter's own resetAt (null when no spent window was known). The ingestor adds the hub's resetAt only to its own domain event. On a later `account/rateLimits/updated`, the adapter's check `if (resetAt === null || item.failure.resetAt != null) continue;` still sees null on its stale copy and emits `turn_item.updated` with `failure: { ...item.failure, resetAt }` from the single-account/native snapshot. The ingestor stores that payload as is, replacing the hub's pool reset with a wrong time.",
+    "sources": [
+      1
+    ]
+  },
+  {
+    "file": "apps/server/src/provider/ClaudeProvider.ts",
+    "line": 779,
+    "title": "Claude hub endpoint is dropped when the capabilities probe fails or times out",
+    "body": "checkClaudeProviderStatus returns early with `auth: { status: \"unknown\" }` when `!capabilities`, before ANTHROPIC_BASE_URL and `const endpoint = customApiEndpoint ? URL.parse(baseUrl?.trim() ?? \"\")?.origin : undefined;` are computed, even though both come only from settings and environment. While that snapshot is current, the ingestor's `(...)?.auth.endpoint` is undefined, so the hub fallback is skipped and a proxied usage_limit is stored with resetAt null.",
+    "sources": [
+      2
+    ]
+  },
+  {
+    "file": "apps/server/src/provider/CodexProvider.ts",
+    "line": 121,
+    "title": "Codex routed to a hub via OPENAI_BASE_URL env publishes no endpoint",
+    "body": "codexRouteBaseUrl reads only config/read: `if (providerId === \"openai\") return routing.openai_base_url || null;`. If openai_base_url is unset but the instance environment has OPENAI_BASE_URL=http://hub:8317/v1 (CodexManagedRuntime deletes that variable because it redirects traffic), the function returns null, routesToNativeOpenai treats the route as native, and codexCustomEndpoint returns undefined. No auth.endpoint is published, so the ingestor never asks the hub and stores resetAt null.",
+    "sources": [
+      3
+    ]
+  },
+  {
+    "file": "apps/server/src/provider/CodexProvider.ts",
+    "line": 774,
+    "title": "Codex endpoint missing when config/read fails or times out, or when account/read returns early",
+    "body": "`endpoint: config ? codexCustomEndpoint(config) : undefined` leaves the endpoint undefined when config/read fails or exceeds CODEX_CONFIG_PROBE_TIMEOUT_MS. The early return `if (!accountResponse.account && accountResponse.requiresOpenaiAuth)` skips config/read entirely. A hub-routed instance then publishes no auth.endpoint, so its proxied usage_limit failures are stored without the hub's reset.",
+    "sources": [
+      5
+    ]
+  },
+  {
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 228,
+    "title": "A full monthly_spend window with no reset makes the hub pool reset null",
+    "body": "claudeUsageResponseToLimits adds `{ id: \"monthly_spend\", kind: \"monthly\", ..., usedPercent: spendPercent }` with no resetsAt, and readSpendPercent can return 100. windowLimitsModel returns true for any id without the seven_day_ prefix, so this window joins `spent` next to an exhausted five_hour window that has a valid future reset. Date.parse(\"\") is NaN, and `if (resets.some((reset) => !Number.isFinite(reset))) return null;` discards the known reset, so the usage_limit is stored with resetAt null and recovery is not armed.",
+    "sources": [
+      6
+    ]
+  },
+  {
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 256,
+    "title": "Hub fallback matches sources by origin only, mixing path-prefixed hubs on one host",
+    "body": "Sources at https://example.com/hub-a and https://example.com/hub-b (cliproxyApi.ts keeps base paths) both store `{ origin: url.origin }` (line 89), and provider endpoints are also reduced to an origin (codexCustomEndpoint returns `url.origin`; ClaudeProvider uses `URL.parse(...)?.origin`). `current.filter((source) => source.origin === endpoint)` keeps both hubs and hubPoolResetAt combines their accounts. An account with room in hub-b makes it return null, which suppresses recovery. A spent hub-b account can supply an earlier reset, so the thread resumes or is snoozed at the wrong time.",
+    "sources": [
+      7
+    ]
+  },
+  {
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 258,
+    "title": "Reset fallback treats the empty, still-loading hub cache as 'no hub configured'",
+    "body": "UsageLimitSources starts with `Ref.make([])` and runs its first load (and loads of newly added sources) in the background. Each load can take a long time: per-account calls, at most 4 at a time, 15s timeout each. A proxied usage_limit without a reset in that window hits `if ((yield* atEndpoint).length === 0) return null;`, which returns without refreshing or waiting. The ingestor computes hubResetAt only once, so the failure keeps no reset even after the hub loads and reports the spent pool.",
+    "sources": [
+      8
+    ]
+  },
+  {
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 260,
+    "title": "An unrelated slow hub cancels the whole refresh, so the matching hub's fresh data is discarded",
+    "body": "`yield* sources.refresh.pipe(Effect.timeout(\"5 seconds\"), Effect.ignore);` times out the refresh of every source. refresh reads all sources with `Effect.forEach(entries, ..., { concurrency: 4 })` and runs `publish(snapshots)` only after all of them finish (UsageLimitSources.ts:124-129). With a second slow or unreachable source (each request up to 15s), the matching hub's prompt result is dropped. hubPoolResetAt then runs on the previous poll, which usually still shows room, returns null, and the failure is committed without a resetAt. The test mocks refresh as a single effect and does not cover multiple sources.",
+    "sources": [
+      9
+    ]
+  },
+  {
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 260,
+    "title": "Bursts of usage_limit failures each trigger a full hub re-read with no dedup or freshness check",
+    "body": "Every proxied usage_limit terminal without a resetAt calls `sources.refresh`. Refreshes are serialized (`refreshLock.withPermits(1)`) but never deduplicated or skipped when the data is recent, so a burst of failing threads re-reads every account back to back. If the upstream rate-limits these reads, readAccount records `makeUnavailableUsageLimits({ reason: \"probeFailed\" })`, hubPoolResetAt returns null (`if (account.usageLimits.unavailable) return null;`), later failures get no reset, and probe errors are published to the hub card.",
+    "sources": [
+      10
+    ]
+  }
+]

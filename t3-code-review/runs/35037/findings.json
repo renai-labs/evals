@@ -1,0 +1,38 @@
+[
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 9933,
+    "title": "A new message_start leaves the abandoned text item streaming; it is later published as a completed partial reply",
+    "body": "On `message_start` the adapter only runs `context.assistant.streamBlocks.clear();`. It leaves `streamItems` and the `assistantDeltas` buffer for the open `${oldId}:text:N` item alone. Trigger: the CLI abandons a streaming request partway through a block (a retry or a non-streaming fallback) and starts a new message with no `content_block_stop` and no block snapshot. The old item has already been flushed as running with `streaming: true`. When the turn completes, `finalizeActiveTurn` calls `assistantDeltas.flushTurn(input.context.nativeTurnId)`. That publishes the stale partial text as a completed assistant_message next to the retried reply, which has a new id. Fix: when `message_start` arrives, drop or cut off any text items that are still open. Whether this happens depends on the CLI sending a new message_start without closing the open block.",
+    "sources": [
+      0
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 10044,
+    "title": "Matching text snapshots to streamed blocks by count drifts when a block has no snapshot",
+    "body": "Each streamed text block gets an index from `assistant.nextBlockIndex`, counted per `content_block_start` of type text. Each snapshot text block gets an index from `assistant.snapshotBlockIndex`, counted per text block seen in snapshots. Trigger: a streamed text block, such as a whitespace-only block before a tool_use, never gets a snapshot. The next snapshot then maps to the earlier item id (`const itemId = `${message.message.id}:text:${index}`;`). `assistantDeltas.complete({ itemId, finalText: block.text })` rewrites the earlier item with the later block's text. The later item has already streamed that same text, so the user sees two identical replies. Snapshots that contain several text blocks still count one per block, so that case does not drift.",
+    "sources": [
+      1
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 11007,
+    "title": "Flushing partial stream deltas suppresses the result-text fallback",
+    "body": "Every coalescer flush runs `context.assistant.emittedNativeItemIds.add(update.itemId);` (around line 8474). After any flush, the result-fallback check `context.assistant.emittedNativeItemIds.size === 0 &&` is false, so the full reply in the success result is never used. Finalization then only flushes the buffered partial text. Trigger: deltas stream, no root assistant snapshot arrives after them, and the success result carries the full reply text. The final reply shown is truncated. This depends on SDK behavior: the CLI builds the result text from its last assistant message and normally also sends that message as a snapshot. A recorded transcript with deltas, no snapshot and a success result would confirm it.",
+    "sources": [
+      2
+    ]
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 11030,
+    "title": "A steer abort between content_block_stop and the snapshot leaves the streamed reply marked completed",
+    "body": "`content_block_stop` calls `assistantDeltas.complete(...)`, which publishes the item as completed and removes it from the buffer. `content_block_start` has already set `assistant.lastReply = null;`. When an aborted_streaming steer result arrives next, `cutOffStreamedText(context)` has nothing buffered to flush and `cutOffReply` is null. No interrupted update is published. The snapshot path behaves differently: there `lastReply` becomes `streamedSnapshotReply` and the reply is re-published as interrupted. Trigger: the CLI sends the block-stop stream event, then the abort result, with no assistant snapshot for the block in between. Fix: set `lastReply` to the streamed item when its block stops. Whether this happens depends on CLI event ordering. A trace showing content_block_stop, then an aborted_streaming result, then no snapshot would confirm it.",
+    "sources": [
+      3
+    ]
+  }
+]

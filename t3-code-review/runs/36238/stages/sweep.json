@@ -1,0 +1,66 @@
+[
+  {
+    "file": "apps/server/src/provider/CodexProvider.ts",
+    "line": 121,
+    "title": "Codex routed to a hub via OPENAI_BASE_URL in its environment gets no endpoint",
+    "body": "codexCustomEndpoint derives the endpoint only from config/read (openai_base_url or model_providers[...].base_url). Codex also honours the OPENAI_BASE_URL environment variable for its built-in openai provider; CodexManagedRuntime.ts deletes it precisely because it redirects traffic. A Codex instance whose instance environment sets OPENAI_BASE_URL=http://hub:8317/v1, the same way the reproduction points Claude at the hub with ANTHROPIC_BASE_URL, has openai_base_url unset in config/read. codexRouteBaseUrl returns null, so the route is treated as native, endpoint is undefined and auth.endpoint is never published. When the pool runs out, the ingestor skips the hub fallback and stores resetAt null. Recovery and snooze stay unarmed for the most common way of pointing Codex at a CLIProxyAPI hub.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderEventIngestor.ts",
+    "line": 693,
+    "title": "Codex adapter's later rate-limit update overwrites the hub-derived resetAt",
+    "body": "The hub reset is added only to the domain event the ingestor writes. CodexAdapterV2 keeps its own copy of the failure item in limitedTurnItems, still with resetAt null. On every later account/rateLimits/updated notification it runs `if (resetAt === null || item.failure.resetAt != null) continue;` against that stale copy. If failureResetAt then returns a value from the native/last-seen snapshot, the adapter re-emits turn_item.updated for the same failure item, and that event goes through the ingestor's turn_item path without the hub fallback. The stored item's resetAt is replaced by a single account's or the native login's reset, and limit recovery re-arms to the wrong time. Before this change the adapter's value was the only one, so the two never conflicted.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 228,
+    "title": "Resume at the computed refill time races the hub's own credential cooldown, and the retry failure then gets no reset",
+    "body": "hubPoolResetAt returns the earliest instant at which an account's usage windows reset. CLIProxyAPI also keeps its own per-credential cooldown after a 429/quota error ('All credentials ... are cooling down'), and that cooldown can outlast the upstream window reset. Auto-resume fires at resetAt, and the hub can still answer 429 because its cooldown has not expired. The fallback then refreshes and sees the refilled account with usedPercent < 100, so spent is empty and the result is null. The second failure is stored with resetAt null, and recovery and snooze never re-arm. The thread stalls after exactly one automatic retry.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 260,
+    "title": "Every usage_limit failure triggers a full hub re-read with no rate limiting, so bursts drive accounts to 'unavailable'",
+    "body": "Each proxied usage_limit terminal calls sources.refresh, which re-reads every account of every hub through the management api-call, hitting api.anthropic.com/api/oauth/usage and chatgpt.com usage endpoints. When a pool runs out, many threads usually fail at once, and each queues its own serialized full refresh with no deduplication or freshness check. The code notes that the OAuth usage endpoint 'can return 429'. Under that burst, readAccount falls back to makeUnavailableUsageLimits(probeFailed), which is published, and hubPoolResetAt returns null as soon as any account is unavailable. Later failures in the burst therefore get resetAt null, and the hub card shows probe errors. The refresh also bypasses the BackgroundPolicy gate that the periodic poll respects.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 256,
+    "title": "Exact-origin match misses the same hub reached by a different host name",
+    "body": "source.origin === endpoint compares serialized origins. A hub configured in settings as http://localhost:8317 (or by LAN name or Tailscale hostname) while the agent's ANTHROPIC_BASE_URL or openai_base_url uses http://127.0.0.1:8317 (or the IP) is the same server but never matches. atEndpoint is empty, the fallback returns null without refreshing, and the failure is stored without a reset. Nothing normalizes loopback aliases or resolves names, and nothing in the UI tells the user the strings must match exactly.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/provider/ClaudeProvider.ts",
+    "line": 891,
+    "title": "Pending Claude snapshot before the first status check has no endpoint",
+    "body": "At server start, or after an instance is rebuilt, the instance snapshot is makePendingClaudeProvider's placeholder with auth { status: 'unknown' } until checkClaudeProviderStatus completes. That check spawns the CLI and runs a capabilities probe, which can take many seconds. A proxied turn resumed or queued at startup that hits the exhausted hub in that window makes the ingestor read auth.endpoint === undefined. The hub fallback is skipped and resetAt null is stored permanently, even though ANTHROPIC_BASE_URL is known from settings without any probe. This differs from the listed probe-failure case: here the probe has simply not run yet.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/provider/CodexProvider.ts",
+    "line": 774,
+    "title": "Codex endpoint is lost when config/read times out or account/read requires OpenAI auth",
+    "body": "endpoint is set only when the optional config/read succeeds within CODEX_CONFIG_PROBE_TIMEOUT_MS and the discovery deadline; otherwise config is undefined and so is the endpoint. The probe also returns early with no config read at all when `!accountResponse.account && accountResponse.requiresOpenaiAuth`. That happens for a built-in openai provider redirected via openai_base_url to a hub with no stored ChatGPT login. In either case the Codex snapshot has no auth.endpoint, and a hub 429 is stored with resetAt null until a later probe succeeds.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderEventIngestor.ts",
+    "line": 666,
+    "title": "Hub pool reset is ignored whenever the CLI reports any reset, even one from a single pooled account",
+    "body": "The fallback runs only when reported.resetAt == null. Behind a hub, any reset the CLI reports comes from rate-limit headers the hub passed through from whichever pooled account it last tried (Claude rate_limit_info / unified headers; Codex rateLimits updates). That is one account's refill time, not the pool's. When the pool has an account that refills earlier, recovery is armed at the later single-account time. If that account belongs to another model route, the time can be unrelated. The fallback, which is meant to know when the pool refills, is never consulted.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

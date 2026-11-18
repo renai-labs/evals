@@ -1,0 +1,39 @@
+[
+  {
+    "file": "apps/desktop/src/preview/DesktopBrowserHost.ts",
+    "line": 292,
+    "title": "A screenshot waiting for the client to draw can be overtaken by later CDP commands",
+    "body": "For a tab not in drawnTabs, paintUntilAnswered holds Page.captureScreenshot for up to CAPTURE_DRAW_WAIT (1 s): `return (drawnTabs.has(keyOf(tab.key)) ? send() : whenDrawn(tab).then(send)).finally(...)`. Other commands go through holdFocus/forward and wait only on tab.focusChange. So a Runtime.evaluate or Page.navigate sent after the screenshot reaches Chromium first. The capture then shows the later page state, or stale() rejects it with \"The page this screenshot was for has moved on.\" Before this PR, a screenshot that was not queued behind another was sent at once. The comment on the line above ('so it keeps its place among the commands after it') says this order is meant to hold. It only shows up when a CDP client or viewer session sends commands before the screenshot's reply comes back.",
+    "sources": [
+      0
+    ]
+  },
+  {
+    "file": "apps/desktop/src/preview/DesktopBrowserHost.ts",
+    "line": 292,
+    "title": "drawnTabs outlives the painting episode, so a back-to-back screenshot can skip the draw wait after the client reverts to scale()",
+    "body": "drawnTabs is cleared only when the client reports drawn=false. When screenshot 1 settles, paintUntilAnswered's finally runs `tab.capturing.delete(sent); syncPainting(tab)`, which publishes painting=false. The client then releases backgroundActivity and commits `scale()`. Only after that does the effect cleanup send setCaptureDrawn(false) over IPC. A non-queued Page.captureScreenshot that arrives in that window takes the fast path `drawnTabs.has(keyOf(tab.key)) ? send() : whenDrawn(tab).then(send)`. It may copy the low-scale raster this PR is meant to avoid. Queued screenshots are safe because syncPainting counts waitingScreenshots.",
+    "sources": [
+      1
+    ]
+  },
+  {
+    "file": "apps/web/src/browser/HostedBrowserWebview.tsx",
+    "line": 314,
+    "title": "Two embedder animation frames do not prove the guest re-rastered at full detail",
+    "body": "The drawn report fires after two requestAnimationFrame callbacks in the embedder: `frame = requestAnimationFrame(() => withDesktopTab(runtimeTabId, () => bridge.setCaptureDrawn(runtimeTabId, true)))`. Nothing checks that the guest renderer, a separate process, has received the new raster scale and produced a frame at it. The host then sends Page.captureScreenshot at once via `drawnTabs.has(keyOf(tab.key)) ? send() : ...`. A slow or heavy guest can therefore still be captured from its old low-resolution raster, for example right after picture-in-picture or recording is turned on.",
+    "sources": [
+      2
+    ]
+  },
+  {
+    "file": "apps/web/src/browser/HostedBrowserWebview.tsx",
+    "line": 323,
+    "title": "A crash-replaced guest never re-reports capture-drawn, so its screenshots always wait the 1 s fallback",
+    "body": "Trigger: the guest crashes while fullDetail is true (picture-in-picture, recording or background activity). remountCrashedWebview bumps webviewGeneration. Manager's `wc.once(\"destroyed\")` runs hideDestroyedGuest, which this PR changed to call `browserHost.setCaptureDrawn(tab.serverTab, false)` (apps/desktop/src/preview/Manager.ts). Its comment says the renderer reports again once a new guest registers, but registration only re-sends `bridge.setShown(runtimeTabId, reportedShown())`. The capture-drawn effect's dependencies are `[clientSettingsHydrated, fullDetail, runtimeTabId, serverDriven]`, with no webviewGeneration, so it never sends `setCaptureDrawn(runtimeTabId, true)` for the replacement. Result: every later Page.captureScreenshot for that tab goes through whenDrawn and waits the full CAPTURE_DRAW_WAIT (1 second) until fullDetail toggles.",
+    "sources": [
+      3,
+      4
+    ]
+  }
+]

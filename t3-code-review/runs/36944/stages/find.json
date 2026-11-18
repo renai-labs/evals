@@ -1,0 +1,130 @@
+[
+  {
+    "file": "apps/desktop/src/preview/DesktopBrowserHost.ts",
+    "line": 292,
+    "title": "Preserve command order while a screenshot waits for drawing",
+    "body": "When a screenshot arrives for a tab that is not already marked drawn, its CDP command is deferred, but subsequent non-screenshot commands are still forwarded immediately. For example, a Runtime.evaluate that changes the page can execute before an earlier Page.captureScreenshot, so the image reflects the later state rather than the state requested. The existing synchronous path preserves ordering only for already-drawn tabs. I attempted an ordering probe, but the test runner was unavailable because `vp` was not on PATH.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/web/src/browser/HostedBrowserWebview.tsx",
+    "line": 323,
+    "title": "Report drawing again after a guest is recreated",
+    "body": "If a guest is destroyed while picture-in-picture or recording keeps fullDetail true, the desktop manager clears its drawn flag. Crash recovery then replaces the webview, but this effect does not depend on webviewGeneration or registration, so it never reports the replacement drawn while fullDetail remains true. Every subsequent screenshot waits the full second and falls back instead of receiving the draw acknowledgment.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/web/src/browser/HostedBrowserWebview.tsx",
+    "line": 313,
+    "title": "Do not acknowledge drawing before the webview exists",
+    "body": "The effect can run while preview configuration is still loading: it checks settings hydration but not config, even though the component returns null without config. If fullDetail is already true, two animation frames can therefore mark the tab drawn before a webview has mounted. When the configuration arrives, the effect does not rerun, and a capture that follows guest registration can be sent without waiting for the new guest's full-detail frame.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/desktop/src/preview/DesktopBrowserHost.ts",
+    "line": 354,
+    "title": "Wait for full-detail drawing before starting a screencast",
+    "body": "Page.startScreencast publishes the painting request and is forwarded immediately; unlike Page.captureScreenshot, it never waits for setCaptureDrawn. When a remote viewer starts streaming a narrow preview, Chromium can capture and deliver the first frame before the renderer has switched from scale() to matrix3d, producing a blurred initial frame. The new acknowledgment only protects screenshots.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/web/src/browser/HostedBrowserWebview.tsx",
+    "line": 323,
+    "title": "Invalidate the drawn acknowledgment when the viewport transform changes",
+    "body": "While picture-in-picture, a recording, or another capture keeps fullDetail true, changing the panel or viewport size changes layout.viewportScale and the matrix3d transform without rerunning this effect. The host still considers the old placement drawn and sends a concurrent screenshot immediately, potentially before Chromium has rasterized the new placement. The same two-frame synchronization is needed after a placement change, not only when fullDetail toggles.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/desktop/src/preview/DesktopBrowserHost.ts",
+    "line": 292,
+    "title": "Later CDP commands can overtake a waiting screenshot",
+    "body": "When a screenshot arrives before the client reports full-detail drawing, it is deferred for up to a second, but subsequent non-screenshot CDP commands are forwarded immediately. For example, a client that sends captureScreenshot followed by a page mutation can capture the mutated page instead of the state at the screenshot command, or a navigation can invalidate the screenshot before it was ever sent. CdpRelay.receive handles commands independently; only the already-drawn branch preserves their send order.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/desktop/src/preview/DesktopBrowserHost.ts",
+    "line": 391,
+    "title": "Screencasts start before the full-detail placement is drawn",
+    "body": "Page.startScreencast enables painting but is forwarded without the drawn handshake used for screenshots. Starting a remote viewer or server recording while a guest is scaled can therefore deliver initial frames from the old low-resolution raster. The server recording path starts its screencast after a seed screenshot, during which the screenshot's painting hold may already have ended, so that seed does not guarantee the screencast remains drawn at full detail.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/web/src/browser/HostedBrowserWebview.tsx",
+    "line": 323,
+    "title": "Re-report drawing after a crashed guest is replaced",
+    "body": "If a guest crashes while picture-in-picture or recording keeps fullDetail true, hideDestroyedGuest clears the host's drawn state. The replacement webview is mounted under a new webviewGeneration, but this effect does not depend on that generation or re-report after registration. Subsequent screenshots consequently wait for the one-second fallback even after the replacement is fully drawn; the existing registration path explicitly re-reports shown but not capture-drawn.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/web/src/browser/HostedBrowserWebview.tsx",
+    "line": 313,
+    "title": "Do not acknowledge drawing before the webview exists",
+    "body": "The effect can schedule and send its drawn report while preview configuration is still loading: the component returns null when config is absent, but the effect checks only hydration, bridge, serverDriven and fullDetail. If picture-in-picture or recording is already active and configuration resolves after those two frames, the host retains a drawn acknowledgement for a webview that has not yet mounted. The effect does not rerun when config arrives, so a screenshot soon after guest attachment can bypass the wait and capture before the full-detail placement has painted.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/web/src/browser/HostedBrowserWebview.tsx",
+    "line": 323,
+    "title": "Invalidate the drawn report when the viewport transform changes",
+    "body": "While fullDetail stays true, resizing the panel, changing the device viewport, or changing zoom can replace the webview's transform without rerunning this effect. In particular, a tab previously at scale 1 can become scaled and receive its matrix3d placement while the host still considers it already drawn. A screenshot arriving before that new placement has painted is sent immediately and can copy the previous low-resolution raster, the race this handshake is intended to prevent.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/desktop/src/preview/DesktopBrowserHost.ts",
+    "line": 292,
+    "title": "A pending draw lets later CDP commands overtake the screenshot",
+    "body": "When a tab is not already marked drawn, Page.captureScreenshot waits for the renderer, but subsequent commands are forwarded immediately. For example, a concurrent Runtime.evaluate that changes the page can reach Chromium before the earlier screenshot, so the capture contains the later state; a Page.navigate can instead invalidate the screenshot. Previously the screenshot was sent immediately, and only screenshots themselves are queued by takeScreenshot.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/web/src/browser/HostedBrowserWebview.tsx",
+    "line": 323,
+    "title": "Drawn acknowledgement is not tied to the guest being mounted or replaced",
+    "body": "The effect can report drawn while config is still loading and the component returns null, because config is not a dependency. If the guest attaches later, the host can send a screenshot immediately based on an acknowledgement made before any webview existed. Conversely, when a guest crashes while PiP or recording remains active, hideDestroyedGuest clears the host's drawn state, but webviewGeneration is not a dependency and registration only re-reports shown. The replacement guest is therefore never acknowledged until fullDetail changes, so subsequent screenshots wait the full second and fall back even though the guest is drawn.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/desktop/src/preview/DesktopBrowserHost.ts",
+    "line": 391,
+    "title": "Screencasts start before the full-detail placement is drawn",
+    "body": "Page.startScreencast sets painting activity but immediately forwards the CDP command without the draw handshake used for screenshots. For a narrow desktop preview, the first screencast frames can therefore be captured from the existing low-resolution raster before the renderer receives the activity update and paints the matrix transform. Server-side recordings and viewers use Page.startScreencast, so the beginning of a recording can still contain blurred frames despite this change.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/desktop/src/preview/DesktopBrowserHost.ts",
+    "line": 292,
+    "title": "A waiting screenshot can be overtaken by later CDP commands",
+    "body": "When a tab is not already marked drawn, Page.captureScreenshot is deferred for up to one second, but subsequent non-screenshot commands are forwarded immediately. For example, a screenshot followed by Runtime.evaluate that changes the page can capture the changed page even though the screenshot command arrived first. Previously the screenshot was sent synchronously, and the new fast path preserves ordering only for already-drawn tabs.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/web/src/browser/HostedBrowserWebview.tsx",
+    "line": 323,
+    "title": "A replacement guest never re-reports its drawn state",
+    "body": "If a guest crashes while picture-in-picture or recording keeps fullDetail true, the desktop manager clears its drawn state when the old guest is destroyed. Crash recovery remounts the webview by changing webviewGeneration, but this effect does not depend on that generation and therefore never sends true for the replacement. Subsequent screenshots of that tab unnecessarily wait for the one-second fallback for as long as fullDetail remains true.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/web/src/browser/HostedBrowserWebview.tsx",
+    "line": 313,
+    "title": "The drawn report can precede the webview's existence",
+    "body": "The effect runs when settings are hydrated even if config is still unavailable, although the component returns null without mounting a webview in that state. If picture-in-picture or recording is already active, it can report drawn after two frames with no guest present. Once config arrives this effect does not rerun, so a screenshot immediately after the guest attaches can bypass the wait and capture before the new guest has painted at full detail.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

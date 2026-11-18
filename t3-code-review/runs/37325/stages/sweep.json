@@ -1,0 +1,58 @@
+[
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1404,
+    "title": "Cleanup after the root run gives up for good on one transient storage or allocation error and skips all remaining work",
+    "body": "endWorkLostAfterRootRun runs every read and conditional write in one generator. Any failure is caught by catchCauseIf, logged as a warning, and the function returns. Examples: SQLITE_BUSY, a decode error on one child row, or an IdAllocator error. The provider event consumer then ends, and nothing tries again. Failure at the first subagent also skips every later subagent and every root tool call, since the loop is aborted. The root-active path does the opposite: it wraps writeFinalRunEvents in Effect.retry with exponential backoff because 'Storage failures can be defects'. So a brief disk or lock hiccup while a dead Codex runtime is being cleaned up leaves its outlived subagents and background commands Running for good. The list only covers write conflicts ([0]/[10]/[14]) and the root-active read failure ([16]), not a storage error on this path or the remaining items being skipped.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/provider-muse/src/server/adapter.ts",
+    "line": 1145,
+    "title": "Muse fails its stream with ProviderAdapterProtocolError, so runtimeLost is never true for Muse despite the PR's claim",
+    "body": "The PR says 'Pi and Muse also fail their own event streams, so their runs' open root tool calls and outlived subagents are now ended on that failure too'. Muse's failHost calls Queue.fail(events, protocolError(...)), which builds a ProviderAdapter.ProviderAdapterProtocolError, not a ProviderAdapterEventStreamError. It does this only when a turn is active, and after it has already emitted a failed turn.terminal through finish(). RunExecutionService decides runtimeLost with isProviderEventStreamError(squashed.cause), so a Muse transport failure never takes either new cleanup path. With no active turn (the outlived-subagent case), Muse does not fail the stream at all. The PR description and its new comments describe coverage that does not exist. Any Muse cleanup comes only from ProviderSessionManager's backgroundTasksEndWithProcess release path. No test covers the Muse claim.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 158,
+    "title": "Only command_execution and dynamic_tool are ended on runtime loss; other in-flight root items stay Running",
+    "body": "openRootToolCalls is filled only for processBoundToolCallTypes (command_execution, dynamic_tool), and only inside the backgroundCapableTurnItemTypes branch of trackChildLifecycle. If the Codex app-server dies during a file_change (apply_patch), web_search or file_search item, that item stays running/pending after the run is written as failed. The same goes for a pending approval_request or user_input_request. The PR title promises that 'work a dead provider process was running no longer stays Running', but these items are neither tracked nor read by loadLostRootToolCalls. The repro test covers only command_execution.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 366,
+    "title": "The same runtime loss is recorded as 'interrupted' for root tool calls but 'failed' for subagents and child commands",
+    "body": "interruptLostToolCalls writes status 'interrupted' for root command_execution/dynamic_tool items. endWorkLostAfterRootRun then calls cascadeTerminalizeRunOwnedSubagents with status 'failed', which also writes the child thread's command_execution items as 'failed'. On the root-active path the run itself is written as 'failed'. So one SIGKILL shows the root command as 'Interrupted', as if the user had stopped it, while the subagent's identical command shows 'Failed'. ProviderSessionManager's release cleanup uses 'interrupted' for subagents too. Stored results should follow what actually happened, a provider crash, and agree across the records this change writes.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderSessionManager.ts",
+    "line": 2861,
+    "title": "Marking every manager-raised error raisedByT3 skips cleanup when T3 itself kills the Codex process after a failed write",
+    "body": "A failed session-scoped ingestion write is mapped to an EventStreamError with raisedByT3: true. That error ends the event pump, and the manager calls releaseEntry(reason 'runtime_error'), which closes the session scope and kills the Codex app-server. Every subscribed run gets the raisedByT3 cause, so runtimeLost is false and neither the root-active path nor endWorkLostAfterRootRun ends the tracked commands or subagents. The manager's own release cleanup is gated on backgroundTasksEndWithProcess, which Codex does not set. The process really is gone, yet the new comment at RunExecutionService 2021 ('a session T3 released ... leaves work ... that the releaser settles') is false for Codex, and the work stays Running until restart recovery.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 2256,
+    "title": "A turn-start failure caused by the dying runtime interrupts the event fiber before its runtime-loss cleanup can run",
+    "body": "When startTurn, resumeTurn or compactThread fails, the start path calls Fiber.interrupt(providerEventFiber) and writes the failed run without lostToolCalls. If that failure comes from the provider runtime dying, the event fiber may not have handled the stream failure yet, or may be inside its catch handler. Examples: a Codex transport error, or OpenCode startTurn returning EventStreamError from streamFailure. Its interrupt-only cause is then ignored, so loadLostRootToolCalls and endWorkLostAfterRootRun never run. Root tool calls that had already streamed as running stay Running with a failed run.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1381,
+    "title": "A nested subagent's node and item are written by the parent's cascade and again by its own write, which can leave its row running",
+    "body": "For each stored subagent, the cascade passes nodes where node.threadId === subagent.childThreadId and child items on that thread. For a parent subagent, this includes a nested runless native subagent's node and its 'subagent' turn item on the child thread. The parent's write therefore marks the nested node and item failed without touching the nested subagent row. The nested subagent then gets its own writeIfSubagentUnchanged, which writes duplicate node events. If that second write is refused, or fails as described above, the nested subagent row stays running while its node and item read failed, a split state that nothing reconciles.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

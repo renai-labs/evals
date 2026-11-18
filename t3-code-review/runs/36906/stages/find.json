@@ -1,0 +1,98 @@
+[
+  {
+    "file": "apps/web/src/components/settings/ProviderInstanceCard.tsx",
+    "line": 731,
+    "title": "A coalesced echo can leave obsolete saves masking a later external update",
+    "body": "Save snapshots A, B, then A again, and let all three replies arrive before the config stream coalesces them into a single A snapshot. Matching only the earliest A leaves B and the final A pending even though all writes have landed. If another client then changes the list to B, it matches the obsolete pending B and is treated as its echo, leaving the obsolete A as `current`. The card displays A instead of the stored B, and the next custom-model edit writes A back over the external change. The repeated-snapshot test covers the coalesced echo but does not follow it with an external update matching an intermediate snapshot.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/web/src/components/settings/ProviderInstanceCard.tsx",
+    "line": 763,
+    "title": "An external refresh before a delayed receipt can leave a completed save pending indefinitely",
+    "body": "Suppose a save commits, another client subsequently changes the custom-model list, and the config stream delivers only that external snapshot before this client's save receipt arrives. Because the save is still in flight, `pendingCustomModelSaves` retains it despite the unmatched refresh. The later successful receipt records the already-current external snapshot as `storedAtReply`, so no further stream change is required and the old submitted list remains displayed indefinitely. A subsequent model edit then overwrites the external update. The existing external-refresh test delivers a matching complete echo before the external snapshot, so it does not exercise this ordering.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/web/src/components/settings/ProviderInstanceCard.tsx",
+    "line": 759,
+    "title": "A failed save can still be persisted by a later overlapping save",
+    "body": "Edit model A and submit it, then edit model B before A's request replies. B's whole-list request includes the optimistically pending A edit. If A's request fails but B's succeeds, the UI reports A's save as failed and keeps its draft, yet B's successful write persists A's supposedly failed edit as well. Removing A's entry from the pending queue on failure cannot remove it from the already-submitted B snapshot. This matters particularly when the failed draft contains model options the user expects not to have been applied.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/web/src/components/settings/ProviderInstanceCard.tsx",
+    "line": 735,
+    "title": "An external refresh before a delayed receipt leaves an overwritten save pending",
+    "body": "Save model A, then have another client overwrite it after the server commits the save but before its receipt reaches this client. If the configuration stream delivers only the external snapshot, the save is still in flight and is retained. When its receipt arrives, settle records the external snapshot as storedAtReply, so the obsolete save remains current indefinitely. Editing model B then writes the obsolete A value back over the external change. A focused browser test could not run because Playwright Chromium was unavailable.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/web/src/components/settings/ProviderInstanceCard.tsx",
+    "line": 731,
+    "title": "A coalesced repeated echo can mask a later external update",
+    "body": "Submit snapshots A, B, A and receive only the final A echo. findIndex retires the first A and leaves B and the final A queued, even though all three writes have landed. If another client subsequently changes the list to B, that external update matches the retired-looking B entry and the code keeps the stale final A as current. A subsequent edit sends A again and silently overwrites the external update. The coalesced-echo test does not exercise an external refresh matching an intermediate queued snapshot.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/web/src/components/settings/ProviderInstanceCard.tsx",
+    "line": 759,
+    "title": "A later successful save can persist an earlier failed edit",
+    "body": "Submit an edit to model A, then edit model B before A's receipt arrives. B's whole-list write includes the optimistic A edit. If A's write fails but B's succeeds, removing A's queue entry does not remove A from B's already-submitted snapshot: the server stores A anyway, although its save was reported as failed and its draft was kept for retry. The failure test only starts the next edit after the first failure has already been processed.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/web/src/components/settings/ProviderInstanceCard.tsx",
+    "line": 763,
+    "title": "A delayed receipt can pin a save over a newer external refresh",
+    "body": "If a save commits, another client updates the custom-model list, and that external snapshot reaches this card before the first save's receipt, pendingCustomModelSaves keeps the still-in-flight save. The receipt then records the already-new external snapshot as storedAtReply, so no subsequent reconciliation occurs unless the list changes again. The card continues displaying the old submitted list, and editing another model writes that list back, silently overwriting the external change. This differs from the covered external-refresh cases, which first deliver the saved list's echo.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/web/src/components/settings/ProviderInstanceCard.tsx",
+    "line": 731,
+    "title": "Coalesced repeated snapshots can mistake a later external change for an old echo",
+    "body": "Save snapshots A, B, A, receive all three receipts, and let the config stream coalesce them into a single A snapshot. findIndex retires only the first A, leaving acknowledged B and A pending indefinitely. If another client later changes the list to B, that genuine external refresh matches the stale queued B and is treated as its echo; the remaining A becomes current. The UI then shows A instead of the server's B, and the next custom-model save overwrites B. The repeated-snapshot test covers coalescing but not a subsequent external refresh matching an intermediate snapshot.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/web/src/components/settings/ProviderInstanceCard.tsx",
+    "line": 735,
+    "title": "An external refresh before a delayed receipt can leave a stale save active",
+    "body": "Save A, then have another client overwrite A after that write commits but before its receipt arrives. If the configuration stream delivers only the external snapshot, the unmatched refresh retains A because its receipt is still pending. The successful receipt then records that external snapshot as storedAtReply, leaving A as the displayed current list indefinitely. A subsequent edit writes A back over the external change. The reconciliation treats the current stream value at receipt time as a baseline, even though it may already be newer than the write.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/web/src/components/settings/ProviderInstanceCard.tsx",
+    "line": 759,
+    "title": "A later successful save can persist an earlier failed edit",
+    "body": "Submit an edit to model A, then edit and save model B while A is still pending. B's whole-list write includes the optimistic A edit. If A's write fails but B's succeeds, removing A's save from the queue cannot remove it from B's already-submitted snapshot: the supposedly failed A edit is persisted alongside B. This also means canceling A's retained failed draft does not prevent that edit from taking effect.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/web/src/components/settings/ProviderModelsSection.tsx",
+    "line": 258,
+    "title": "A late receipt can dismiss a replacement editor remounted by filtering",
+    "body": "With more than eight models, submit an edit while its receipt is delayed, filter its row out, and clear the filter. Filtering unmounts and remounts CustomModelEditor without incrementing editAttemptRef, so the reopened editor is a new draft with the same attempt number. When the earlier save succeeds, it closes that replacement editor, including any draft the user has started there.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/web/src/components/settings/ProviderInstanceCard.tsx",
+    "line": 759,
+    "title": "Optimistic renaming can discard a failed draft when the model is filtered",
+    "body": "Filter the model list by a model's current display name, edit that name to one that no longer matches the filter, and save. The optimistic customModels list immediately changes the displayed name, so ProviderModelsSection filters out the row and unmounts its editor before the save completes. If the write fails, the old row returns but the editor's draft state has already been destroyed, contrary to the failed-edit retry behavior.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

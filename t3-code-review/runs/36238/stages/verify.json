@@ -1,0 +1,225 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "file": "apps/server/src/orchestration-v2/ProviderEventIngestor.ts",
+    "line": 666,
+    "title": "Hub fallback only fills a missing reset, by design",
+    "body": "The guard `reported.class === \"usage_limit\" && reported.resetAt == null` is deliberate. The comment above it reads \"A proxied CLI can drop the reset time; the hub still knows when its pool refills.\" A reset the CLI does report is used unchanged, the same as before this PR.",
+    "reason": "Deliberate scope, per the comment. Using the CLI-reported reset is pre-existing behavior this PR does not change."
+  },
+  {
+    "candidate": 1,
+    "verdict": "plausible",
+    "same_as": null,
+    "file": "apps/server/src/orchestration-v2/ProviderEventIngestor.ts",
+    "line": 668,
+    "title": "Hub endpoint comes from the provider-wide snapshot, not the failing run's route",
+    "body": "The endpoint comes from `instances.getInstance(...)` -> `snapshot.getSnapshot` -> `auth.endpoint`. For Claude, that snapshot's `endpoint` is computed in checkClaudeProviderStatus from `readClaudeSettingsEnv(claudeSettings, cwd /* stateDir */, ...)`, which calls `claudeSettingsPaths(path, configDirPath, undefined, ...)` and so reads only user and managed settings files. A run, however, starts Claude with `settingSources: [\"user\", \"project\", \"local\"]` (ClaudeAdapterV2.ts:5314/5346), so a project's .claude/settings.json `env.ANTHROPIC_BASE_URL` can send the run elsewhere. Trigger: the user settings point at hub A, and a project overrides to another endpoint. That run fails with usage_limit and no resetAt, and `usageLimitResets.resetAt(driver, A, model)` stamps hub A's pool reset on a failure hub A never served. In the reverse case, a hub set only at project level is never consulted. Confirmation: a run where the Claude CLI applies the project-level ANTHROPIC_BASE_URL while every hub account for the driver is spent.",
+    "reason": "The mismatch between the snapshot and the run's settings is real in the code. The wrong-pool result depends on that configuration and on the hub's state."
+  },
+  {
+    "candidate": 2,
+    "verdict": "plausible",
+    "same_as": 1,
+    "reason": "Same defect as candidate 1: the provider-wide snapshot endpoint vs. a project-level route."
+  },
+  {
+    "candidate": 3,
+    "verdict": "plausible",
+    "same_as": 1,
+    "reason": "Same defect as candidate 1."
+  },
+  {
+    "candidate": 4,
+    "verdict": "plausible",
+    "same_as": null,
+    "file": "apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts",
+    "line": 4814,
+    "title": "Codex adapter's stale limited item can overwrite the hub-derived resetAt",
+    "body": "publishRootTerminal stores the failure item in `limitedTurnItems` with the adapter's own resetAt, which is null when the snapshot had no spent window. The ingestor then adds the hub's resetAt only to its own domain event. On a later `account/rateLimits/updated`, the adapter checks its stale copy: `if (resetAt === null || item.failure.resetAt != null) continue;`. That check passes, so it emits `turn_item.updated` with `failure: { ...item.failure, resetAt }` taken from the single-account/native snapshot. The ingestor's `turn_item.updated` case stores the payload as is, replacing the hub's pool reset. Confirmation: Codex sending a rate-limit update with a spent window that has a reset while the limited item is still kept (e.g. from another thread on the same app-server) behind a hub.",
+    "reason": "The overwrite path is real. Whether such a notification arrives depends on Codex/hub runtime behavior."
+  },
+  {
+    "candidate": 5,
+    "verdict": "plausible",
+    "file": "apps/server/src/provider/ClaudeProvider.ts",
+    "line": 779,
+    "title": "Hub endpoint dropped when Claude capabilities probe fails",
+    "body": "checkClaudeProviderStatus returns early when the capabilities probe fails or times out (`if (!capabilities) { return buildServerProvider({ ... auth: { status: \"unknown\" }, ... }) }`). ANTHROPIC_BASE_URL and `const endpoint = customApiEndpoint ? URL.parse(baseUrl?.trim() ?? \"\")?.origin : undefined;` are only computed after that return, although both come from settings and environment, not from the probe. While that snapshot is current, the ingestor's `(...)?.auth.endpoint` is undefined, so the hub fallback is skipped and a proxied usage_limit is stored with resetAt null. The mechanism is in the code. The trigger is a probe failure or timeout in a real environment. Seeing a proxied 429 stored without a reset after a probe timeout, with a hub at that origin, would confirm it.",
+    "reason": "Endpoint resolution is tied to probe success; the trigger depends on the probe failing in the environment"
+  },
+  {
+    "candidate": 6,
+    "verdict": "plausible",
+    "same_as": 5,
+    "reason": "Same early return on probe failure that drops the endpoint"
+  },
+  {
+    "candidate": 7,
+    "verdict": "plausible",
+    "same_as": 5,
+    "reason": "Same early return on probe failure that drops the endpoint"
+  },
+  {
+    "candidate": 8,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "`apiProviderAuthMetadata` returns Bedrock metadata only for `apiProvider === \"bedrock\"`. In Bedrock mode Claude sends requests to Bedrock, not to ANTHROPIC_BASE_URL, and a CLIProxyAPI hub doesn't serve the Bedrock protocol, so leaving out the endpoint is correct"
+  },
+  {
+    "candidate": 9,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The pending placeholder (`message: \"Claude provider status has not been checked in this session yet.\"`) exists only until the first status check finishes. That is a general startup window this PR doesn't create, and before the PR such failures got no reset either"
+  },
+  {
+    "candidate": 10,
+    "verdict": "plausible",
+    "file": "apps/server/src/provider/CodexProvider.ts",
+    "line": 121,
+    "title": "Codex routed to a hub via OPENAI_BASE_URL env publishes no endpoint",
+    "body": "codexRouteBaseUrl only reads config/read: `if (providerId === \"openai\") return routing.openai_base_url || null;`. With openai_base_url unset but OPENAI_BASE_URL=http://hub:8317/v1 in the instance environment, it returns null, so routesToNativeOpenai treats the route as native and codexCustomEndpoint returns undefined. No auth.endpoint is published, so the ingestor never asks the hub and stores resetAt null. CodexManagedRuntime deletes OPENAI_BASE_URL because it redirects traffic, so the repo assumes Codex honours it. Whether the current Codex CLI still does, and leaves it out of config/read, is outside the code.",
+    "reason": "Mechanism is in the code; the trigger depends on Codex CLI env handling, which the code cannot show"
+  },
+  {
+    "candidate": 11,
+    "verdict": "plausible",
+    "file": "apps/server/src/provider/CodexProvider.ts",
+    "line": 774,
+    "title": "Endpoint comes from machine-wide config/read, not the failing workspace's routing",
+    "body": "The probe reads `client.request(\"config/read\", { includeLayers: false })` and its comment says it excludes the launch project's config. If a trusted project's .codex/config.toml sets a different model_provider or base_url, the run's real hub can differ from auth.endpoint. Then the fallback either finds no hub or reads an unrelated hub's pool. Confirming this needs evidence that Codex applies project-level routing overrides to app-server turns.",
+    "reason": "Depends on Codex project-config layering, which the code cannot establish"
+  },
+  {
+    "candidate": 12,
+    "verdict": "plausible",
+    "file": "apps/server/src/provider/CodexProvider.ts",
+    "line": 774,
+    "title": "Codex endpoint missing when config/read times out or account/read returns early",
+    "body": "`endpoint: config ? codexCustomEndpoint(config) : undefined` leaves the endpoint undefined when config/read fails or exceeds CODEX_CONFIG_PROBE_TIMEOUT_MS. The early return `if (!accountResponse.account && accountResponse.requiresOpenaiAuth)` skips config/read entirely. In the early-return case the instance is already reported as unauthenticated (line 913), and the timeout depends on probe timing. Confirming this needs a usable hub-routed Codex instance that hits either path.",
+    "reason": "Mechanism is real; whether it triggers depends on timing and on Codex auth behaviour"
+  },
+  {
+    "candidate": 13,
+    "verdict": "confirmed",
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 228,
+    "title": "A full monthly_spend window with no reset makes the hub pool reset null",
+    "body": "claudeUsageResponseToLimits adds `{ id: \"monthly_spend\", kind: \"monthly\", label: \"Monthly spend\", usedPercent: spendPercent }` with no resetsAt, and readSpendPercent can return 100. windowLimitsModel returns true for any id without the seven_day_ prefix, so this window joins `spent` next to an exhausted five_hour window that has a valid future reset. Date.parse(\"\") is NaN, and `if (resets.some((reset) => !Number.isFinite(reset))) return null;` discards the known five-hour reset. The usage_limit failure is stored with resetAt null and recovery is not armed.",
+    "reason": "The extra-spend window has no reset, and its NaN drops the account's real refill time"
+  },
+  {
+    "candidate": 14,
+    "verdict": "confirmed",
+    "same_as": 13,
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 228,
+    "title": "Full monthly spend window hides a known rolling reset",
+    "body": "Same defect as candidate 13.",
+    "reason": "Duplicate of 13"
+  },
+  {
+    "candidate": 15,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Depends on CLIProxyAPI's own cooldown timing, which the code doesn't show. The claimed result, a usage_limit stored with resetAt null and never recovered, is the pre-existing behavior for every proxied failure before this PR (ProjectionStore recovery requires `$.failure.resetAt IS NOT NULL`). The PR only adds one dated retry first, so it doesn't make this worse."
+  },
+  {
+    "candidate": 16,
+    "verdict": "confirmed",
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 256,
+    "title": "Hub fallback matches sources by origin only, mixing path-prefixed hubs on one host",
+    "body": "Trigger: two usage-limit sources configured as https://example.com/hub-a and https://example.com/hub-b (the management client keeps base paths: `base.pathname = base.pathname.replace(/(\\/management\\.html)?\\/?$/i, \"/\")` in cliproxyApi.ts), with Codex/Claude pointed at https://example.com/hub-a/v1. Both snapshots store `{ origin: url.origin }` (line 89) and the provider endpoint is also reduced to an origin (`codexCustomEndpoint` returns `url.origin`; ClaudeProvider `URL.parse(...)?.origin`). The filter `current.filter((source) => source.origin === endpoint)` keeps both hubs, and hubPoolResetAt combines their accounts. An account with room in hub-b returns null, so recovery is suppressed; a spent hub-b account can supply an earlier reset, so the thread resumes or is snoozed at the wrong time.",
+    "reason": "Origin-only matching ignores the path prefix that the hub client explicitly supports."
+  },
+  {
+    "candidate": 17,
+    "verdict": "confirmed",
+    "same_as": 16,
+    "reason": "Same origin-only filter at line 256."
+  },
+  {
+    "candidate": 18,
+    "verdict": "confirmed",
+    "same_as": 16,
+    "reason": "Same origin-only filter at line 256."
+  },
+  {
+    "candidate": 19,
+    "verdict": "confirmed",
+    "same_as": 16,
+    "reason": "Same origin-only filter at line 256."
+  },
+  {
+    "candidate": 20,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Exact origin matching is the deliberate design (\"Only the hub at the instance's endpoint serves its turns.\"), and both sides are URL.origin-normalized. Treating host aliases (localhost vs 127.0.0.1, LAN or Tailscale names) as one server would need name resolution, which is an optional improvement. A mismatch only gives the pre-PR result: no reset time."
+  },
+  {
+    "candidate": 21,
+    "verdict": "plausible",
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 258,
+    "title": "Reset fallback treats the empty, still-loading hub cache as 'no hub configured'",
+    "body": "UsageLimitSources starts with `Ref.make<ReadonlyArray<UsageLimitSourceSnapshot>>([])` and runs its first load in the background (`yield* refresh.pipe(Effect.forkScoped)`). Newly added sources are also read in the background (`Stream.runForEach(() => refresh), Effect.forkScoped`). That read lists the hub's accounts, then calls once per account, at most 4 at a time, each with a 15s timeout, so it can take a while. If a proxied turn fails with usage_limit and no resetAt in that window, `if ((yield* atEndpoint).length === 0) return null;` returns without refreshing or waiting. ProviderEventIngestor computes hubResetAt only once and stores `failure = reported`, so the failure keeps no reset even after the hub loads and reports the spent pool. Confirming it needs a startup trace: a scheduled or queued turn hitting a spent pool before the first refresh publishes.",
+    "reason": "The mechanism is real and new in this PR. Whether a failure lands before the first refresh publishes depends on timing."
+  },
+  {
+    "candidate": 22,
+    "verdict": "plausible",
+    "same_as": 21,
+    "reason": "Same defect: the empty cache before the first refresh triggers the early return at line 258."
+  },
+  {
+    "candidate": 23,
+    "verdict": "plausible",
+    "same_as": 21,
+    "reason": "Same defect: the empty cache before the first refresh triggers the early return at line 258."
+  },
+  {
+    "candidate": 24,
+    "verdict": "plausible",
+    "same_as": 21,
+    "reason": "Same defect: the empty cache before the startup or settings-change refresh triggers the early return at line 258."
+  },
+  {
+    "candidate": 25,
+    "verdict": "confirmed",
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 260,
+    "title": "An unrelated slow hub cancels the batch refresh, so the failing hub's fresh snapshot is never used",
+    "body": "With two enabled usage-limit sources where the unrelated one is slow or unreachable (each management request may run up to 15s: `Effect.timeout(\"15 seconds\")` in cliproxyApi.ts:428), the fallback's `yield* sources.refresh.pipe(Effect.timeout(\"5 seconds\"), Effect.ignore);` cancels the whole refresh. `refresh` reads all sources with `Effect.forEach(entries, ..., { concurrency: 4 })` and only then runs `yield* publish(snapshots);` (UsageLimitSources.ts:124-129), so even the matching hub's prompt result is dropped. `hubPoolResetAt` then runs on the previous poll, which typically still shows room, and returns null. The usage_limit failure event is committed with no resetAt even though the matching hub reports a spent pool. The test mocks refresh as a single effect and does not cover multiple sources.",
+    "reason": "The batch-wide publish plus the 5s timeout makes an unrelated hub's latency drop the matching hub's fresh data."
+  },
+  {
+    "candidate": 26,
+    "verdict": "confirmed",
+    "same_as": 25,
+    "reason": "Same defect: the batch refresh is cancelled by the 5s timeout before publish, so the stale snapshot gives a null reset."
+  },
+  {
+    "candidate": 27,
+    "verdict": "confirmed",
+    "same_as": 25,
+    "reason": "Same defect as 25."
+  },
+  {
+    "candidate": 28,
+    "verdict": "confirmed",
+    "same_as": 25,
+    "reason": "Same defect as 25."
+  },
+  {
+    "candidate": 29,
+    "verdict": "plausible",
+    "file": "apps/server/src/usage/UsageLimitSources.ts",
+    "line": 260,
+    "title": "Bursts of usage_limit failures each trigger a full hub re-read with no dedup, which can push accounts to probeFailed",
+    "body": "Every proxied usage_limit terminal without a resetAt calls `sources.refresh`. Refreshes run one at a time (`refreshLock.withPermits(1)`) and are never deduplicated or skipped when the data is recent, so a burst of failing threads re-reads every account through the hub's api-call back to back. If the provider rate-limits these reads, `readAccount` records the account as unavailable (`Effect.orElseSucceed(() => ... makeUnavailableUsageLimits({ reason: \"probeFailed\" ...}))`) and `hubPoolResetAt` returns null (`if (account.usageLimits.unavailable) return null;`). Later failures then get no reset, and probe errors are published to the hub card. To confirm, show that api.anthropic.com/api/oauth/usage returns 429 when polled back to back like this.",
+    "reason": "The repeated refreshes are real in the code, but whether they trigger 429s depends on the external endpoint's rate limits."
+  }
+]

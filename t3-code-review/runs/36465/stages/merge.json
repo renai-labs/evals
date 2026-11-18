@@ -1,0 +1,31 @@
+[
+  {
+    "file": "apps/server/src/cloud/ManagedEndpointRuntime.ts",
+    "line": 849,
+    "title": "Interrupt during relay-client tracking leaves the active connector without supervisor, output reader or watchers",
+    "body": "Trigger: applyConfig (or reconcileConfig, e.g. from the CloudLink link/activate handlers) is interrupted while `relayClientLedger.track(Number(child.pid))` is running inside `Effect.uninterruptible(...)` (lines 831-848). On macOS this step spawns /bin/ps and on every platform it does an atomic file write, so the window is real. The interrupt is held until the block ends, so the block still runs `yield* Ref.set(activeRef, connector)`. The interrupt then fires at the next interruptible point, `yield* Effect.forkIn(observeConnectorOutput(connector), connectorScope);` (line 849), so observeConnectorOutput, superviseConnector, watchConnectorRegistration and watchConnectorReadiness (lines 849-852) are never forked.\n\nWrong result: activeRef owns a running cloudflared child that nothing restarts if it exits, nothing reads its stdout/stderr, and nothing watches registration or readiness. The next applyConfig with the same config takes the early return `if (active?.configKey === nextConfigKey) { ... if (isRunning) return { status: \"running\", ... } }` (lines 724-733), so the forks are never started and the tunnel stays unmonitored. Before this PR there was no async step between the spawn and the forks, so this state could not happen. The new interruption test calls `applyConfig(null)` right away and never observes it.\n\nFix: fork the four fibers inside the uninterruptible region (or close connectorScope / clear activeRef when interrupted before the forks run).",
+    "sources": [
+      0,
+      1,
+      3
+    ]
+  },
+  {
+    "file": "apps/server/src/cloud/RelayClientLedger.ts",
+    "line": 160,
+    "title": "Ledger may record the /usr/bin/env trampoline's cmdline, so an orphaned cloudflared is later treated as gone and left running",
+    "body": "In production on Linux with GNU env, the non-blocking spawner rewrites the cloudflared spawn to `/usr/bin/env -- <cloudflared> tunnel ...`, which later execs cloudflared under the same PID. ManagedEndpointRuntime calls `relayClientLedger.track(Number(child.pid))` as soon as the spawn resolves, and track reads `/proc/<pid>/cmdline` through `const client = yield* identify(pid);`. If that read happens before env calls execvp, the entry stores `command: \"/usr/bin/env -- /path/cloudflared tunnel ...\"`. The start time stays the same across exec, but after a server crash `compare` checks `(identity.command === undefined || observed.command === identity.command)`. That check fails against cloudflared's real cmdline and returns \"gone\". stopOrphan then returns true without sending a signal, and reapEntry deletes the record, so the orphaned cloudflared keeps running. That is exactly what the ledger exists to prevent. The ledger tests spawn `sleep` directly, so they never go through the trampoline.",
+    "sources": [
+      2
+    ]
+  },
+  {
+    "file": "apps/server/src/cloud/RelayClientLedger.ts",
+    "line": 200,
+    "title": "PID can be recycled between the identity check and process.kill in stopOrphan",
+    "body": "stopOrphan checks identity with `let state = yield* compare(client);` (and again in the polling loop), then separately calls `signal(client.pid, name);`, which is a raw `process.kill(pid, name)`. compare is async: it reads /proc on Linux and spawns /bin/ps on macOS. If the orphaned relay client exits and its PID is reassigned in the gap between compare finishing and the kill, SIGTERM (or SIGKILL after polling) goes to an unrelated process. That breaks the comment's promise that 'a recycled pid is never touched'. The window is small and depends on how the OS reuses PIDs; forcing fast wraparound (for example a low pid_max on Linux) would show it. A complete fix needs pidfd-style signalling, or at least has to state the limitation honestly.",
+    "sources": [
+      4
+    ]
+  }
+]

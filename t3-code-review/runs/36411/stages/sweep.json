@@ -1,0 +1,42 @@
+[
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 9516,
+    "title": "Monitor-completion wakes are absorbed into an open follow-up and become its result, though the original task excludes monitor runs",
+    "body": "Trigger: a follow-up is open (for example held on an awaited command, or still running) and a monitor ends, so its notification (source.kind 'monitor', outcome 'completed') dispatches a wake. mayStartSubagentFollowup only rejects monitor 'updated', so the new code tags this monitor-completion run with the follow-up's delegatedTaskId. delegatedTaskResultRun has no monitor exclusion. The original task's delegatedTaskProgress removes monitor-notification runs from workRuns, and cancelDelegatedTask excludes them from activeRun. So for a follow-up, the monitor wake's reply becomes the delivered result (or holds the task until that run ends), unlike the original task. Wrong result: the parent gets the monitor wake's reply in place of the follow-up's answer.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 14154,
+    "title": "Stopping the child (or a parent Stop that stops it too) settles a held follow-up as completed with its interim reply",
+    "body": "Trigger: a follow-up's run has completed with an interim reply and the task is held only by the child's awaited background command. The user stops the child thread, or stops the parent, which runs stopDelegatedTasks and sends thread.stop to the child. cancelIdleOrphans skips the task because a child run carries its delegatedTaskId, and dispatchSubagentStop returns for bound runs. No cancelledRunId is set. Stopping kills the command and clears the background list; settlesChildWork then calls finalizeAppOwnedSubagent. delegatedTaskAwaitsWork is now false, so the task settles as 'completed' with the interim text and planDelegatedCompletionDelivery may wake the parent. The stored result says the work completed when it was stopped. This trigger differs from the task_cancel path in [0].",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 9496,
+    "title": "Every notification to a subagent child now loads all of the child's runs before checking whether the original task is open",
+    "body": "For every notification message.dispatch to a subagent child, recordSubagentFollowup now calls getThreadRecords(childThreadId, ['runs']) with no filter. It does this before the check `original === undefined || original.result === null` that returns early. Long-lived children that get many wakes (monitors, buffered provider wakes, PR-watch news) pay a full runs read on each wake, while the parent and child locks are held. That serialises other dispatches to both threads. The repo treats per-event full reads as performance regressions; reading only the latest tagged run, or checking the original first, would avoid it.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 9516,
+    "title": "A queue-held follow-up counts as open and absorbs a wake; it can complete with the wake's reply before its own prompt runs",
+    "body": "openFollowup only checks result === null and cancelledRunId === undefined. It does not check whether the task's own run has started. If the latest follow-up's run is queued with queueHeld (task status 'idle') and a notification run starts, the wake run is tagged with that task. delegatedTaskResultRun drops queueHeld runs from `awaited`, so the wake run becomes the task's result run. When it completes, the follow-up settles with the wake's reply and the parent is woken, even though the follow-up's prompt never ran. When the held run later executes, the task is already closed and its real answer is never delivered as this task's result.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RestartBackgroundNote.ts",
+    "line": 247,
+    "title": "Unawaited native subagent and background_task entries now hold follow-ups that did not start them, bypassing the old run scoping",
+    "body": "The old delegatedTaskAwaitsSubagents scoped holds to subagents whose runId belongs to the follow-up's runs. The new providerThreads clause uses backgroundWorkHoldsCompletion, which holds for any entry of kind 'subagent' or 'background_task' even when awaited is not set. Example: follow-up B's run starts a native background subagent (an unawaited entry of kind 'subagent' in the background list), while follow-up A's run finishes. A is now held until B's native subagent ends. A's result and the parent's wake are delayed by work A never started. The PR description only acknowledges holds from awaited background work; this unawaited-kind case is not mentioned.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

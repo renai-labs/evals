@@ -1,0 +1,106 @@
+[
+  {
+    "file": "apps/web/src/components/terminal/terminalInputWriter.ts",
+    "line": 41,
+    "title": "Lost final acknowledgement sends an extra paste terminator",
+    "body": "If the final chunk reaches the PTY but its acknowledgement is lost, it already contains the closing bracket, yet the failure branch sets `opened` and sends another `ESC[201~`. A raw-mode program receives that extra sequence as subsequent input; a shell or TUI may interpret it after the paste has already completed. The existing lost-acknowledgement test covers only the opening chunk, not the final chunk.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/web/src/components/terminal/terminalInputWriter.ts",
+    "line": 88,
+    "title": "A brief typing burst makes subsequent keys wait one round trip each",
+    "body": "Once eight small writes are outstanding, every subsequent keystroke is chained to `pending` and dispatched only after the preceding queued keystroke is acknowledged. The pipeline does not refill until the entire queue drains. For example, typing 32 characters over a 200 ms remote connection can leave the last 24 characters taking roughly 4.8 seconds to arrive, even after the initial eight acknowledgements return. The test explicitly expects this serial dispatch.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/web/src/components/ThreadTerminalDrawer.tsx",
+    "line": 937,
+    "title": "Another client can interleave input with a split paste",
+    "body": "The writer is a browser-local map, while the PTY is shared between attached clients. If another browser, desktop window, or mobile client types or pastes while a large paste is waiting for a chunk acknowledgement, its independent terminal.write can reach the same PTY between the chunks. The receiving program then gets that input inside the bracketed paste instead of receiving the original paste intact; the local ordering tests cannot exercise this shared-PTY case.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/web/src/components/ThreadTerminalDrawer.tsx",
+    "line": 958,
+    "title": "An exited PTY can acknowledge dropped paste chunks as successful",
+    "body": "If the shell exits after the client checks its session but before the server handles a chunk, `TerminalManager.write` returns success without writing when the session is exited. The new writer treats that acknowledgement as delivery and can finish a split paste without an interruption notice, even though its remaining data never reached a program. This is especially visible when the exit event is delayed relative to the write responses.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/web/src/components/ThreadTerminalDrawer.tsx",
+    "line": 944,
+    "title": "Report interrupted pastes after the original surface is replaced",
+    "body": "If a large paste is in flight when its terminal view unmounts or is replaced, the remaining chunks are correctly dropped, but `report` suppresses the interruption notice because `terminalRef.current !== terminal`. The replacement view receives no notice either, so the user can return to a partially pasted command without knowing that the rest was discarded. The new remount test checks the writes but does not assert that the interruption is visible.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/web/src/components/terminal/terminalInputWriter.ts",
+    "line": 88,
+    "title": "Queued keystrokes remain serialized after a paste",
+    "body": "If a user types while a large paste is awaiting acknowledgements, every keystroke is appended to the pending promise chain. Once the paste completes, those single-character writes are dispatched one at a time rather than through the eight-write immediate window. On a high-latency remote connection, a short burst can take many round trips to appear, and continued typing keeps the queue growing.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/web/src/components/ThreadTerminalDrawer.tsx",
+    "line": 939,
+    "title": "Blocked recovery keeps a closed viewport attached as a PTY viewer",
+    "body": "An interrupted bracketed paste whose closing write cannot be acknowledged retains the mounted terminal session until a later input successfully recovers it. If the user closes that viewport instead, the retained atom also retains its terminal attach subscription. Attach subscriptions count as PTY viewers and participate in shared-grid sizing, so this invisible, potentially indefinitely retained viewer can keep another device's terminal constrained to the closed viewport's size.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "scripts/scenarios/terminal-large-paste-reaches-program.e2e.ts",
+    "line": 87,
+    "title": "Probe readiness does not guarantee bracketed-paste mode reached the browser",
+    "body": "The probe writes the terminal escape sequence to stdout and immediately creates the ready file. Observing that file only proves the server-side process wrote the sequence; it does not prove the output stream reached and was processed by the browser's terminal surface. The scenario can therefore dispatch its paste before bracketed-paste mode is enabled and intermittently fail its expected framed-byte comparison.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/web/src/components/terminal/terminalInputWriter.ts",
+    "line": 42,
+    "title": "A lost final-chunk acknowledgement can inject an extra closing marker",
+    "body": "If the final chunk of a split bracketed paste reaches the PTY, including its closing marker, but its RPC acknowledgement is lost, the false result sets opened and triggers recovery. Recovery sends a second closing marker even though the original paste is already closed. A raw-mode program receives extra bytes, and an interactive application can interpret the stray escape sequence as input. The current lost-acknowledgement test covers only the opening chunk.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/web/src/components/terminal/terminalInputWriter.ts",
+    "line": 88,
+    "title": "A saturated input window becomes permanently serial until the backlog drains",
+    "body": "When eight writes are outstanding, the ninth creates a pending promise and every subsequent keystroke chains behind it. Once the first eight acknowledgements arrive, queued single-character writes are dispatched one per round trip rather than refilling the eight-write window. On a 250 ms remote connection, sustained typing can drain at only four characters per second, causing growing input lag and an unbounded local backlog. The existing bounded-dispatch test explicitly expects this serial behavior.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/web/src/components/terminal/terminalInputWriter.ts",
+    "line": 89,
+    "title": "A stalled old write blocks input after the terminal is replaced",
+    "body": "If a write acknowledgement remains pending while the shell is restarted or the surface is unmounted and remounted, the shared writer retains that pending promise. Input for the replacement terminal chains behind it, and lifecycle checks are only reached after the promise settles. Thus a stalled RPC can leave the new shell unable to receive any input even though the old payload is supposed to be cancelled on replacement.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/web/src/components/ThreadTerminalDrawer.tsx",
+    "line": 943,
+    "title": "An interrupted paste can be dropped without a notice after remount",
+    "body": "If a large paste is in flight when its surface is disposed, the remaining payload is dropped when the outstanding write settles, but the interruption callback belongs to the old surface. `report` returns when `terminalRef.current !== terminal`, so neither that surface nor a subsequently mounted one shows the interruption notice. The user can return to a partially pasted command without being told the remainder was discarded; the new remount test checks writes but not the notice.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "scripts/scenarios/terminal-large-paste-reaches-program.e2e.ts",
+    "line": 87,
+    "title": "Probe readiness does not guarantee bracketed-paste mode reached the browser",
+    "body": "The probe writes the enable-mode escape sequence to the PTY and immediately creates the ready file. Seeing that file only proves the process wrote the sequence, not that terminal output has travelled through the server and been rendered by Ghostty. If the test pastes during that gap, Ghostty encodes an unbracketed paste, so the exact-byte assertion fails despite a correct implementation. The test needs a readiness signal tied to the browser having processed the mode change.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

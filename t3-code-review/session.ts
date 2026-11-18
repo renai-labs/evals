@@ -156,9 +156,12 @@ export const answerList = <T>(text: string, key: string): T[] | undefined => {
   return Array.isArray(list) ? list : undefined
 }
 
-/** Fills each `{{key}}` of a prompt in `prompts/`. */
+/**
+ * Fills each `{{key}}` of a prompt in `prompts/`. Values go in through a function, so `$'`, `` $` ``, `$&` and `$$` in
+ * a diff or a finding stay literal instead of acting as replacement patterns.
+ */
 export const prompt = async (name: string, values: Record<string, string | number>) =>
-  Object.entries(values).reduce((text, [key, value]) => text.replaceAll(`{{${key}}}`, String(value)), await Bun.file(`${root}/prompts/${name}`).text())
+  Object.entries(values).reduce((text, [key, value]) => text.replaceAll(`{{${key}}}`, () => String(value)), await Bun.file(`${root}/prompts/${name}`).text())
 
 /** `gateway/anthropic/claude-opus-5-5#high` becomes `claude-opus-5-5-high`. */
 export const slug = (model: string) => model.split("/").at(-1)!.replace("#", "-")

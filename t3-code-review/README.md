@@ -1,33 +1,49 @@
 # Code review: opencode vs CodeRabbit and Macroscope
 
-Stock [opencode](https://opencode.ai) with a 4-stage review setup (353 lines of code and prompts), against CodeRabbit and Macroscope, on 20 merged pull requests of [t3code](https://github.com/pingdotgg/t3code).
+Stock [opencode](https://opencode.ai) with a 4-stage review setup (351 lines of code and prompts), against CodeRabbit and Macroscope, on 45 merged pull requests of [t3code](https://github.com/pingdotgg/t3code), drawn in two batches.
 
 ## Result
 
 | | opencode | CodeRabbit | Macroscope |
 | --- | --- | --- | --- |
-| **Points** (real bugs − wrong claims) | **30** | 1 | 10 |
-| Real bugs | 36 | 8 | 11 |
-| Wrong claims | 6 | 7 | 1 |
+| **Points** (real bugs − wrong claims) | **129** | 26 | 30 |
+| Real bugs | 157 | 61 | 43 |
+| Wrong claims | 28 | 35 | 13 |
 
-Per pull request, opencode is better than CodeRabbit on 12, equal on 6, worse on 2; against Macroscope: 8, 11, 1. Details per pull request: [results.md](results.md).
+| Batch | Pull requests | Points: opencode / CodeRabbit / Macroscope |
+| --- | --- | --- |
+| 1: merged Oct 10 to Nov 9, any size | 20 | 30 / 1 / 10 |
+| 2: merged Nov 9 to 18, 300 to 1,500 changed lines | 25 | 99 / 25 / 20 |
 
-opencode and Macroscope found 7 of the same real bugs; opencode and CodeRabbit, 6. Outside the two largest pull requests, the points are opencode 7, Macroscope −1, CodeRabbit −3.
+Per pull request, opencode is better than CodeRabbit on 31, equal on 11, worse on 3; against Macroscope: 28, 15, 2. Details per pull request: [results.md](results.md).
 
-A review takes opencode 7.3 minutes on average. The first round takes Macroscope 2.1 minutes and CodeRabbit 6.5.
+opencode and CodeRabbit found 38 of the same real bugs; opencode and Macroscope, 24. Without the two pull requests where opencode scored most (#37814, #27996), the points are opencode 98, Macroscope 19, CodeRabbit 20.
+
+A review takes opencode 10.8 minutes on average. The first round takes Macroscope 5.4 minutes and CodeRabbit 8.4.
 
 ### Confirmed by the t3code authors
 
-The judge counted 24 real bugs that only opencode found. The t3code authors later fixed 6 of them:
+The judge counted 109 real bugs that only opencode found. The t3code authors later fixed 18 of them:
 
 - **#27222**: completion releases worktree holds while setup is unfinished. Fixed before merge in [06a20aa](https://github.com/pingdotgg/t3code/commit/06a20aa7fb73acce2412c8d6f6c4890ac0379315).
 - **#27996**: `t3 up` updates a running service without asking. Fixed before merge in [feb5f57](https://github.com/pingdotgg/t3code/commit/feb5f57d8af13c8c017fcda27dbe799ab28951ae).
 - **#27996**: a skipped restart is reported as done. Fixed before merge in [c6e64f7](https://github.com/pingdotgg/t3code/commit/c6e64f7a8321f60fa8249f4357f133351aff4d7a).
-- **#31998**: DPoP keys fail on Android API 24 and 25. Fixed before merge in [c10ba0c](https://github.com/pingdotgg/t3code/commit/c10ba0c202a6fc3c75d6e2eef7f88649c39626ff).
 - **#27996**: `service.env` updates break multiline values. Fixed after merge in [c54e5b3](https://github.com/pingdotgg/t3code/commit/c54e5b31cebb524bda9ad787bba43a08d2488c8c).
 - **#27996**: a service for another home blocks the LAN-off default. Fixed after merge in [33f8584](https://github.com/pingdotgg/t3code/commit/33f85846be8bc4bc592f0e621d6f0313e5abd4a4).
+- **#31998**: DPoP keys fail on Android API 24 and 25. Fixed before merge in [c10ba0c](https://github.com/pingdotgg/t3code/commit/c10ba0c202a6fc3c75d6e2eef7f88649c39626ff).
+- **#35247**: copying a theme on import drops its custom CSS. Fixed after merge in [83e3c4f](https://github.com/pingdotgg/t3code/commit/83e3c4f60da114220eac8d0b54c238e33defbab3).
+- **#35247**: batch import drops custom CSS from renamed themes. Fixed after merge in [077b206](https://github.com/pingdotgg/t3code/commit/077b206b33b63e664f5f68dc1ad675d76bd2c730).
+- **#35548**: the minimum size enlarges small spreadsheet tracks without a drag. Fixed before merge in [b9ead1b](https://github.com/pingdotgg/t3code/commit/b9ead1b0c2b3ff0ffdcce9e1139bd41f817bfed6).
+- **#35548**: rounded sizes trigger resizes nobody asked for. Fixed before merge in [b9ead1b](https://github.com/pingdotgg/t3code/commit/b9ead1b0c2b3ff0ffdcce9e1139bd41f817bfed6).
+- **#35548**: a second drag can use stale track sizes. Fixed before merge in [9221210](https://github.com/pingdotgg/t3code/commit/9221210d36ecf339d830d21f89405df897468219).
+- **#36526**: handoff budgeting counts the empty resume message, not the recovered request. Fixed before merge in [1dd5de4](https://github.com/pingdotgg/t3code/commit/1dd5de41a09d77aed9451c329499032673a381cc).
+- **#36918**: two bugs in Pi resume eligibility. The author removed the feature before merge in [961a972](https://github.com/pingdotgg/t3code/commit/961a972ec29f71c7ce3136f82cb60bb026362320).
+- **#37755**: a failed tag lookup skips the retry loop. Fixed before merge in [7f84dda](https://github.com/pingdotgg/t3code/commit/7f84ddac88e5ff0344ec2c47072004a4cd6fb89f).
+- **#37814**: a comment can be sent twice. Fixed before merge in [2b0f7e5](https://github.com/pingdotgg/t3code/commit/2b0f7e575215f4a50ae63d2090f4c0d8fc92ba3b).
+- **#37814**: issue filters ignore standalone trackers. Fixed before merge in [6f3dca4](https://github.com/pingdotgg/t3code/commit/6f3dca40fc42da4d7544e948f916b7a12feee14a).
+- **#37814**: standalone tracker issue URLs do not resolve. Fixed after merge in [d35ec21](https://github.com/pingdotgg/t3code/commit/d35ec21cdd029ce6f97fa963e9a3263662fb1320).
 
-15 more are shown by a test that fails on the reviewed code. No later commit, up to 2026-11-17, fixes them. 3 could not be checked.
+69 more are shown by a test that fails on the reviewed code, and no later commit, up to 2026-11-18, fixes them. 22 could not be checked.
 
 ## The review setup
 
@@ -82,7 +98,7 @@ The judge counted 24 real bugs that only opencode found. The t3code authors late
                    findings.json
 ```
 
-Every stage gets the diff and reads the code at the reviewed commit. Find and Sweep can also run tests and read history notes (see below). Code: [agent.ts](agent.ts). Prompts: [prompts/](prompts/).
+Every stage gets the diff and reads the code at the reviewed commit. Find also reads history notes (see below). Find and Sweep can run tests. Code: [agent.ts](agent.ts). Prompts: [prompts/](prompts/).
 
 ## Scoring
 
@@ -119,22 +135,27 @@ The judge is GPT-6 Astra (high), without web access. A bug counts when the pull 
 
 ## The pull requests
 
-[select.ts](select.ts) draws 20 at random (fixed seed) from the 357 t3code pull requests merged from 2026-10-10 to 2026-11-09 that both bots reviewed. The 7 pull requests used to tune the setup are excluded. All three reviewers review the same commit: the one the first bot reviewed.
+[select.ts](select.ts) draws each batch at random, with a fixed seed, from t3code pull requests that both bots reviewed. The 7 pull requests used to tune the setup are excluded. All three reviewers review the same commit: the one the first bot reviewed.
+
+| Batch | Merged | Rule | Eligible | Drawn | Seed |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 2026-10-10 to 2026-11-09 07:30 UTC | any size | 357 | 20 | 20261109 |
+| 2 | 2026-11-09 07:30 to 2026-11-18 UTC | 300 to 1,500 changed lines, first bot review after 2026-11-09 | 39 | 25 | 20261118 |
 
 ## Notes
 
-1. **Sample.** 2 large pull requests, 27222 and 27996, give 23 of opencode's 30 points. On 11 of 20, no reviewer found a real bug.
+1. **Sample.** 45 pull requests. #37814 and #27996 give 31 of opencode's 129 points. On 12 of 45, no reviewer found a real bug.
 2. **Severity.** Points count bugs, not how serious they are.
-3. **Tries.** The bots get credit for comments on every push (18 from CodeRabbit, 12 from Macroscope). opencode reviews only the first reviewed commit.
-4. **History notes.** opencode reads notes on each changed file from main before 2026-10-27: past fixes, their tests, and past bot comments, including CodeRabbit's and Macroscope's.
-5. **No leaks.** Each session runs in a sandbox with only the reviewed commit and its base, and GitHub blocked. In all 20 reviews: 8 web searches returned nothing, no request went to GitHub, the other web reads were third-party docs and source code, and no reported bug depends on content from after the reviewed commit.
+3. **Tries.** The bots get credit for comments on every push (101 from CodeRabbit, 56 from Macroscope). opencode reviews only the first reviewed commit.
+4. **History notes.** opencode reads notes on each changed file from main before a cutoff (batch 1: 2026-10-27, batch 2: 2026-11-09): past fixes, their tests, and past bot comments, including CodeRabbit's and Macroscope's.
+5. **No leaks.** Each session runs in a sandbox with only the reviewed commit and its base, and GitHub blocked. In all 45 reviews: 16 web searches returned nothing, no request went to GitHub, the other web reads were third-party docs and source code, and no reported bug depends on content from after the reviewed commit.
 
 ## Files
 
 ```text
 t3-code-review/
 ├── results.md          results per pull request
-├── cases.json          the 20 pull requests and every bot comment
+├── cases.json          the 45 pull requests and every bot comment
 ├── history/            history notes, one folder per pull request
 ├── prompts/            agent and judge prompts
 ├── runs/<pr>/
@@ -160,7 +181,7 @@ t3-code-review/
 Needs macOS (sandbox), opencode 2.2, Bun 1.4, git, `gh`, and about 3.6 GB per pull request.
 
 1. Copy `providers.example.json` to `providers.local.json`, set the gateway URL, export `GATEWAY_API_KEY`.
-2. `bun history.ts --cutoff 2026-10-27`
+2. `bun history.ts --cutoff <date> --pr <number> ...`, with each case's `historyCutoff` from `cases.json`
 3. `bun run.ts --parallel 1` (skips pull requests that have `findings.json`)
 4. `bun score.ts 'gateway-codex/openai/gpt-6-astra#high'` (reuses saved judge answers)
 5. `bun transcripts.ts`

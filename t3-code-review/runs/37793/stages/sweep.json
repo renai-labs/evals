@@ -1,0 +1,42 @@
+[
+  {
+    "file": "apps/server/src/orchestration-v2/RestartBackgroundNote.ts",
+    "line": 250,
+    "title": "A follow-up that awaits work started by an earlier run is no longer held",
+    "body": "Trigger: t3_background_wait (Claude/OpenCode) can mark any task already in the roster as awaited (awaitBackgroundTasks by taskId), including a command started by an earlier run (the original task or follow-up A), possibly as non-awaited. Follow-up B ('wait for the build to finish and report the result') calls t3_background_wait on that existing task id and ends its turn with an interim reply. attributePendingBackgroundTasks stamps a task once, with the run under which it first appeared, so the task keeps the earlier run's runId. delegatedTaskAwaitsWork filters the roster to tasks whose runId is in B's runs, so B's explicitly awaited task is ignored. B completes with its interim reply ('Waiting on build') while the build it declared it waits on is still running. Earlier task A, if still open, is held by a wait it never declared. On main the unfiltered roster held B. Ownership should follow the run that set awaited, not the run that first listed the task.",
+    "sure": 4,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProjectionStore.ts",
+    "line": 865,
+    "title": "A roster entry emitted after a run ends is stamped with the next queued follow-up's run",
+    "body": "Follow-ups are dispatched with queue_after_active, so B's run starts right after A's run ends. Provider roster events are ingested with the runId of the run currently subscribed to the session (ProviderEventIngestor makeDomainEvent uses input.runId). If the provider_thread.updated that first lists work A started arrives after A's turn.terminal (an async roster sync or polling adapter, or a roster published after the result message), it is ingested under B's run. attributePendingBackgroundTasks stamps the new taskId with B's runId (it is not in `known`). Result: A is no longer held by its own work and can settle with its interim answer, while B stays held on A's work until it ends. The stamp is the run that happened to be subscribed when the event arrived, not the run that started the work.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProjectionStore.ts",
+    "line": 865,
+    "title": "Muse task-id migration re-stamps a running subagent with the current run, or none",
+    "body": "Muse's backgroundTaskId is `childSessionId || subagentId || itemId`, and the adapter relists a running child whenever its id moves ('Muse reveals a subagent's ids over several revisions'). The new id is not among the previous roster's taskIds, so attributePendingBackgroundTasks stamps it with the event's current runId: a later follow-up's run, or nothing when no run is subscribed. Meanwhile the old id leaving the roster makes settlesChildWork fire finalizeAppOwnedSubagent. If the rename lands after follow-up A's run ended, A's subagent no longer counts as A's work. A finalizes immediately with its interim reply while the subagent is still running, and a later follow-up may instead be held by it.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProjectionStore.ts",
+    "line": 2721,
+    "title": "Every adapter roster update now adds a SELECT and a full provider-thread decode",
+    "body": "Adapters never send runId on pending tasks, so nearly every provider-thread.updated (emitted on each roster change and stream update by Claude, OpenCode and Muse) has an unstamped task. Each one now runs an extra SELECT of payload_json plus decodeProviderThreadPayload of the whole stored payload (goal, contextUsage, handoffIds, and so on) inside the projection write transaction. That is on top of the existing upsert and thread-row read. This hot-path cost per event contradicts the repo's performance constraint. The previous task ids could be read with json_extract, or the stamping skipped when the roster is unchanged.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/DelegatedCompletionDelivery.test.ts",
+    "line": 3700,
+    "title": "Barrier in the new test assumes cross-thread reaction ordering that per-thread reactions may not give",
+    "body": "The test assumes 'Run updates react in order, so the barrier settling means B's start was handled too'. The barrier is a different child thread, and reactions are dispatched through threadReactions.run keyed by threadId, so the barrier's reaction can finish before the reaction to B's run start on the child thread. Then the 'A still running' check does not prove that B's start reaction was processed. A late B-start reaction could also be what settles A before or after the [b] roster write, so the test's guard against accidental settlement is weaker than claimed.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

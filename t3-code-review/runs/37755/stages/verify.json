@@ -1,0 +1,136 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "confirmed",
+    "file": ".github/actions/drop-checkout-credentials/action.yml",
+    "line": 19,
+    "title": "Credential cleanup fails under pipefail when a git config pattern has no matches",
+    "body": "Composite steps with `shell: bash` run as `bash --noprofile --norc -eo pipefail`. actions/checkout keeps its token in an includeIf'd file under RUNNER_TEMP, so `.git/config` has no local `http.*.extraheader` key. `git config --local --name-only --get-regexp '^http\\..*\\.extraheader$' | while read -r key; do ... done` then exits 1 because git config found nothing, pipefail makes that the pipeline's status, and `-e` aborts the step. The same happens to the first pipeline (`--get-regexp '^includeif\\..*\\.path$'`) when there are no includeIf keys. The replaced workflow steps had no `shell:` and no `defaults:`, so they ran under `bash -e` without pipefail, and the old production steps used `|| true` explicitly. Every job using the new action (dev client, preview, fork preview, Android/iOS store) fails before building. Fix: `|| true` on both git config producers.",
+    "reason": "pipefail plus a no-match git config --get-regexp exits nonzero; the old steps had no pipefail"
+  },
+  {
+    "candidate": 1,
+    "verdict": "confirmed",
+    "same_as": 0,
+    "reason": "Same defect as 0: the no-match `git config --get-regexp` pipeline fails under the composite's `-eo pipefail`"
+  },
+  {
+    "candidate": 2,
+    "verdict": "plausible",
+    "file": ".github/actions/eas-local-build/action.yml",
+    "line": 156,
+    "title": "Android preview builds now require T3CODE_ANDROID_GOOGLE_SERVICES_FILE",
+    "body": "`if (!googleServicesFile && process.env.PLATFORM === \"android\") { throw new Error(...) }` now applies to the preview environment as well. Before this PR, both preview Android paths only appended the variable when present. app.config.ts treats it as optional (`...(repoEnv.T3CODE_ANDROID_GOOGLE_SERVICES_FILE ? {...} : ...)`), and the preview fingerprint steps (mobile-eas-preview.yml:90/212, fork:146) still treat it as optional. If the preview EAS environment lacks the variable, the Android preview client build fails after the fingerprint/OTA steps have succeeded. Confirming this needs the preview EAS environment's contents.",
+    "reason": "The mechanism is real, but whether the preview environment lacks the variable is external configuration"
+  },
+  {
+    "candidate": 3,
+    "verdict": "plausible",
+    "same_as": 2,
+    "reason": "Same defect as 2"
+  },
+  {
+    "candidate": 4,
+    "verdict": "plausible",
+    "same_as": 2,
+    "reason": "Same defect as 2"
+  },
+  {
+    "candidate": 5,
+    "verdict": "plausible",
+    "file": ".github/actions/eas-local-build/action.yml",
+    "line": 156,
+    "title": "Android preview builds now fail when the preview environment has no Google services file",
+    "body": "The shared action throws for every Android environment: `if (!googleServicesFile && process.env.PLATFORM === \"android\") { throw new Error(...) }`. Before this PR, the same-repo and fork preview builds only exported T3CODE_ANDROID_GOOGLE_SERVICES_FILE when it was present. app.config.ts:300 still treats it as optional (`...(repoEnv.T3CODE_ANDROID_GOOGLE_SERVICES_FILE ? {...} : {})`), and so do the unchanged preview fingerprint jobs (mobile-eas-preview.yml:90/212). If the EAS `preview` environment lacks the variable, every Android preview build now fails before `eas build`.",
+    "reason": "The behavior change is real, but whether the EAS preview environment defines the variable is configuration that can't be seen from the code. Checking that environment would confirm it."
+  },
+  {
+    "candidate": 6,
+    "verdict": "confirmed",
+    "file": ".github/actions/record-build-tag/action.yml",
+    "line": 34,
+    "title": "A failed remote tag lookup ends the step without retrying",
+    "body": "A composite `shell: bash` step runs under `bash -e -o pipefail`. Inside the retry loop, `old=\"$(git ls-remote \"$remote\" \"refs/tags/$TAG\" | while read -r sha ref; do ... done)\"` returns ls-remote's nonzero status through pipefail, and the assignment's failure triggers errexit. A temporary GitHub or network error during the lookup therefore ends the step on attempt 1, with no sleep, retry or push. For store builds this runs after submission, so BUILD_TAG is never recorded and a later reconcile rebuilds and resubmits the same fingerprint. The old store code ran the lookup inside an `if gh api ...; then` condition, so a failed lookup didn't end the step and the loop kept retrying.",
+    "reason": "A lookup failure exits through errexit before the retry loop can retry; the old store implementation retried."
+  },
+  {
+    "candidate": 7,
+    "verdict": "confirmed",
+    "same_as": 6,
+    "reason": "Same defect: a git ls-remote failure under pipefail/errexit skips the retry loop."
+  },
+  {
+    "candidate": 8,
+    "verdict": "confirmed",
+    "same_as": 6,
+    "reason": "Same defect as candidate 6."
+  },
+  {
+    "candidate": 9,
+    "verdict": "confirmed",
+    "same_as": 6,
+    "reason": "Same defect as candidate 6."
+  },
+  {
+    "candidate": 10,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "No other writer exists: only the mobile-eas-preview.yml ios-build job writes mobile-ios-preview-build/<fingerprint> tags, and `concurrency: group: mobile-ios-preview-build-${{ needs.ios.outputs.fingerprint }}` with `cancel-in-progress: false` runs them one at a time. Reading the lease later only matters against an outside writer that isn't there, so this is lost hardening, not a reachable defect."
+  },
+  {
+    "candidate": 11,
+    "verdict": "plausible",
+    "same_as": null,
+    "file": ".github/actions/record-build-tag/action.yml",
+    "line": 47,
+    "title": "Store build tags now pushed with git push using GITHUB_TOKEN instead of the refs API",
+    "body": "The store Record build steps now go through `git push --force-with-lease=\"refs/tags/$TAG:$old\" \"$remote\" \"refs/tags/$TAG\"` with `remote=\"https://x-access-token:${GH_TOKEN}@github.com/...\"` instead of `gh api repos/$GITHUB_REPOSITORY/git/refs`. If GitHub's workflows-permission check rejects a GitHub App token pushing a tag to a commit that changes .github/workflows (production runs on such merges because its own file is in the path filter), all three attempts fail, the submitted build stays unrecorded, and the next merge rebuilds and resubmits it. To confirm: run the store build on a merge that changes .github/workflows/mobile-eas-production.yml and check whether the tag push is rejected.",
+    "reason": "The transport change is real, but whether GitHub rejects the push depends on its server-side check, which the code can't show."
+  },
+  {
+    "candidate": 12,
+    "verdict": "confirmed",
+    "same_as": null,
+    "file": ".github/workflows/mobile-dev-client.yml",
+    "line": 110,
+    "title": "Dev-client builds for commits made before this PR can't load the new local action",
+    "body": "scripts/mobile-native-client.ts starts mobile-dev-client.yml from main with `-f ref=${sha}` (the developer's HEAD). Checkout runs with `ref: ${{ inputs.ref || github.sha }}`, so the workspace holds that commit, and `uses: ./.github/actions/drop-checkout-credentials` (lines 110 and 244) is looked up there. Any commit made before this PR lacks that action.yml, so both the Android and iOS jobs fail before building, where the old inline script worked for any commit. The script then reports 'The Blacksmith build failed ...; building here.' and builds on the developer's machine, so the remote cache-miss build no longer works for those commits.",
+    "reason": "Workspace-local action is resolved from the requested older commit, which doesn't contain it."
+  },
+  {
+    "candidate": 13,
+    "verdict": "confirmed",
+    "same_as": 12,
+    "reason": "Same defect as 12."
+  },
+  {
+    "candidate": 14,
+    "verdict": "confirmed",
+    "same_as": 12,
+    "reason": "Same defect as 12."
+  },
+  {
+    "candidate": 15,
+    "verdict": "confirmed",
+    "file": ".github/workflows/mobile-dev-client.yml",
+    "line": 110,
+    "title": "Dev-client dispatches for commits before this PR fail to load the new cleanup action",
+    "body": "A workflow_dispatch (which `mobile:install` sends for the checkout's HEAD on a cache miss) can name any commit on main or any branch head here. Checkout switches the workspace to that commit (`ref: ${{ inputs.ref || github.sha }}`, line 88). The next step loads a local action from that workspace: `uses: ./.github/actions/drop-checkout-credentials` (line 110, and line 244 for iOS). A commit from before this PR has no such file, so the step fails to load and neither platform builds. Before this PR the cleanup was written inline in the workflow, which always comes from main. The other local action it uses, setup-ci-deps, has existed for a long time, so this new action is what breaks old commits.",
+    "reason": "The local action is loaded from the checked-out commit, and commits before this PR don't have it."
+  },
+  {
+    "candidate": 16,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "This is CI trigger coverage, not a runtime defect. The dev-client trigger list already left out the local setup-ci-deps action it uses (`uses: ./.github/actions/setup-ci-deps`), so the gap was there before. Same-repo PRs with the deploy label run the shared actions through mobile-eas-preview.yml, which has no path filter. A production run caused by editing the workflow file never started a store build anyway unless the fingerprint had no build tag."
+  },
+  {
+    "candidate": 17,
+    "verdict": "confirmed",
+    "file": ".github/workflows/mobile-eas-production.yml",
+    "line": 402,
+    "title": "Failed local iOS TestFlight builds rebuild on every mobile merge; the errored guard only sees EAS cloud builds",
+    "body": "With the EAS cloud path removed, the reconcile always sends ios:testflight to the local ios job. If that job fails (build or submit), the tag is not pushed, because the tag is only recorded after submit, and nothing appears in `eas build:list`. On the next mobile merge, finished=0, active=0 and errored=0, so `if [ \"$errored\" -gt 0 ]; then ... retry with workflow_dispatch` is skipped and `reason=\"native fingerprint \\`$hash\\` has no build\"` sets ios_build=true. A failure that happens every time therefore reruns a 60-minute macOS build and submit on every mobile merge. That contradicts the comment 'Failed prerelease builds are retried manually, not on every merge'. Before this PR the default (MOBILE_IOS_LOCAL_BUILDS unset) used EAS cloud builds, where the errored guard worked.",
+    "reason": "The guard only counts EAS cloud records, and the PR makes local iOS builds the only path."
+  }
+]

@@ -1,0 +1,106 @@
+[
+  {
+    "file": "apps/mobile/src/features/settings/components/SourceControlProvidersSection.tsx",
+    "line": 102,
+    "title": "Offer switches no longer respect the organisation's managed-policy lock",
+    "body": "The deleted 'Project sources' switches used disabledFor(\"offeredSourceControlProviders\"), which includes managedSettingReason(targets, key), so a setting locked by the organisation's managed policy was disabled and labelled. The new toggle's disabled is only `props.disabled || !canUpdate` (session scope and RPC permission). Nothing in the new code checks managedPolicy. On a managed server that locks offeredSourceControlProviders (or sourceControlHosts, for the token and host-field forms on the provider page), the mobile switch stays enabled. It then either writes a value the policy overrides or fails without explaining that the organisation manages it. This is a dropped guard that the replacement does not enforce again.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/mobile/src/features/settings/components/SourceControlProvidersSection.tsx",
+    "line": 103,
+    "title": "Offered-provider switches vanish while discovery is pending or after it fails",
+    "body": "The old 'Project sources' section listed a switch for every client-side definition and needed only the server settings. The new section builds its rows from discovery.data.sourceControlProviders. If discovery has not finished, which runs every hosting CLI on the server and can be slow, the section returns null. If discovery fails, it shows only 'Scan again'. In both cases there is no way to change offeredSourceControlProviders from mobile, even though that setting does not depend on discovery. A server where one CLI probe hangs or errors makes the switches unreachable. This is a regression from the deleted code.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/persistence/IssueTrackerBindings.ts",
+    "line": 78,
+    "title": "Bindings outlive deleted projects and inflate the 'N projects linked' count",
+    "body": "issue_tracker_bindings has no foreign key, and nothing removes a row when a project is deleted. The only cleanup is removeTracker on disconnect. bindProject also does not check that the project exists or that the scope is one of the tracker's scopes. IssueTrackerConnections.list returns every row, and issueTrackerSummary (client-runtime/state/issueTrackers.ts:71) counts all bindings for the tracker. After the user deletes a bound project, web and mobile settings still say, for example, 'Connected as X · 2 projects linked' when only one existing project is linked. The orphaned rows stay until the tracker is disconnected.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/mcp/toolkits/issues/handlers.ts",
+    "line": 222,
+    "title": "create_issue always files into the standalone tracker for a project that also has a git host",
+    "body": "create_issue resolves its scope with requireProjectScope, which calls IssueService.projectScope and takes supported[0]. The standalone (Linear) binding always comes first there. For a project bound to Linear that also has a GitHub remote, an agent asked to open a GitHub issue files it in the Linear team, and the tool schema has no tracker or scope argument to choose otherwise. This is the create path; the listed candidates cover key-only reads and mutations of existing issues.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/client-runtime/src/state/issues.ts",
+    "line": 58,
+    "title": "A continuation error for one scope erases another scope's error for the same project",
+    "body": "mergeIssueListErrors replaces held errors by projectId. A project bound to both Linear and GitHub lists two scopes. If the first page reported a GitHub failure and a later 'load more' for the Linear scope fails, the Linear error replaces the GitHub one, because both carry the same projectId. The GitHub failure disappears from the list, and the user sees GitHub's group as merely empty or complete. IssueListProjectError carries no host or scope that would let the merge tell the two apart.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/client-runtime/src/state/issues.ts",
+    "line": 229,
+    "title": "The `asked` map of issue listings grows without bound",
+    "body": "createMergedIssueListAtoms stores every target set ever passed to atom() in a module-lifetime Map and never removes entries. The key includes the full input (query text, labels, assignee, sort, state), so each keystroke in issue search and each filter change adds an entry. Every refreshEnvironment call (after each issue write) then walks all of them and calls family(key) for each. On a long-running web or mobile session, memory and per-write work grow steadily with search use. State that belongs to one listing is kept for the whole app lifetime.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/mcp/toolkits/issues/handlers.ts",
+    "line": 282,
+    "title": "unlink_issue cannot remove a link whose tracker or binding has gone away",
+    "body": "unlink_issue always runs resolveTarget first, which calls issues.resolveUrl or projectScope and needs the project to still have a supported tracker for that issue. After the user disconnects Linear (which deletes the binding) or rebinds the project, or if a link's URL is a Linear URL (resolveUrl only knows git-host parsers), resolveTarget fails. The tool therefore errors before it compares against thread.issues. The stored link carries tracker, host, scope and key, which is enough to unlink without resolving. As written, the agent cannot remove those links.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/mobile/src/features/settings/SettingsSourceControlDetailRouteScreens.tsx",
+    "line": 166,
+    "title": "Issue-tracker page says 'Connect this environment' while connections load or fail",
+    "body": "The page renders <Unavailable/> ('Connect this environment to change its settings.') whenever `tracker` is undefined. That is the case while issueTrackers.list is still loading (it probes the tracker credential over the network), when it fails, and when the tracker is missing. For a connected environment, opening the Linear page first shows a false instruction to connect the environment, and on a query error it never shows the real error. The provider page (line 96) has the same message when `definition` is missing.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/mobile/src/features/settings/components/IssueTrackerSection.tsx",
+    "line": 74,
+    "title": "Issue trackers section disappears silently when the connections query fails",
+    "body": "EnvironmentTrackers returns null when `trackers` is empty. That includes the case where query.error is set (for example, the bindings table read fails or the RPC errors). Unlike the provider section, it offers no error and no retry, so on a server that supports issues the 'Issue trackers' section vanishes and the user has no way to see or fix it from mobile.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/mobile/src/features/settings/components/SourceControlProvidersSection.tsx",
+    "line": 380,
+    "title": "Host-fields Remove leaves hidden or unlisted saved fields, and a single text field cannot be cleared",
+    "body": "Remove sends '' only for `fields`, which excludes fields annotated hidden. Web's SourceControlHostSettings clears every key in the saved record. Saved hidden values therefore survive a mobile Remove. `isSet` also ignores them, so the Remove button can be missing while credentials remain. Separately, `changed` drops blank drafts, so the user cannot clear one field such as the Bitbucket email without removing everything. The PR description says these hosts have no form on mobile, but this form is reachable from a Bitbucket row, and the testing notes say saving was not run.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/mobile/src/features/settings/components/SourceControlSignInSection.tsx",
+    "line": 51,
+    "title": "A pending app sign-in is forgotten when the provider page is popped",
+    "body": "AppSignInRow now lives on the per-provider detail page, which the user leaves as soon as they go back. Its `pending` and `attempt` state is lost on unmount while the server-side device-flow attempt and the `wait` are still running. Reopening the GitHub page shows 'Sign in' rather than 'Enter CODE'. Tapping it starts a new attempt for the same host, and the earlier code shown to the user (and copied to the clipboard) can be superseded. Before this change the row sat on the Source control page itself, which was less likely to be left during the flow.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/mcp/toolkits/issues/handlers.ts",
+    "line": 96,
+    "title": "Every projectScope failure is reported to agents as 'project not found'",
+    "body": "requireProjectScope maps any error from issues.projectScope to IssueProjectNotFoundError. That includes tracker-unsupported (a project with no remote or with an unsupported host) and a project-list read failure. An agent calling list_issues or create_issue for an existing project without a supported tracker is told the project does not exist, and may retry with other IDs instead of reporting that issues are unavailable for that project.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/mobile/src/features/issues/issueListFilters.ts",
+    "line": 10,
+    "title": "Global keep-alive label and assignee filters carry over between projects and environments",
+    "body": "issueListFiltersAtom is a single keepAlive atom for the whole app. Labels and the assignee chosen for one project's tracker stay applied after the user switches project or environment in the Issues list. They are sent to trackers where those labels or logins do not exist, which yields empty lists. Filter state that belongs to one scope selection does not reset when the next selection begins.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

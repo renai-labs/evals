@@ -1,0 +1,74 @@
+[
+  {
+    "file": "apps/web/src/themeCss.ts",
+    "line": 17,
+    "title": "A url() inside a shorthand that also uses var() gets past the filter",
+    "body": "stripFetches only looks at what style.item() and getPropertyValue() return. A shorthand such as `background: var(--x, ) url(https://evil/a.png)` or `list-style: var(--z, none) url(https://evil/b.png)` contains var(), so the browser expands it into longhands with pending values. CSSOM reports each of those longhands as an empty string, and the shorthand itself is never listed. themeCssValueFetches('background-image', '') returns false, so nothing is removed. When the browser computes the style it substitutes the var() and loads the remote image. An attribute selector such as `input[value^=a]` can then send what is on screen to another host. The same applies to mask, border-image and -webkit-mask. The url() needs no escape, so the server's text check catches it only for agent publishes. Imported or locally saved themes, theme collections and hand-written environment theme files get no server check. I could not run a browser here; the empty-string value for longhands of a var() shorthand is standard CSSOM behavior.",
+    "sure": 4,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/shared/src/themeCss.ts",
+    "line": 6,
+    "title": "UNPARSED_VALUE misses if() and custom --functions(), so escaped url() survives",
+    "body": "Escapes are only rejected when the property is a custom property or the value contains var(, env( or attr(. Values that use other substitution functions are also left unparsed, and their escapes stay in the text: CSS if() (Chrome 137+) and dashed custom functions from @function (Chrome 139+). Example: `[data-x] { background-image: if(style(--a: 1): u\\72l(https://evil/a); else: none) }`, or `@function --f(--v) { result: var(--v) }` with `background-image: --f(u\\72l(https://evil/a))`. getPropertyValue returns the raw text with `u\\72l(`, which matches none of the regexes, so the declaration stays. When computed, it becomes a real url() and makes a remote request. The browser test only covers var() and custom properties. The `result` descriptor inside @function is unparsed in the same way and is not under a `--` name either.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/contracts/src/settings.ts",
+    "line": 1901,
+    "title": "defaultTheme is now in the RPC settings patch with no syntax or resolvability check",
+    "body": "The comment above DefaultThemePreference (settings.ts:299) says it was excluded from RPC patches so that `t3 theme set` could validate syntax and resolvability. This PR adds defaultTheme and defaultThemeSetAt to ServerSettingsPatch. The general settings update RPC (applyServerSettingsPatch, which only needs settings-write scope) now accepts any string of up to 64 characters. That includes ids that do not resolve, reserved words such as `dark` or `system`, and an empty string. The checks in t3_theme_set (known ids) and in the CLI (UNPUBLISHABLE_THEME_IDS, resolvableThemeIds) are not run on this path. A client can also send only defaultThemeSetAt, which makes every connected client re-adopt the default and drop the user's local choice. The comment is now stale as well.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/themeCssHooks.test.ts",
+    "line": 19,
+    "title": "The hook test's \\b pattern accepts longer names, so .chat-markdown is never really checked",
+    "body": "sourcePattern builds `\\\\bchat-markdown\\\\b`. A hyphen counts as a word boundary, so the pattern matches `chat-markdown-codeblock`, `chat-markdown-codeblock-header` and `chat-markdown-artifact-template`, which are all in the web source. If the `.chat-markdown` class is renamed or removed, the test still passes while the guide keeps telling agents to use `.chat-markdown`. The same applies to every attribute or class selector once a longer name with the same prefix appears. This is a different problem from item [5], which is about attribute values.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/themeCss.ts",
+    "line": 33,
+    "title": "No feature check for constructable stylesheets; the error leaves the theme half applied",
+    "body": "applyThemeCss only checks `typeof CSSStyleSheet`. Safari before 16.4 has CSSStyleSheet but cannot construct it and has no document.adoptedStyleSheets. When the active theme has CSS, `new CSSStyleSheet()` throws, or spreading an undefined adoptedStyleSheets does. applyThemePalette calls applyThemeCss before it sets any color variables, so the exception skips the palette. It then propagates out of applyTheme, which also runs at module load in useTheme.ts:395. The theme is left half applied and theme switching can stop working on those browsers.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/environmentTheme.ts",
+    "line": 263,
+    "title": "Publish writes to a predictable staging path without the CLI's O_EXCL protection against symlinks",
+    "body": "publish writes to `${destination}.staging-${process.pid}` with fs.writeFileString, which follows a symlink already at that path. The CLI publisher in cli/theme.ts:319 deliberately unlinks the path and opens it with O_CREAT|O_EXCL; its comment says this prevents following a symlink at the predictable staging path. The MCP path drops that guard. If anything that can write to the themes directory places a symlink there, theme JSON is written to the symlink's target.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/mcp/toolkits/theme/handlers.ts",
+    "line": 42,
+    "title": "Disk failures are reported to the agent as invalid_request",
+    "body": "Every EnvironmentThemePublishError becomes OrchestratorMcpFailure code `invalid_request`. That includes `not-published`, which also covers an unwritable directory, a full disk and rename errors. Other handlers map server-side failures with `unavailable`. An agent that receives invalid_request for a filesystem fault will assume its theme input was wrong and keep rewriting it, when it should report a server problem.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/mcp/toolkits/theme/handlers.ts",
+    "line": 41,
+    "title": "t3_theme_set silently overwrites a published theme the user created by hand",
+    "body": "If an agent picks a themeId that matches an existing published theme, for example one installed with `t3 theme set ./nightfall.json`, publish renames the new file over it. Unlike the CLI, there is no backup or rollback, and the guide does not warn that the id is taken. The user's own theme file is lost and cannot be recovered through any tool, because there is no unpublish or restore tool.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/shared/src/themeCss.ts",
+    "line": 24,
+    "title": "Comment points to a test file that does not exist",
+    "body": "The comment says `themeCss.test.ts in apps/web fails when one of these leaves the source`. The test is actually apps/web/src/themeCssHooks.test.ts, and apps/web has no themeCss.test.ts (there is only themeCss.browser.test.ts). A maintainer who renames a hook would look in the wrong place.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

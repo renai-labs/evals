@@ -1,6 +1,10 @@
 // Scores the agent against CodeRabbit and Macroscope with one judge model and writes results.md.
 //
-//   bun score.ts <judge provider/model#variant>
+//   bun score.ts <judge provider/model#variant> [--parallel 4] [--cli opencode|codex]
+//
+// --parallel is how many pull requests the judge works on at once; each also checks up to 2 commits at once.
+// --cli codex runs the same model and prompts through the Codex CLI and its read-only sandbox, for when the model is
+// served there and not through the opencode provider.
 //
 // The agent's review of each pull request is in runs/<pr>/. The bots are scored from their comments in cases.json, by the same judge
 // and the same rules. The judge's answers are saved in runs/<pr>/: groups.json and checks.<commit>.json.
@@ -16,13 +20,44 @@
 // A review whose trace broke the rules (see `leaks` in session.ts) is left out. A saved judge answer is reused only for
 // the same question.
 
-import { mkdir } from "node:fs/promises"
+import { mkdir, mkdtemp, rm } from "node:fs/promises"
+import os from "node:os"
+import { parseArgs } from "node:util"
 import { cases, repo, root, scratch, type ReviewCase, type Finding } from "./cases.js"
 import { mirror, withCheckout } from "./repository.js"
 import { answerList, inParallel, prompt, runSession } from "./session.js"
 
-const judge = process.argv[2]
-if (!judge) throw new Error("Usage: bun score.ts <judge provider/model#variant>")
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { parallel: { type: "string", default: "4" }, cli: { type: "string", default: "opencode" } } })
+const judge = positionals[0]
+if (!judge) throw new Error("Usage: bun score.ts <judge provider/model#variant> [--parallel 4]")
+const parallel = Number(values.parallel)
+if (values.cli !== "opencode" && values.cli !== "codex") throw new Error("--cli takes opencode or codex")
+
+/**
+ * One judge session through the Codex CLI: the same model and prompt, the prompt on stdin, a read-only sandbox and no
+ * web search. It gets its own CODEX_HOME with only the login, so no personal instructions, config or MCP servers load.
+ */
+const codexSession = async (input: { cwd: string; prompt: string }) => {
+  const [model, effort] = judge.split("/").at(-1)!.split("#") as [string, string | undefined]
+  const home = await mkdtemp(`${scratch}/codex-home-`)
+  try {
+    await Bun.write(`${home}/auth.json`, Bun.file(`${os.homedir()}/.codex/auth.json`))
+    const last = `${home}/answer.md`
+    const child = Bun.spawn(
+      ["codex", "exec", "-m", model, ...(effort ? ["-c", `model_reasoning_effort=${effort}`] : []), "-c", "tools.web_search=false", "-s", "read-only", "--skip-git-repo-check", "--ephemeral", "-C", input.cwd, "-o", last, "-"],
+      { env: { ...process.env, CODEX_HOME: home }, stdin: new Blob([input.prompt]), stdout: "pipe", stderr: "pipe" },
+    )
+    const [stderr, exit] = await Promise.all([new Response(child.stderr).text(), child.exited])
+    const text = (await Bun.file(last).exists()) ? await Bun.file(last).text() : ""
+    return { text, error: exit === 0 ? undefined : `codex exit ${exit}: ${stderr.slice(-300)}` }
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+}
+
+/** One judge session with the configured CLI. */
+const judgeSession = async (input: { cwd: string; tools: boolean; prompt: string }): Promise<{ text: string; error?: string }> =>
+  values.cli === "codex" ? codexSession(input) : runSession({ cwd: input.cwd, model: judge, tools: input.tools, web: false, prompt: input.prompt })
 const bots = ["coderabbitai", "macroscopeapp"]
 const botNames: Record<string, string> = { coderabbitai: "CodeRabbit", macroscopeapp: "Macroscope" }
 
@@ -63,7 +98,7 @@ const group = async (folder: string, c: ReviewCase, claims: Claim[]) => {
   const question = await prompt("judge-group.md", { repo, pr: c.pr, title: c.title, findings: listed(claims) })
   return remembered<Group>(`${folder}/groups.json`, question, async () => {
     if (claims.length === 0) return []
-    const session = await runSession({ cwd: scratch, model: judge, tools: false, prompt: question })
+    const session = await judgeSession({ cwd: scratch, tools: false, prompt: question })
     if (session.error) throw new Error(`${folder}: ${session.error}`)
     const groups = answerList<Group>(session.text, "groups")
     const isComplete = groups && claims.every((_, index) => groups.filter((each) => each.findings?.includes(index)).length === 1) && groups.every((each) => each.findings.every((index) => index >= 0 && index < claims.length))
@@ -88,7 +123,7 @@ const check = async (folder: string, c: ReviewCase, claims: Claim[], groups: Gro
   const checks = await remembered<Check>(`${folder}/checks.${commit.slice(0, 10)}.json`, question, async () => {
     if (asked.length === 0) return []
     const work = `${scratch}/judge-${folder.replace(`${root}/runs/`, "")}-${commit.slice(0, 10)}/t3code`
-    const session = await withCheckout(c, work, (cwd) => runSession({ cwd, model: judge, tools: true, web: false, prompt: question }), commit)
+    const session = await withCheckout(c, work, (cwd) => judgeSession({ cwd, tools: true, prompt: question }), commit)
     if (session.error) throw new Error(`${folder}: ${session.error}`)
     const answers = answerList<Check>(session.text, "verdicts")
     const isComplete = answers?.length === asked.length && asked.every((_, number) => answers.filter((each) => each.defect === number).length === 1)
@@ -114,7 +149,7 @@ const scoreCase = async (c: ReviewCase) => {
   const claims = await claimsOf(folder, c)
   const groups = await group(folder, c, claims)
   const commits = [...new Set(claims.map((claim) => claim.commit))]
-  const verdicts = new Map(await inParallel(commits, 2, async (commit) => [commit, await check(folder, c, claims, groups, commit)] as const))
+  const verdicts = new Map(await inParallel(commits, Math.min(2, parallel), async (commit) => [commit, await check(folder, c, claims, groups, commit)] as const))
   const outcomes = (mine: (claim: Claim) => boolean): Outcome[] =>
     groups.map((each, index) => {
       const found = each.findings.map((finding) => claims[finding]!).filter(mine).map((claim) => verdicts.get(claim.commit)!.get(index)!)
@@ -132,7 +167,7 @@ const prs = (await Array.fromAsync(new Bun.Glob("*/findings.json").scan(`${root}
 const isLeaked = async (pr: string) => Boolean(((await Bun.file(`${root}/runs/${pr}/run.json`).json()) as { leaks?: string[] }).leaks?.length)
 const leaked = await Promise.all(prs.map(isLeaked))
 await mkdir(scratch, { recursive: true })
-const scored = await inParallel(prs.filter((_, index) => !leaked[index]), 4, (pr) => scoreCase(cases.find((each) => String(each.pr) === pr)!))
+const scored = await inParallel(prs.filter((_, index) => !leaked[index]), parallel, (pr) => scoreCase(cases.find((each) => String(each.pr) === pr)!))
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
 const minutes = (seconds: number | undefined) => (seconds === undefined ? "-" : (seconds / 60).toFixed(1))
@@ -144,48 +179,67 @@ const botTime = (c: ReviewCase, bot: string) => {
   return { first: first && between(first), all: rounds.length ? sum(rounds.map(between)) : undefined, rounds: rounds.length }
 }
 
-const section = () => {
-  const rows = cases.flatMap((c) => scored.filter((each) => each.c.pr === c.pr))
-  if (rows.length === 0) return []
+type Row = (typeof scored)[number]
+const cell = (score: Score) => `${score.points} (${score.defects} - ${score.invalid})`
+const total = (rows: Row[], pick: (row: Row) => Score) => cell({ points: sum(rows.map((row) => pick(row).points)), defects: sum(rows.map((row) => pick(row).defects)), invalid: sum(rows.map((row) => pick(row).invalid)) })
+
+/** Better, equal and worse pull requests against each bot, and the totals per reviewer. */
+const summary = (rows: Row[]) => {
   const tally = (bot: string) => {
     const results = rows.flatMap((row) => (bot in row.c.botCommentCounts ? [Math.sign(row.agent.points - row.bots[bot]!.points)] : []))
     return `${results.filter((each) => each > 0).length} better, ${results.filter((each) => each === 0).length} equal, ${results.filter((each) => each < 0).length} worse`
   }
-  const cell = (score: Score) => `${score.points} (${score.defects} - ${score.invalid})`
-
   return [
     ...bots.map((bot) => `Against ${botNames[bot]}: ${tally(bot)}.`),
-    `Pull requests: ${rows.length}, left out for a leak: ${leaked.filter(Boolean).length}. Mean review time: ${minutes(sum(rows.map((each) => each.seconds)) / rows.length)} min.`,
+    `Mean review time: ${minutes(sum(rows.map((each) => each.seconds)) / rows.length)} min.`,
     "",
-    "## Bugs",
-    "",
-    "Each cell is points (valid defects - wrong defects). A defect is one root cause; each reviewer gets it once. Shared: valid defects that the agent and the bot both reported.",
-    "",
-    `| PR | Agent | CodeRabbit | Macroscope | Shared with CodeRabbit | Shared with Macroscope |`,
-    "| --- | --- | --- | --- | --- | --- |",
-    ...rows.map((row) => `| ${row.c.pr} | ${cell(row.agent)} | ${cell(row.bots.coderabbitai!)} | ${cell(row.bots.macroscopeapp!)} | ${row.shared.coderabbitai} | ${row.shared.macroscopeapp} |`),
-    `| Total | ${sum(rows.map((row) => row.agent.points))} | ${sum(rows.map((row) => row.bots.coderabbitai!.points))} | ${sum(rows.map((row) => row.bots.macroscopeapp!.points))} | ${sum(rows.map((row) => row.shared.coderabbitai!))} | ${sum(rows.map((row) => row.shared.macroscopeapp!))} |`,
-    "",
-    "## Time, minutes",
-    "",
-    "Bot times come from their GitHub check runs: the first round is the round on the snapshot, all rounds is every push.",
-    "",
-    `| PR | Agent | CodeRabbit first round | CodeRabbit all rounds | Macroscope first round | Macroscope all rounds |`,
-    "| --- | --- | --- | --- | --- | --- |",
-    ...rows.map((row) => {
-      const [rabbit, macro] = bots.map((bot) => botTime(row.c, bot))
-      return `| ${row.c.pr} | ${minutes(row.seconds)} | ${minutes(rabbit!.first)} | ${minutes(rabbit!.all)} (${rabbit!.rounds}) | ${minutes(macro!.first)} | ${minutes(macro!.all)} (${macro!.rounds}) |`
-    }),
-    "",
+    `| | Agent | CodeRabbit | Macroscope |`,
+    "| --- | --- | --- | --- |",
+    `| Points (valid defects - wrong defects) | ${total(rows, (row) => row.agent)} | ${total(rows, (row) => row.bots.coderabbitai!)} | ${total(rows, (row) => row.bots.macroscopeapp!)} |`,
+    `| Shared with the agent | | ${sum(rows.map((row) => row.shared.coderabbitai!))} | ${sum(rows.map((row) => row.shared.macroscopeapp!))} |`,
   ]
 }
 
+/** One batch: its summary, then the bugs and the times per pull request. */
+const section = (batch: number, rows: Row[]) => [
+  `## Batch ${batch}: ${rows.length} pull requests`,
+  "",
+  ...summary(rows),
+  "",
+  "### Bugs",
+  "",
+  "Each cell is points (valid defects - wrong defects). A defect is one root cause; each reviewer gets it once. Shared: valid defects that the agent and the bot both reported.",
+  "",
+  `| PR | Agent | CodeRabbit | Macroscope | Shared with CodeRabbit | Shared with Macroscope |`,
+  "| --- | --- | --- | --- | --- | --- |",
+  ...rows.map((row) => `| ${row.c.pr} | ${cell(row.agent)} | ${cell(row.bots.coderabbitai!)} | ${cell(row.bots.macroscopeapp!)} | ${row.shared.coderabbitai} | ${row.shared.macroscopeapp} |`),
+  "",
+  "### Time, minutes",
+  "",
+  "Bot times come from their GitHub check runs: the first round is the round on the snapshot, all rounds is every push.",
+  "",
+  `| PR | Agent | CodeRabbit first round | CodeRabbit all rounds | Macroscope first round | Macroscope all rounds |`,
+  "| --- | --- | --- | --- | --- | --- |",
+  ...rows.map((row) => {
+    const [rabbit, macro] = bots.map((bot) => botTime(row.c, bot))
+    return `| ${row.c.pr} | ${minutes(row.seconds)} | ${minutes(rabbit!.first)} | ${minutes(rabbit!.all)} (${rabbit!.rounds}) | ${minutes(macro!.first)} | ${minutes(macro!.all)} (${macro!.rounds}) |`
+  }),
+  "",
+]
+
+const rows = cases.flatMap((c) => scored.filter((each) => each.c.pr === c.pr))
+const batches = [...new Set(rows.map((row) => row.c.batch))].toSorted((a, b) => a - b)
 const report = [
   `# Results, judged by ${judge}`,
   "",
-  "The agent was tuned on 7 other pull requests. The bots get credit for comments on every push; the agent reviews only the snapshot.",
+  "The agent was tuned on 7 other pull requests. The bots get credit for comments on every push; the agent reviews only the snapshot. Each batch is a separate random draw; see select.ts.",
   "",
-  ...section(),
+  `## All ${rows.length} pull requests`,
+  "",
+  `Left out for a leak: ${leaked.filter(Boolean).length}.`,
+  ...summary(rows),
+  "",
+  ...batches.flatMap((batch) => section(batch, rows.filter((row) => row.c.batch === batch))),
 ].join("\n")
 await Bun.write(`${root}/results.md`, report + "\n")
 console.log(report)

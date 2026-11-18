@@ -1,0 +1,143 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "After a lost final-chunk acknowledgement, whether the paste closed is genuinely unknown; the writer deliberately treats any false as possibly delivered and closes framing (test 'closes an opening chunk whose acknowledgement was lost without retrying payload'). Not closing would risk leaving the program stuck in paste mode; this is a deliberate trade-off, not a defect."
+  },
+  {
+    "candidate": 1,
+    "verdict": "refuted",
+    "same_as": 0,
+    "reason": "Same lost-final-ack extra terminator as candidate 0; deliberate close-on-uncertainty design."
+  },
+  {
+    "candidate": 2,
+    "verdict": "plausible",
+    "file": "apps/web/src/components/terminal/terminalInputWriter.ts",
+    "line": 42,
+    "title": "A first chunk that was never dispatched still arms recovery and later sends a lone ESC[201~",
+    "body": "The drawer's send callback returns \"not-dispatched\" only for its local checks; every RPC failure becomes `return false;`, including EnvironmentRpcUnavailableError, which `currentSession()` raises immediately when the socket is down, so nothing reached the PTY. The writer then runs `if (result !== \"not-dispatched\") opened = bracketed;` and the finally block sets `closeInterruptedPaste = recover`. On a reconnect with the same PID, `terminalBufferStateFromSnapshot` keeps `current.pty`, so recovery passes `if (current.pty !== session.pty) return true;` and writes `writeInputChunk(\"\\x1b[201~\")`. The program gets an end-of-paste marker with no matching ESC[200~, which shows up as garbage input in readline, zsh or raw-mode programs. To confirm: show that the terminal session still reads as running/writable while the environment is disconnected, or that terminal.write has a typed server rejection that is certain not to have written.",
+    "reason": "Mechanism is real, but whether the session stays writable while the socket is down depends on runtime attach/reconnect behaviour."
+  },
+  {
+    "candidate": 3,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Deliberate and test-asserted: 'bounds outstanding small writes and queues a later paste in dispatch order' expects `expect(sent).toHaveLength(index + 1)` for each write after the 8-write window. It is also a latency/performance concern, not a correctness defect."
+  },
+  {
+    "candidate": 4,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Deliberate: the test 'sends one chunk per round trip and holds later input behind a split write' expects queued 'b' then 'c' to go out one at a time after the paste. This is a latency concern; ordering behind the paste is the intended behaviour."
+  },
+  {
+    "candidate": 5,
+    "verdict": "confirmed",
+    "file": "apps/web/src/components/terminal/terminalInputWriter.ts",
+    "line": 88,
+    "title": "Saturating the 8-write window makes all later input serial until the backlog fully drains",
+    "body": "Immediate dispatch requires `pending === null` (lines 68-73). When 8 single-chunk writes are outstanding, the ninth sets `pending = Promise.allSettled(immediate).then(run)` via `const previous = pending ?? (immediate.size > 0 ? Promise.allSettled(immediate) : null); const current = previous === null ? run() : previous.then(run, run); pending = current;`. Every later keystroke sees `pending !== null` and chains behind it, so writes go out one per round trip until the whole chain drains. Trigger: key repeat (about 30/s) or a short RPC stall on a 250 ms remote link saturates the window; sustained input then drains at about 4 writes/s and lag grows without bound. Before the PR every write was dispatched immediately.",
+    "reason": "Head-of-line serialization on the typing hot path with an unbounded backlog, introduced by the PR"
+  },
+  {
+    "candidate": 6,
+    "verdict": "plausible",
+    "file": "apps/web/src/components/terminal/terminalInputWriter.ts",
+    "line": 89,
+    "title": "A write that never settles blocks input to a replacement shell or remounted view",
+    "body": "The writer is shared per [environmentId, threadId, terminalId], and later input chains with `previous.then(run, run)`. Lifecycle checks in `send` only run after the previous promise settles. If a split-paste chunk RPC never resolves, input for a restarted shell or remounted view waits behind it indefinitely. The server's write completes synchronously, so this needs a client RPC that stays pending, for example on a dropped socket. To confirm, check whether in-flight RPCs on a dead connection fail or stay pending.",
+    "reason": "Mechanism is real; trigger depends on RPC hang behavior that the code alone does not establish"
+  },
+  {
+    "candidate": 7,
+    "verdict": "plausible",
+    "file": "apps/web/src/components/terminal/terminalInputWriter.ts",
+    "line": 104,
+    "title": "Reused writer only retains the creating view's launch-keyed atom; a later view's recover can read an unmounted atom",
+    "body": "`terminalInputWriter` returns an existing writer without calling `retain`. The writer key leaves out cwd, worktreePath and env, which the session atom family key includes. If a view with a different launch key reuses a busy writer, has its bracketed paste interrupted with failed recovery, and then unmounts, its `recover` calls `appAtomRegistry.get(terminalSessionAtom)` on an atom nothing keeps mounted. That get rebuilds the projection with `pty: null`, so `if (current.pty === null) return false;` and later input stays blocked. This needs a launch-key change while the writer is still busy plus a failed recovery, which I could not show is reachable in practice.",
+    "reason": "Real mechanism, but the cross-launch-key reuse sequence is not established from the code"
+  },
+  {
+    "candidate": 8,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Two clients typing into one shared PTY at the same time always interleave. The server has no per-writer lock, and this PR does not change that; it is a general multi-client limitation."
+  },
+  {
+    "candidate": 9,
+    "verdict": "confirmed",
+    "file": "apps/web/src/components/terminal/terminalInputWriter.ts",
+    "line": 64,
+    "title": "Blocked paste recovery keeps a closed viewport's attach (and its PTY viewer grid) alive",
+    "body": "`terminalInputWriter` mounts the view's `terminalSessionAtom` (`() => appAtomRegistry.mount(terminalSessionAtom)`) and releases it only from `onIdle`, which requires `if (pending === null && immediate.size === 0 && closeInterruptedPaste === null) onIdle();`. The session atom depends on `terminalEnvironment.attach`, and on the server each attach is a viewer whose grid feeds `sharedViewerGrid` (the smallest grid across viewers). Trigger: a large bracketed paste where a later chunk fails and the closing `\\x1b[201~` also fails (for example while offline), after which the user closes the terminal. The attach subscription stays alive until a later input recovers or the page reloads, and other devices stay limited to the closed viewport's size. Before the PR, unmount released the attach.",
+    "reason": "PR-introduced retention keeps a hidden PTY viewer constraining shared grid size"
+  },
+  {
+    "candidate": 10,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Deliberate: `if (reported || terminalRef.current !== terminal) return;` keeps messages off a disposed surface. The remount test asserts that leftover input from a closed view is dropped and the paste closed. Showing a notice on the remounted view would be an improvement, not a defect."
+  },
+  {
+    "candidate": 11,
+    "verdict": "refuted",
+    "same_as": 10,
+    "reason": "Same report-suppression-after-remount issue as candidate 10."
+  },
+  {
+    "candidate": 12,
+    "verdict": "plausible",
+    "file": "apps/web/src/components/ThreadTerminalDrawer.tsx",
+    "line": 953,
+    "title": "Keystrokes queued behind a split paste are dropped silently after a reconnect snapshot",
+    "body": "A later `snapshot` event bumps `lifecycleVersion` and `output.generation` (terminalSession.ts reattach branch). Keys typed while a split paste waits for acknowledgements are queued behind `pending` and run after the snapshot. The check `currentSession.lifecycleVersion !== lifecycleVersion || writableSessionGeneration(...) !== generation` returns \"not-dispatched\", and `if (chunks.length > 1) interrupted();` skips the notice for single-chunk writes, so the keys disappear with no message. It needs a socket reconnect during the paste's round trips; a timed reproduction (reconnect while a 70k paste is in flight, then type) would confirm the user-visible loss.",
+    "reason": "Mechanism is real, but it depends on a reconnect landing during the paste, and dropping on reconnect is intended (only the missing notice is in question)."
+  },
+  {
+    "candidate": 13,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The server's `if (session.status === \"exited\") return;` in TerminalManager.write is existing behavior. The program has exited, so the rest of the paste has no recipient, and the client already shows \"Process exited\" through synchronizeTerminalStatus."
+  },
+  {
+    "candidate": 14,
+    "verdict": "confirmed",
+    "file": "apps/web/src/components/ThreadTerminalDrawer.tsx",
+    "line": 969,
+    "title": "Failed paste-close recovery outlives the exited shell and blocks all input to a reused terminal id",
+    "body": "Trigger: a split bracketed paste is interrupted (for example the shell or program exits mid-paste, so the next chunk is \"not-dispatched\" after the first succeeded). The writer then sets `closeInterruptedPaste = recover`. Recovery reads the old session and returns false via `if (current.pty === null) return false;` or `if (writableSessionGeneration(current, canWriteInput()) === null) return false;` because the status is exited or closed. On exit the drawer closes the terminal (`onSessionExited={() => onCloseTerminal(...)}`), and `nextTerminalId` reuses `term-1`. The shared writer from `terminalInputWriter(JSON.stringify([environmentId, threadId, terminalId]), ...)` survives because it is never idle while `closeInterruptedPaste !== null`, and it keeps the old atom mounted. A new terminal with the same ID but a different launch key (cwd, worktree or env) gets a fresh atom, but each input first runs `if (closeInterruptedPaste !== null && !(await closePaste())) { interrupted(); return; }` against the old, exited session. Result: every keystroke is dropped with \"Terminal paste interrupted\". A new lifetime inherits the previous shell's recovery obligation.",
+    "reason": "The stuck recovery state is scoped to the terminal ID rather than the process, so a reused ID inherits it and loses all input."
+  },
+  {
+    "candidate": 15,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Only matters once the test has already failed; how a fixture is reset is a test-harness convention, not a code defect."
+  },
+  {
+    "candidate": 16,
+    "verdict": "confirmed",
+    "file": "apps/web/src/state/terminalSessions.ts",
+    "line": 187,
+    "title": "Re-attach after a grant Failure/none gap or a registry entry switch replaces pty identity for the same process, so interrupted-paste close is skipped",
+    "body": "Trigger 1: the session-state fetch fails during a reconnect. `sessionHasScope` returns false when `result._tag === \"Failure\"`, so neither attach nor observe is read, the attach atom (idleTtlMs: 0) is dropped, and `buffer.pty` is null, which keeps `canOperate: buffer.pty === null ? (previous?.canOperate ?? canOperate) : canOperate` at true. Trigger 2: `followStream` switchMaps to a new registry entry, which restarts `Stream.scan(nextTerminalAttachSeedState, ...)`. In both cases the re-attach snapshot for the same pid builds a fresh `{pid}` object (the seed has pty null), so `newProcess = previous?.canOperate === canOperate && previous?.source !== null && previous?.source !== buffer.pty` is true and the identity becomes `buffer.pty`. Recovery in ThreadTerminalDrawer then returns early at `if (current.pty !== session.pty) return true;`, never sends ESC[201~, and the still-running program stays in bracketed-paste mode, so the user's later typing is taken as paste content.",
+    "reason": "Identity is compared by object reference while canOperate is carried over through the null-pty gap, so a re-attach to the same process counts as a restart."
+  },
+  {
+    "candidate": 17,
+    "verdict": "plausible",
+    "file": "scripts/scenarios/terminal-large-paste-reaches-program.e2e.ts",
+    "line": 87,
+    "title": "Scenario may paste before the browser terminal has applied bracketed-paste mode",
+    "body": "The probe runs `process.stdout.write(\"\\x1b[?2004h\"); writeFileSync(new URL(\"ready\", ...))`, and the scenario dispatches the paste as soon as `read(\"ready\")` returns \"ready\". Nothing waits for the mode sequence to travel over the WebSocket and be processed by the Ghostty surface. A paste sent in that gap goes through without bracket markers: the probe never sees ESC[201~, and the exact-byte comparison fails.",
+    "reason": "The race is real but depends on timing; confirming it needs repeated runs, or a readiness signal tied to output the browser has rendered."
+  },
+  {
+    "candidate": 18,
+    "verdict": "plausible",
+    "same_as": 17,
+    "reason": "Same race as 17: the ready file is written before the mode change has reached the browser terminal."
+  }
+]

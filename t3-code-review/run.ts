@@ -35,6 +35,7 @@ const reviewOnce = async (c: ReviewCase) => {
     JSON.stringify(
       {
         settings,
+        historyCutoff: c.historyCutoff,
         seconds: Math.round((Date.now() - started) / 1000),
         sessions: result.sessions.length,
         tokens: tokens(result.sessions),

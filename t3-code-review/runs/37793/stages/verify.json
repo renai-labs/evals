@@ -1,0 +1,126 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "This is a complaint about how the test fixture is shaped, and its mechanism is wrong. Wake runs are not untagged: the notification path tags them with the newest open follow-up (`.toSorted((a, b) => b.ordinal - a.ordinal)[0]?.delegatedTaskId` / `payload: { ...run, delegatedTaskId: openFollowup.id }`). With A and B open, A's wake therefore goes to B, and A closes with its interim reply. That already happened before this PR, which left the wake-tagging code unchanged."
+  },
+  {
+    "candidate": 1,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "This is about test strictness. B's `running` update uses a `command:runtime-reconcile:` command ID and has status `running`, so the run-update reaction filter ignores it and there is no B-start reaction to race. The ordering the test needs, `[a,b]` recorded before `[b]`, is guaranteed because `settlesChildWork` runs in order on one provider-thread stream. `[a,b]` drops nothing from `{a}`, so it cannot settle A early."
+  },
+  {
+    "candidate": 2,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Older than this PR. The previous `const providerThreadsWithBackgroundWork = new Set<string>();` also started empty after `terminalEventsAfterSequence`, so the first emptying roster after a restart settled nothing (`delete` returned false). After this change the restart case is no worse: a post-restart `[b]` roster records `{b}`, and A settles when b leaves the roster. Before, it waited for a later recovery. Without a restart, A waiting on B's work was the old behaviour everywhere, so nothing becomes newly reachable."
+  },
+  {
+    "candidate": 3,
+    "verdict": "refuted",
+    "same_as": 2,
+    "reason": "Same restart/empty-map issue as candidate 2, which was already present before this PR."
+  },
+  {
+    "candidate": 4,
+    "verdict": "refuted",
+    "same_as": 2,
+    "reason": "Same restart/empty-map issue as candidate 2, which was already present before this PR."
+  },
+  {
+    "candidate": 5,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Pre-existing. The wake goes to the newest open follow-up through unchanged code in recordSubagentFollowup (`.toSorted((a, b) => b.ordinal - a.ordinal)[0]?.delegatedTaskId`). Before this PR, A waited on all background work, but the wake for its build still went to B, so A settled with its interim reply once b ended. The PR only moves when that happens. Settling on a roster change before the wake arrived was already possible when the roster went from holding to empty."
+  },
+  {
+    "candidate": 6,
+    "verdict": "refuted",
+    "same_as": 5,
+    "reason": "Same defect as 5: the wake goes to the newest follow-up in unchanged recordSubagentFollowup code, and A already ended with its interim reply before this PR."
+  },
+  {
+    "candidate": 7,
+    "verdict": "refuted",
+    "same_as": 5,
+    "reason": "Same defect as 5: the latestFollowupId binding at lines 9672-9714 is pre-existing, and this PR only changes when A settles."
+  },
+  {
+    "candidate": 8,
+    "verdict": "plausible",
+    "file": "apps/server/src/orchestration-v2/ProjectionStore.ts",
+    "line": 865,
+    "title": "Background work started by an earlier follow-up's native subagent is stamped with the run current at that time",
+    "body": "attributePendingBackgroundTasks gives a newly seen task the run of the event that reports it (`task.runId ?? (known.has(task.taskId) ? known.get(task.taskId) : runId)`) and ignores parentTaskId. OpenCode's syncRoster puts subagent-session shells on the root thread's roster (`parentTaskId: shell.state.subagent.call.nativeId`), and image jobs with no parent tag at all. If a background subagent that follow-up A started launches an awaited shell or image job while follow-up B is the run receiving events, that task is stamped with B's run. delegatedTaskAwaitsWork then holds B for it, and A stops waiting once its subagent entry ends. A could settle while that work still runs, which it did not do before this PR. Confirming it needs the OpenCode runtime behavior: a subagent that finishes while its awaited work runs on, with the root roster update processed under B's run.",
+    "reason": "The misattribution is real in the code, but whether it is reachable depends on how OpenCode subagents and event routing behave."
+  },
+  {
+    "candidate": 9,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Deliberate, per the doc comment on attributePendingBackgroundTasks: 'a task keeps the run it first appeared under'. OpenCode list updates arrive with no run ID only when no turn is running (`if (state.active === undefined && !hasBackground(state)) { state.sessionScopedBackground = true; ...}`), so a run that reports the task later did not start it. Lists saved before the upgrade are version skew, and startup recovery clears them anyway (`pendingBackgroundTasks: []`)."
+  },
+  {
+    "candidate": 10,
+    "verdict": "confirmed",
+    "file": "apps/server/src/orchestration-v2/ProjectionStore.ts",
+    "line": 865,
+    "title": "A replacing ScheduleWakeup keeps the earlier follow-up's run, so the new owner settles early",
+    "body": "ClaudeAdapterV2 lists every pending wakeup under one task id (`taskId: \"claude-scheduled-wakeup\"`, with the comment 'a new ScheduleWakeup replaces the pending one'). Kind background_task holds completion. Trigger: delegated follow-up A calls ScheduleWakeup and ends its turn. Follow-up B (queue_after_active) starts before A's wakeup fires and calls ScheduleWakeup again. `scheduledWakeupsByNativeThread.set` replaces the entry; B's user-turn start does not clear a wakeup that is not due. The roster keeps the same id, so `attributePendingBackgroundTasks` keeps A's run: `const owner = task.runId ?? (known.has(task.taskId) ? known.get(task.taskId) : runId);`. delegatedTaskAwaitsWork then filters the roster by `runIds.has(task.runId)`. B's runs own no holding task, so B's delegated task settles with its interim reply while its wakeup is still pending. A stays held by a wakeup it no longer owns. Before this PR, every follow-up was held by any pending work, so B could not settle early.",
+    "reason": "The stable wakeup id makes first-appearance attribution assign the replacement wakeup to the wrong run."
+  },
+  {
+    "candidate": 11,
+    "verdict": "confirmed",
+    "same_as": 10,
+    "reason": "Same scheduled-wakeup replacement defect as candidate 10."
+  },
+  {
+    "candidate": 12,
+    "verdict": "plausible",
+    "file": "apps/server/src/orchestration-v2/ProjectionStore.ts",
+    "line": 865,
+    "title": "Work first listed after its run ends is stamped with whatever run is subscribed",
+    "body": "Run-scoped provider_thread.updated events are ingested with the subscribed run's id (`runId: input.run.id` in RunExecutionService.ingestDelivered). A task id not seen before is stamped with that run (`: runId`). If an adapter's first roster listing of work started by follow-up A arrives after A's turn.terminal, while queued follow-up B's run is subscribed, the work is stamped B. A then settles with its interim answer and B waits on A's work. The Claude adapter emits its roster before root settlement ('Emit the roster before root settlement'), and I found no adapter that clearly sends a first listing after the turn ends. A replay where a roster first appears after turn.terminal and is ingested under the next run would confirm it.",
+    "reason": "The mechanism is real; the trigger depends on adapter event timing that the code alone does not show."
+  },
+  {
+    "candidate": 13,
+    "verdict": "refuted",
+    "reason": "A cannot finalize early. Muse also publishes the native subagent as a subagent record with `runId: base.runId` (A's run) and status running. delegatedTaskAwaitsWork holds A through `child.subagents.some((task) => runIds.has(task.runId) && subagentHoldsCompletion(task))`, whatever the roster stamp says. A later follow-up held by A's subagent is no worse than before the PR, when every follow-up was held by any pending work."
+  },
+  {
+    "candidate": 14,
+    "verdict": "refuted",
+    "reason": "Performance only and bounded: one single-row primary-key lookup (`WHERE provider_thread_id = ... LIMIT 1`) plus a decode, run only when the roster is non-empty and has unstamped tasks. That is not unbounded and does not block a hot path."
+  },
+  {
+    "candidate": 15,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Rosters without a run id can't hold a follow-up's live work. A restart (which every upgrade is) clears all rosters because 'No provider process survives the server' (ProviderRuntimeRecoveryService sets pendingBackgroundTasks: []), so main reaches the same interim-answer result. The only runless rosters (OpenCode sessionScoped) are sent only when `state.active === undefined && !hasBackground(state)`, so they never carry a follow-up's own work. While a run is active, the first run to list a task is stamped as its owner."
+  },
+  {
+    "candidate": 16,
+    "verdict": "refuted",
+    "same_as": 15,
+    "reason": "Same mechanism as 15 (unattributed or pre-upgrade tasks filtered out); refuted for the same reasons."
+  },
+  {
+    "candidate": 17,
+    "verdict": "refuted",
+    "same_as": 15,
+    "reason": "Same mechanism as 15; refuted for the same reasons."
+  },
+  {
+    "candidate": 18,
+    "verdict": "plausible",
+    "file": "apps/server/src/orchestration-v2/RestartBackgroundNote.ts",
+    "line": 250,
+    "title": "Follow-up that marks an earlier run's task as awaited is not held by it",
+    "body": "t3_background_wait marks any task already in the roster as awaited (Claude: `const matched = [...new Set(taskIds)].filter((taskId) => roster.has(taskId))`). If follow-up B marks a build started by an earlier run, the resent roster carries B's runId, but attributePendingBackgroundTasks keeps the first owner: `const owner = task.runId ?? (known.has(task.taskId) ? known.get(task.taskId) : runId);`. delegatedTaskAwaitsWork then filters `(task) => task.runId !== undefined && runIds.has(task.runId)`, so B's declared wait is ignored and B completes with its interim reply while the build still runs. On main the unfiltered roster held B. Confirming it needs a real provider run or a test in which a follow-up calls t3_background_wait on an existing task id; the tool prompt says 'you started' and the PR title says 'its own runs started', which may make this a deliberate scope limit.",
+    "reason": "The code path is real, but the trigger depends on the model calling t3_background_wait on a task an earlier run started, and the PR title suggests this scope may be intended."
+  }
+]

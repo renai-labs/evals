@@ -1,0 +1,114 @@
+[
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 452,
+    "title": "Resizing a partially obscured track uses its visible size",
+    "body": "With frozen columns or rows, scroll until the first non-frozen track is partially hidden behind the frozen pane, then drag its far boundary. shiftGrid clamps that track's starting offset to the pane edge, so the calculated size is only the visible portion, not the actual track size. The resize operation consequently shrinks the track by the obscured amount in addition to the user's drag; the same problem applies to rows.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 702,
+    "title": "Touch scrolling is disabled throughout the spreadsheet canvas",
+    "body": "On a touchscreen browser, starting a swipe anywhere on the canvas now has touch-action: none, preventing the browser from performing its normal scrolling gesture. Since the canvas covers the spreadsheet viewport, users cannot pan through the preview by swiping its cells, even when they are not resizing a boundary.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 549,
+    "title": "A second resize can use the old geometry before the new frame arrives",
+    "body": "After the worker applies a resize, resizingPending becomes false before the replacement frame has been painted. If the user begins another resize while that frame is delayed, resizeHit still reads the old grid and starting size. The second operation can overwrite the first dimension with a size computed from stale geometry, rather than applying the drag to the current track size.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 452,
+    "title": "Resizing a partially scrolled track uses only its visible size",
+    "body": "With frozen columns, scroll horizontally until the first non-frozen column is partially hidden behind the frozen pane, then drag its right boundary. shiftGrid clamps that column's leading offset to the frozen edge, so the difference between consecutive offsets is only the visible portion, not the column's full width. The resize operation consequently shrinks the column by the hidden amount even for a small rightward drag. The same issue applies to rows below a frozen pane.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 702,
+    "title": "Preserve touch scrolling over the spreadsheet canvas",
+    "body": "On a touchscreen, swiping the spreadsheet body no longer scrolls it: the canvas covers the grid and touch-none disables the browser's native panning for gestures beginning on it. This affects touch-enabled web and desktop clients, not just gestures on resize handles.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 265,
+    "title": "Supersede an outstanding frame when scrolling back into the cache",
+    "body": "Scroll outside the cached viewport to request a distant frame, then scroll back inside the existing cache before that request completes. needsFrame becomes false, so the distant request remains outstanding. When it finishes, its bitmap replaces the correct cached frame and the displayed content jumps to the distant cached viewport until another worker frame completes, even though the scrollbar is back at the original position.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 452,
+    "title": "Resizing a partially obscured track uses its visible width instead of its full width",
+    "body": "With frozen panes, scroll until the first non-frozen row or column is partially hidden behind the pane, then drag its visible trailing boundary. shiftGrid clamps that track's leading offset to the frozen boundary, so edge minus the preceding offset is only the visible portion of the track. The resize operation uses that smaller value as the original size, making the track suddenly shrink by the hidden amount rather than changing by the drag distance. This affects both rows and columns.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 702,
+    "title": "Touch-action none prevents touch scrolling over the spreadsheet",
+    "body": "On a touchscreen browser, the canvas covers the scrollable spreadsheet and now has touch-action: none. A touch drag on the sheet is therefore reserved for pointer handling instead of being used by the browser to pan the overflow container, so users cannot swipe through the preview. The same web client is also used by desktop devices with touchscreens.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 549,
+    "title": "Allowing another resize before the refreshed frame arrives uses stale dimensions",
+    "body": "After a resize completes, resizingPending is cleared immediately, but the replacement frame is only scheduled and may take seconds to arrive. During that interval resizeHit still uses the old grid. A second drag on the same boundary therefore computes its new size from the old width or height and can overwrite the first resize instead of adjusting the newly applied size; dragging another boundary can likewise target stale geometry.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 702,
+    "title": "Touch scrolling is disabled over the spreadsheet",
+    "body": "On a touch-enabled browser or desktop device, a swipe starting anywhere on the spreadsheet canvas cannot scroll the preview because the canvas covers the grid and now has touch-action: none. The scroller therefore loses its normal touch-pan behavior, even when the gesture is nowhere near a resize boundary.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 452,
+    "title": "Resizing a partially obscured frozen-pane track uses its visible width",
+    "body": "With frozen columns or rows, scroll until the first non-frozen track is partly behind the frozen pane, then drag its far boundary. shiftGrid clamps that track's starting offset to the frozen edge, so the difference calculated here is only its visible portion, not its full width or height. The worker applies that truncated size plus the drag delta, causing the track to shrink or jump instead of changing by the requested amount.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 273,
+    "title": "A pending frame can replace a valid cache after scrolling back",
+    "body": "Scroll beyond the buffered frame to request another frame, then scroll back into the existing cache before the worker replies. needsFrame becomes false, so no newer request supersedes the outstanding one. When its reply arrives, it replaces the still-valid cached frame, and cachedViewport clamps the display to the distant reply's viewport. The sheet visibly jumps away from the scrollbar position until another worker frame arrives; clicks during that interval target the displayed, wrong location.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 549,
+    "title": "A second resize can use geometry from before the first resize",
+    "body": "After a resize operation completes, resizingPending is cleared immediately, but the replacement frame and grid may still be rendering. If the user starts another drag before that frame arrives, resizeHit reads the old grid and sends a size based on the old track dimensions. For example, widening a 100px column to 200px and then dragging its still-visible old boundary 10px can set it to 110px instead of 210px. This window can be substantial when worker frames are slow.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/web/src/components/files/office/Spreadsheet.tsx",
+    "line": 535,
+    "title": "Switching sheets can cancel a completed resize gesture",
+    "body": "If the worker is busy with a frame when the user releases a resize drag and immediately switches sheets, the resize request can still be queued. Unmounting the old grid aborts its controller, and worker-rpc removes that queued resize without applying it. Returning to the original sheet silently shows the old dimensions even though the user completed the drag.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

@@ -10,7 +10,7 @@ We replicate vertical AI workflows with [opencode](https://opencode.ai) in the c
 
 | Vertical | Compared with | Result |
 | --- | --- | --- |
-| [Code review](t3-code-review/) | CodeRabbit, Macroscope | 20 merged t3code pull requests: opencode 30 points, Macroscope 10, CodeRabbit 1 |
+| [Code review](t3-code-review/) | CodeRabbit, Macroscope | 45 merged t3code pull requests: opencode 129 points, Macroscope 30, CodeRabbit 26 |
 
 Each experiment folder explains its method and how to run it.
 

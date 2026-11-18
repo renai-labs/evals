@@ -1,0 +1,42 @@
+[
+  {
+    "file": "packages/contracts/src/terminal.ts",
+    "line": 91,
+    "title": "terminalSequenceEnd also drops the next, complete sequence when the cut one is ended by ESC",
+    "body": "Cause: terminalSequenceEnd moves forward until the tracker is back in ground. ESC moves the parser to the escape state from any state, so when the cut sequence (OSC/DCS/SOS/PM/APC/CSI/escape) is ended by an ESC that starts another sequence, the scan carries on through that whole second sequence and drops it. Libghostty runs that sequence in a full replay. Starting the retained text at the ESC would be exact, because ESC resyncs from any state. Trigger: history `prefix ESC]0;title ESC[31m RED` with a cut inside the title. Ran retainedTerminalHistory(\"prefix\\u001b]0;title\\u001b[31mRED\", 14): it returned \"RED\", dropping the SGR, while a full replay shows RED in red. The same happens with a DCS/APC ended by `ESC[?1049h`, `ESC]8;;url` or `ESC 7`: alt-screen switches, hyperlinks, titles or cursor saves are silently lost from the replay. The server BoundedTerminalHistory post-trim loop, retainedTerminalHistory, and the client reset/terminalOutputText/cursor-skip paths all share this code. Fix: stop at the ESC (return its index) instead of scanning through the sequence it starts.",
+    "sure": 4,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/provider-acp-registry/src/server/auth.ts",
+    "line": 245,
+    "title": "Provider sign-in terminal transcript is still trimmed without regard to control sequences",
+    "body": "A sibling of the three trims the PR fixes. The ACP registry auth flow keeps `transcript = (transcript + data).slice(-16_384)` (and slices each chunk with data.slice(-16_384) at line 210). This cuts by UTF-16 units, so it can split a surrogate pair or land inside a CSI/OSC/DCS. apps/web/src/components/settings/ProviderAuthTerminal.tsx calls surface.resetAndWrite(output) when the offset delta is outside the transcript (remount, or a large burst). The cut sequence body, e.g. `[31m` or an OSC 8 URL tail, is then printed as text in the sign-in terminal, which is the bug class the PR claims to fix. The new terminalSequenceStateAfter/terminalSequenceEnd helpers are not used here.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/terminal/Manager.test.ts",
+    "line": 354,
+    "title": "Randomised trim test's oracle uses the code under test, so it cannot detect tracker errors",
+    "body": "retainedHistory now builds its expected value from terminalSequenceStateAfter and terminalSequenceEnd, the same functions BoundedTerminalHistory calls. Any wrong transition in nextTerminalSequenceState (e.g. a wrong C1 class, or the ESC-chaining overshoot above) shows up in both expected and actual, and the randomised test stays green. The only check of the tracker against libghostty was a scratch WASM fuzz that was deleted and not committed. So nothing in CI pins the transition table to the parser it claims to mirror, and a future libghostty pin bump (native/libghostty-vt/VERSION) cannot be caught.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/client-runtime/src/state/terminalSession.test.ts",
+    "line": 164,
+    "title": "Client regression test patterns accept an empty or partial reader output",
+    "body": "For every reader except readers[0], the expectations `/^(?:[a-z]*\\u001b\\[31mOK|O?K?)$/` match \"\", \"O\" and \"K\". A regression where a mid-sequence reader receives nothing, or loses visible output after the sequence ends (e.g. drops 'O'), still passes. The test asserts that the fragment never appears, but not that the visible tail after the sequence is delivered in full.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/contracts/src/terminal.ts",
+    "line": 12,
+    "title": "Tracker mirrors only the pinned libghostty-vt; iOS uses a GhosttyKit built from a different Ghostty fork revision",
+    "body": "The comment and the PR verification target libghostty-vt at native/libghostty-vt/VERSION (web WASM; Android uses the same pin). The iOS native terminal uses GhosttyKit.xcframework built from Yash-Singh1/ghostty at cf8edc23 (README in apps/mobile/modules/t3-terminal). The byte-by-byte UTF-8/C1 behaviour outside ground and OSC, which decides whether a DCS/APC survives a non-ASCII character, depends on the Stream implementation of that revision. If it differs, iOS replays after a cut either show payload text or hide visible text. Neither iOS nor any mobile device was checked.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

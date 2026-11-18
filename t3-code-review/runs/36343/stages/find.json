@@ -1,0 +1,58 @@
+[
+  {
+    "file": "apps/server/src/vcs/GitVcsDriver.ts",
+    "line": 1477,
+    "title": "Replay submodule changes when the submodule is uninitialized",
+    "body": "When a submodule is uninitialized, switching branches updates its gitlink in the superproject index even though there is no submodule checkout to move. This filter drops that transition from the turn start, while the new checkpoint captures the destination gitlink. A switch between branches with different submodule commits therefore reports the submodule as changed by the turn, even with no edits. The same issue applies to a regular-file-to-submodule transition. Git reproduces the index change with a deinitialized submodule and a checkout between the two branches.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/vcs/GitVcsDriver.ts",
+    "line": 1432,
+    "title": "Do not assume reflog entries with the same second are contiguous",
+    "body": "The cursor counts every scanned entry with the marked timestamp, then locates the mark by subtracting that count from the last matching entry. If the system clock moves backwards and forwards between Git operations, entries with the same timestamp can be separated by entries from another second. The computed position can then refer to a different reflog entry: the HEAD check may reject a valid mark and leave branch-switch noise in the diff, or accept the wrong entry when the OID repeats and replay the wrong switches.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/vcs/GitVcsDriver.ts",
+    "line": 1477,
+    "title": "Replay branch switches for uninitialized submodules",
+    "body": "When a submodule is uninitialized, switching branches updates its gitlink in the superproject index even though there is no submodule checkout to move. This filter drops every gitlink change, so the turn start retains the old branch's gitlink while the captured checkpoint contains the new one. The switch is consequently reported as an authored submodule change. I reproduced the Git behavior with a deinitialized submodule: after checkout, the index contains the destination gitlink and diff-tree reports a 160000-to-160000 change, which this filter discards. The exclusion is appropriate for an initialized submodule whose checkout remains in place, but not for this sibling case.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/vcs/GitVcsDriver.ts",
+    "line": 1707,
+    "title": "Full-thread diff uses the branch-adjusted start for a first-turn switch",
+    "body": "If the first turn switches branches, its previous checkpoint is also the thread baseline. `getFullThreadDiff` calls `getTurnDiff` with that baseline and the first turn's checkpoint, so `resolveTurnStart` substitutes the synthetic turn start. The full-thread diff consequently omits branch differences instead of comparing the actual baseline and final checkpoint trees, contrary to the stated full-thread behavior.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/vcs/GitVcsDriver.ts",
+    "line": 1473,
+    "title": "Excluding all gitlink changes makes branch-only submodule additions appear authored",
+    "body": "When the destination branch adds or removes a submodule, checkout changes the superproject's gitlink even though it does not update the submodule's own checkout. The replay filter discards the gitlink addition or deletion, while the captured index contains the destination gitlink. The resulting turn diff therefore reports the submodule as added or deleted despite no turn edit. The same problem applies to file-to-submodule transitions.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/vcs/GitVcsDriver.ts",
+    "line": 1469,
+    "title": "Forced checkout hides discarded local edits",
+    "body": "If a turn runs `git checkout -f` or `git switch --discard-changes` with local edits on a path that differs between branches, Git discards those edits. The replay treats every checkout as a safe switch and replaces that path in the turn-start tree with the destination version. Consequently the resulting diff omits the discarded edits, even though the turn destroyed them. The assumption that a switch succeeds only on unmodified paths does not hold for forced switches.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/vcs/GitVcsDriver.ts",
+    "line": 1487,
+    "title": "Submodule exclusion also skips file-to-submodule transitions",
+    "body": "When a branch switch replaces a regular tracked file with a submodule, or replaces a submodule with a regular file at the same path, the filter drops the entire transition because one mode is 160000. The reconstructed start therefore retains the old branch's entry, and the turn diff incorrectly reports the branch transition as the turn's change. Excluding a gitlink-to-gitlink update is appropriate because switching the superproject does not update the submodule checkout, but it does not justify dropping transitions between a gitlink and a regular file.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

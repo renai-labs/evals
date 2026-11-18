@@ -1,0 +1,129 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Test strictness is a harness convention and not a defect. The streaming code exists: content_block_delta frames go to assistantDeltas.append and the coalescer publishes them as \"running\" updates. The test checks only the final item, so asserting an intermediate running item would only make it stronger."
+  },
+  {
+    "candidate": 1,
+    "verdict": "refuted",
+    "same_as": 0,
+    "reason": "Same test-strictness point as candidate 0."
+  },
+  {
+    "candidate": 2,
+    "verdict": "refuted",
+    "same_as": 0,
+    "reason": "Same test-strictness point as candidate 0."
+  },
+  {
+    "candidate": 3,
+    "verdict": "refuted",
+    "same_as": 0,
+    "reason": "Same test-strictness point as candidate 0."
+  },
+  {
+    "candidate": 4,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Intended, per the new comment in buildAssistantArtifacts: \"// A streamed message keeps its first timestamp across updates.\" CodexAdapterV2.ts:3555 already streams with `createdAt: startedAt`. A stable start time keeps the streamed reply's place in the created_at ordering while it streams."
+  },
+  {
+    "candidate": 5,
+    "verdict": "plausible",
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 9933,
+    "title": "Abandoned text stream on a new message_start stays streaming and is later published as a completed partial reply",
+    "body": "At message_start the adapter only runs `context.assistant.streamBlocks.clear();`. It does not touch `streamItems` or the `assistantDeltas` buffer for the open `${oldId}:text:N` item. If the CLI abandons a streaming request mid-block (retry or non-streaming fallback) and starts a new message without a content_block_stop or a block snapshot, the stale item has already been flushed as running/streaming:true. On a completed turn, finalizeActiveTurn calls `assistantDeltas.flushTurn(input.context.nativeTurnId)`, which emits the stale partial text as a completed assistant_message next to the retried reply under its new id. The mechanism is in the code; the trigger depends on the CLI emitting a new message_start without closing the open block.",
+    "reason": "The cleanup gap is real; whether the CLI produces this event sequence on retry or fallback can't be shown from the code. A recorded SDK stream from a mid-stream retry would confirm it."
+  },
+  {
+    "candidate": 6,
+    "verdict": "plausible",
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 10044,
+    "title": "Count-based pairing of text snapshots to streamed blocks drifts if the CLI omits a block snapshot",
+    "body": "Streamed text blocks get `assistant.nextBlockIndex` per content_block_start of type text. Snapshot text blocks get `assistant.snapshotBlockIndex` per text block seen. If a streamed text block (for example a whitespace-only block before tool_use) never gets a snapshot, the next snapshot maps to the earlier item id. `assistantDeltas.complete({ itemId, finalText: block.text })` then rewrites that item with the later block's text, while the later item already streamed the same text, so two identical replies show. Snapshots with several text blocks still count one per block, so that variant does not drift.",
+    "reason": "The mechanism is real; it depends on the CLI omitting snapshots for some streamed text blocks, which the code can't establish."
+  },
+  {
+    "candidate": 7,
+    "verdict": "refuted",
+    "reason": "Pre-existing. On main every root assistant frame ran `context.assistant.lastReply = null;`, and for a repeated uuid `emitAssistantTextArtifacts` returned undefined (`if (input.context.assistant.emittedNativeItemIds.has(input.nativeItemId)) { return undefined; }`), so lastReply stayed null. A repeated snapshot cleared the cut-off reply before this PR too."
+  },
+  {
+    "candidate": 8,
+    "verdict": "refuted",
+    "same_as": 7,
+    "reason": "Same defect as candidate 7; pre-existing."
+  },
+  {
+    "candidate": 9,
+    "verdict": "refuted",
+    "same_as": 7,
+    "reason": "Same defect as candidate 7; pre-existing."
+  },
+  {
+    "candidate": 10,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Pre-existing: on main the root assistant branch always ran `context.assistant.lastReply = null;`, and a repeated uuid made `emitAssistantTextArtifacts` return undefined via `if (input.context.assistant.emittedNativeItemIds.has(input.nativeItemId)) return undefined;`, so lastReply stayed null the same way. The PR does not change the repeated-snapshot outcome."
+  },
+  {
+    "candidate": 11,
+    "verdict": "plausible",
+    "same_as": null,
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 11007,
+    "title": "Emitted partial stream deltas suppress the result-text fallback",
+    "body": "Any coalescer flush runs `context.assistant.emittedNativeItemIds.add(update.itemId);` (line 8474), so `context.assistant.emittedNativeItemIds.size === 0 &&` at line 11007 skips the result fallback, and finalization only flushes the buffered partial text. This needs a successful result carrying the full reply with no root assistant snapshot after the deltas. The CLI derives result text from its last assistant message, which it normally also yields as a snapshot, so the trigger depends on SDK behavior. A recorded SDK transcript with deltas, no snapshot, and a success result would confirm it.",
+    "reason": "Mechanism is real; whether the SDK ever sends a success result without the matching snapshot cannot be established from the code."
+  },
+  {
+    "candidate": 12,
+    "verdict": "plausible",
+    "same_as": null,
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 11030,
+    "title": "Steer abort between content_block_stop and the snapshot leaves the streamed reply completed",
+    "body": "content_block_stop calls `assistantDeltas.complete(...)`, which emits the item as completed and runs `next.delete(key)`. content_block_start already set `assistant.lastReply = null;`, so on an aborted_streaming steer result `cutOffStreamedText(context)` has nothing buffered to flush and `cutOffReply` is null. No interrupted update is emitted, unlike the snapshot path, where lastReply becomes streamedSnapshotReply and is re-published as interrupted. This requires the CLI to deliver the block-stop stream event and then the abort result without the block's assistant snapshot in between. The CLI emits these back to back (possibly with the snapshot first), so reachability depends on CLI ordering. A CLI trace with content_block_stop, then an aborted_streaming result, then no snapshot would confirm it.",
+    "reason": "Mechanism is real; whether the abort can land between block stop and its snapshot depends on Claude CLI emission ordering."
+  },
+  {
+    "candidate": 13,
+    "verdict": "plausible",
+    "same_as": 12,
+    "reason": "Same defect as 12: complete() at block stop removes the item, lastReply is null, so cutOffStreamedText emits nothing."
+  },
+  {
+    "candidate": 14,
+    "verdict": "plausible",
+    "same_as": 12,
+    "reason": "Same defect as 12."
+  },
+  {
+    "candidate": 15,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Pre-existing: on main the same aborted_streaming republish (publishAssistantArtifacts({ context, ...cutOffReply, status: \"interrupted\", completedAt })) went through buildAssistantArtifacts with `createdAt: input.completedAt`, overwriting the snapshot-time createdAt the reply was first published with (emitAssistantTextArtifacts used `completedAt: now`). The PR routes streamed replies through the same unchanged call; the createdAt replacement and the reordering it causes are not new or newly reachable."
+  },
+  {
+    "candidate": 16,
+    "verdict": "refuted",
+    "same_as": 15,
+    "reason": "Same defect as 15: the aborted_streaming republish has always replaced createdAt with completedAt."
+  },
+  {
+    "candidate": 17,
+    "verdict": "refuted",
+    "same_as": 15,
+    "reason": "Same defect as 15: the aborted_streaming republish has always replaced createdAt with completedAt."
+  },
+  {
+    "candidate": 18,
+    "verdict": "refuted",
+    "same_as": 15,
+    "reason": "Same defect as 15: the aborted_streaming republish has always replaced createdAt with completedAt."
+  }
+]

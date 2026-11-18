@@ -1,0 +1,114 @@
+[
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 15890,
+    "title": "Settling on roster removal can deliver A's interim answer before its wake",
+    "body": "If follow-up A starts awaited work and answers STARTED, then follow-up B starts its own awaited work, removing A's task from [a,b] triggers finalization immediately. A's latest owned run still contains STARTED, so that is delivered as its final result before the background-completion wake can produce BUILD-DONE. In addition, the existing notification dispatch binds a wake to the latest open follow-up, which can be B rather than A. The new test masks this by putting A-DONE in A's answer before build a ends and never modeling the wake.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RestartBackgroundNote.ts",
+    "line": 250,
+    "title": "Previously persisted or session-scoped work no longer holds its follow-up",
+    "body": "A pending awaited task stored before this change, or first reported by session-scoped ingestion without a runId, has no runId. The filter drops it even if the follow-up itself started it. On recovery or a later finalization check, the follow-up can therefore complete with its interim answer while its background command or subagent is still running. The projection preserves an undefined owner for subsequent roster resends, so a later run-scoped update does not repair it.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProjectionStore.ts",
+    "line": 865,
+    "title": "Roster-emission run can misattribute work started by an older native subagent",
+    "body": "A native subagent started by follow-up A can continue working while follow-up B is running and then start a background command or image job. OpenCode's syncRoster includes work from descendant sessions and emits the root roster during the currently subscribed run. A newly seen task is stamped with B's event.runId even though A's subagent started it; B may consequently remain held for A's work, while A does not wait on that work once its other holds clear. The task's parentTaskId is not consulted for attribution.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 15890,
+    "title": "A background wake can still be delivered to the wrong follow-up",
+    "body": "If follow-up A starts awaited work and a later follow-up B runs before that work finishes, the background notification is associated with the latest open follow-up, not the task that owns the completed roster entry: recordSubagentFollowup selects the latest delegated run. If B is still open, A's wake is assigned to B; if B has already completed, the wake can become a new task. Once A's roster entry disappears, this new trigger can finalize A with its interim answer rather than the wake's final result. The new test puts A-DONE in A's original run before its background work ends, so it does not exercise the wake/result ownership in the reported reproduction.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProjectionStore.ts",
+    "line": 865,
+    "title": "An unowned first roster entry stays unowned when a run later reports it",
+    "body": "A task first observed in session-scoped ingestion has no event runId. On a later roster update from the actual follow-up run, known.has(task.taskId) is true even though the stored value is undefined, so the projection refuses to assign the available runId. delegatedTaskAwaitsWork then ignores that awaited task and can deliver the follow-up's interim answer while its work is still running. The same applies to persisted pre-upgrade roster entries, even if the provider subsequently resends them during their owning run.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProjectionStore.ts",
+    "line": 865,
+    "title": "Replacing a scheduled wakeup retains the previous run's ownership",
+    "body": "Claude represents ScheduleWakeup with the stable task ID claude-scheduled-wakeup; a later ScheduleWakeup replaces the pending one without necessarily removing that ID from the roster. If follow-up A schedules a wakeup and B replaces it, the projection keeps A's runId for B's new wakeup. A remains held on work that was replaced, while B can settle before its own scheduled wakeup fires.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 15876,
+    "title": "Restore holding task IDs when starting the settlement listener",
+    "body": "The listener starts after the current event sequence with an empty map, even when persisted provider-thread projections already contain holding tasks. If a follow-up remains open across a server restart and the first subsequent roster update removes its task while another task remains, previous is undefined and no finalization is triggered. Recovery checks the still-held task at startup, but does not populate this map, so the follow-up can remain running until an unrelated later update or recovery.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 15890,
+    "title": "A's background wake can still be delivered as B's result",
+    "body": "If follow-up A is awaiting a background command when follow-up B starts, a wake for A is associated with the latest open follow-up, not the task that started the command: the notification handling at lines 9672–9714 selects B. When A's roster entry leaves, this new reaction can finalize A using its interim reply, while the wake's final answer is attributed to B. The new test supplies A-DONE directly on A's original run and never sends a background wake, so it does not cover this ordering or prove that A receives the command's result.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RestartBackgroundNote.ts",
+    "line": 250,
+    "title": "Pre-upgrade awaited work no longer holds an existing follow-up",
+    "body": "If the server upgrades or restarts while a follow-up is awaiting background work recorded before this change, the persisted task has no runId. Recovery rechecks the follow-up with this filter, ignores that work, and can deliver its interim response as the final result while the command is still running. The same problem applies to a task first ingested without a runId: attributePendingBackgroundTasks deliberately preserves its unknown owner on later roster updates, so it never becomes attributable to the follow-up.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 15887,
+    "title": "A partial roster settlement after restart can leave a follow-up stuck",
+    "body": "The holding-task map starts empty and its event stream starts after the current latest sequence. If A and B both have persisted awaited tasks when the server restarts, recovery correctly leaves A waiting, but the first subsequent roster may already be [B] after A finishes. Since there is no previous set in memory, this update does not trigger finalization; if B continues running and no other relevant event occurs, A remains running even though its own work has ended.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/DelegatedCompletionDelivery.test.ts",
+    "line": 3674,
+    "title": "Test puts the background result in the wrong run",
+    "body": "The test writes A-DONE into A's original run before its background work ends. In the described reproduction, that run answers STARTED; BUILD-DONE is produced later by an untagged background-wake run. delegatedTaskRuns only includes untagged runs linked through delegatedCompletion, and finalization reads the selected run's messages, so this test can pass while A still delivers STARTED instead of BUILD-DONE. Exercise the wake run and assert the actual result is delivered.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProjectionStore.ts",
+    "line": 865,
+    "title": "A replaced scheduled wakeup retains the previous run's owner",
+    "body": "Claude represents ScheduleWakeup with the stable task ID claude-scheduled-wakeup, and a new call replaces the pending wakeup. If follow-up A schedules one and B replaces it before it fires, the roster still contains the same ID, so this lookup retains A's run ID. B can complete without waiting for the wakeup it scheduled, while A remains held by B's replacement.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 15876,
+    "title": "Seed the holding roster when starting the event listener",
+    "body": "The map starts empty and the stream begins after the current latest sequence. If the server restarts while follow-ups A and B have persisted holding tasks [a,b], recovery still sees those tasks, but the first post-restart roster [b] has no previous entry. A is not re-finalized when a leaves and can remain running until another qualifying event, including B's eventual completion. The new partial-roster settlement therefore fails across a restart.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RestartBackgroundNote.ts",
+    "line": 250,
+    "title": "Unattributed existing work no longer holds its follow-up",
+    "body": "When upgrading with an in-flight follow-up whose persisted roster predates this change, its tasks have no runId. The filter drops them, so recovery can complete the follow-up with its preliminary response while its awaited work is still running. Resent rosters do not repair this: attributePendingBackgroundTasks preserves an existing task's undefined owner. The same issue occurs when the first roster was session-scoped and lacked a runId.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

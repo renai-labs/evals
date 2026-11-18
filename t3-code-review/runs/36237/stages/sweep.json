@@ -1,0 +1,58 @@
+[
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 227,
+    "title": "Team-scope 401/403 is treated as a rejected session: misleading 'Sign in again' error, session invalidated, personal totals dropped",
+    "body": "readPage handles 401 and 403 the same way for every scope. Both invalidate the cached session and return 'Sign in to Cursor again to read account usage.' A 403 from GetFilteredUsageEvents with a teamId usually means the user may not read that team's usage (for example a member without dashboard rights, or someone removed from the team while the 5-minute discovery cache is stale), not that the access token was rejected. The user gets a wrong instruction, discovery and the token exchange run again on every refresh, and the whole read fails, so personal history is lost too. The new test even uses a team-only 403 and accepts this. The error message and the invalidation should depend on which scope rejected the request.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 144,
+    "title": "Accounts without teams now fail when GetMe/GetTeams fail or GetMe has no usable userId",
+    "body": "readSession must get successful GetTeams and GetMe responses and a userId that is a positive safe integer before any history is read, even when the account has no teams and userId is never used (the personal scope leaves it out). Before this change, personal history only needed the token exchange. Trigger: a user with no teams whose GetMe responds with a non-2xx status, times out, leaves out userId or returns 0 (proto3 JSON omits defaults), or whose GetTeams fails. The read now returns 'could not be read' and personal usage disappears. The test 'rejects unscoped...' with userId 0 confirms that no history request is made. Ask for and check userId only when there are team IDs.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 72,
+    "title": "Team history is not checked to belong to the current user; if Cursor ignores the userId filter, other members' usage is counted",
+    "body": "The only thing that limits team history to the user is the userId field in the request body. Returned events are never compared with the user (Cursor events carry user identity such as userEmail or owner). If Cursor ignores or renames the filter, or gives team admins the whole team's events, every member's usage is added to this account. That fits a jump from about 2B to more than 10B tokens in two days. The PR says it was never run against a live team account, and the mock always returns whatever the test answer gives, whatever the userId.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 341,
+    "title": "Personal and team copies of the same event are deliberately kept apart, so overlapping scopes double count",
+    "body": "Team records get a dedupe key prefixed with teamId, and the test checks that identical personal and team rows both count (10_000_010). If Cursor's unscoped (personal) history already includes events a member made under the team, every such event is counted twice. Nothing checks whether the scopes overlap.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 164,
+    "title": "Cached access token keeps reading usage for up to 5 minutes after the API key is revoked",
+    "body": "Before, every read exchanged the API key, so a revoked or rotated key failed on the next refresh. The session cache now keeps the exchanged access token, keyed by the raw API key, for up to 5 minutes (or until the token expires). Reads with a revoked key keep succeeding until then. Only a 401/403 on a history page clears the entry.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountCache.ts",
+    "line": 85,
+    "title": "Moving to the v2 cache file leaves the v1 file on disk forever",
+    "body": "CURSOR_ACCOUNT_CACHE_FILE_NAME changed to the v2 name, and nothing deletes usage-cursor-account-cache-v1.json from the state directory. That file holds up to 90 days of per-event records and is never read again by this version.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.test.ts",
+    "line": 46,
+    "title": "Test mock always answers GetMe/GetTeams, so failed or rejected discovery is never tested",
+    "body": "The dashboard mock handles /GetMe and /GetTeams before calling `answer`, so they succeed even while history requests return 401 (the 'rejected' flag in the discovery test). A real rejected token would make GetTeams/GetMe fail too. No test covers membership failures, 401s during discovery, or GetTeams responses with an unexpected shape. The mock does not behave like the API it stands in for, which lets the auth-path and discovery-failure regressions above go unnoticed.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

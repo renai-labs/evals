@@ -1,0 +1,114 @@
+[
+  {
+    "file": "packages/provider-cursor/src/server/adapter.ts",
+    "line": 2564,
+    "title": "Stopped Cursor turns can lose their resume path after a server restart",
+    "body": "If Cursor is stopped before its first checkpoint and the T3 server restarts, the in-memory interruptedPrompt is lost and the latest run has no checkpoint, so Resume returns unsupported instead of replaying the original request. The same fallback also rejects a stopped native-resume run that made no checkpoint of its own, even though the earlier checkpoint remains available. The original message and run history are no longer consulted in either case.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "packages/provider-acp/src/server/adapter.ts",
+    "line": 8398,
+    "title": "A failed Grok resume attempt consumes the only native resume token",
+    "body": "The stopped-session marker is cleared before session configuration and model validation. If either fails—for example, the user selects an invalid or unavailable model before pressing Resume—no prompt has been sent and the live Grok process still holds the stopped turn, but a subsequent retry with a valid model fails as unsupported because the marker is already null.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/adapter.ts",
+    "line": 2627,
+    "title": "A stopped compact can resume an older Cursor request",
+    "body": "Native resume leaves interruptedPrompt pointing to the earlier stopped request, and interrupted compaction does not replace it because compaction has no prompt. If the user resumes a checkpointed request, then starts and stops /compact, a subsequent Resume can select the stale request's native resume path rather than reporting that the stopped compaction cannot be resumed.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/adapter.ts",
+    "line": 2564,
+    "title": "Resume loses the stopped request after a server restart",
+    "body": "If Cursor is stopped before its first checkpoint and the server or provider session restarts before Resume, interruptedPrompt is gone and the latest run has no checkpoint. Resume reports unsupported instead of replaying the original request. The same lookup also rejects a stopped native-resume run that did not itself checkpoint, even though the preceding stopped request remains in an earlier checkpoint.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/provider-pi/src/server/mcpExtensionSource.ts",
+    "line": 319,
+    "title": "Resume checks an assistant reply from an earlier turn",
+    "body": "If Stop lands after Pi records the current user message but before it records an assistant message, this search skips that user message and inspects the preceding turn's assistant reply. A successful preceding reply makes Resume fail with 'no stopped turn'; an older aborted or error reply makes the command accept the wrong turn as evidence. The check needs to account for the boundary of the current user turn.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/provider-acp/src/server/adapter.ts",
+    "line": 8398,
+    "title": "Do not consume Grok's resume state before the prompt starts",
+    "body": "The stopped-session marker is cleared before session configuration and the rest of turn setup can fail. For example, if changing the model for Resume is rejected or a setup operation fails, no continuation prompt was sent, but retrying Resume now reports unsupported because the marker was already consumed. A failed ordinary start can likewise discard the marker without replacing the stopped turn.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/provider-grok/src/server/adapter.ts",
+    "line": 327,
+    "title": "Soft Stop can leave Grok subprocesses running",
+    "body": "Stop no longer terminates the Grok process group and instead only sends ACP cancellation. If a running tool or background child does not itself honor that cancellation, it can continue modifying files or running commands after Stop. The previous process-group teardown enforced termination even for such children, and the new resume path does not provide an equivalent guard.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "packages/provider-acp/src/server/adapter.ts",
+    "line": 8398,
+    "title": "Preserve Grok's resume eligibility until the continuation actually starts",
+    "body": "After stopping a Grok turn that reached a tool call, a resume attempt clears nativeResumeSessionId before configuring and validating the selected model. If configuration or validation fails, no continuation prompt has been sent and the live Grok process still holds the stopped turn, but a subsequent resume attempt fails with ProviderResumeUnsupportedError because the marker was already consumed. A failed ordinary turn start can erase the same marker as well.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/provider-pi/src/server/mcpExtensionSource.ts",
+    "line": 319,
+    "title": "Handle stops that have no aborted assistant message in the branch",
+    "body": "If Stop arrives before Pi has persisted an assistant response, or while termination prevents an aborted response from being persisted, the latest assistant entry can be absent or belong to an earlier completed turn. The command rejects that branch even though the current user request was stopped and remains in the transcript. The adapter always routes resume through this command, so such a stopped turn cannot be resumed. The new extension test only constructs branches that already contain an aborted or error assistant message.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/adapter.ts",
+    "line": 2564,
+    "title": "Retain the dropped request across a server or adapter restart",
+    "body": "When a Cursor run is stopped before its first checkpoint, replay depends entirely on the in-memory interruptedPrompt reference. If the T3 server or provider session is restarted before Resume, that reference is lost and runCheckpointed() returns false for the dropped run, so Resume reports unsupported rather than replaying the original request. The user message still exists in T3's durable history, but this path does not recover it.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "packages/provider-grok/src/server/adapter.ts",
+    "line": 327,
+    "title": "Stop no longer guarantees Grok's background processes stop",
+    "body": "Removing process-group termination makes a user Stop rely solely on ACP cancellation. Grok background tasks can survive cancellation, and an orphaned runtime with no active turn is no longer terminated either. Those processes can continue modifying files after the UI reports the turn stopped; the old hard-restart path terminated the process group for these cases.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/adapter.ts",
+    "line": 2564,
+    "title": "Cursor cannot resume an early-stopped turn after the adapter is reopened",
+    "body": "The original message and run ID are stored only in the in-memory interruptedPrompt ref. If the server or provider session restarts after Stop but before Resume, that ref is empty; a run stopped before its first checkpoint fails runCheckpointed() and Resume reports unsupported instead of replaying the original request. The same fallback also rejects a second stopped native resume whose own run has not checkpointed, even if the earlier stopped request is present in an older checkpoint.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/adapter.ts",
+    "line": 2554,
+    "title": "Checkpoint persistence can race the replay decision",
+    "body": "If Stop arrives while Cursor is persisting a checkpoint, the SDK's cancelled completion path does not await checkpointPersistChain before reporting the run cancelled. An immediate Resume can therefore read the run before patchCheckpoint finishes and choose replay, even though the checkpoint subsequently becomes the latest conversation before the replay starts. The original prompt can then be sent on top of a checkpoint that already contains it, duplicating the request or work.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "packages/provider-acp/src/server/adapter.ts",
+    "line": 8398,
+    "title": "A failed resume attempt consumes Grok's only resume eligibility",
+    "body": "The saved session ID is cleared before the subsequent session activation, configuration, and prompt setup succeed. If any of those operations fails transiently, retrying Resume sees a null resumeSessionId and reports ProviderResumeUnsupportedError even though the same live Grok process still has the stopped turn. Preserve the marker until the continuation is actually accepted, or restore it on failure.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

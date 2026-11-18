@@ -1,0 +1,131 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "confirmed",
+    "file": "apps/web/src/components/files/sourceSelection.ts",
+    "line": 186,
+    "title": "Gradual scroll back toward an off-screen selection end discards the stored end",
+    "body": "@pierre/diffs keeps row elements by key and removes only the rows that leave the window (dom/ColumnReconciler.js #walk/removeStale). After an end's row unmounts, #draw clamps it onto the current edge row, e.g. line 8 for a selection of lines 5-20. If the user then scrolls back in small wheel or trackpad steps, new rows such as 6-7 mount above while line 8 stays mounted. In render() -> #read(root, true), the browser's anchor is in-row at the start of line 8, which no longer equals mounted.start. The keep rule `(now.offset === mounted.start && was < mounted.start) || (now.offset === mounted.end && was > mounted.end)` is false, and the `: afterRender` fallback applies only to between-row points. So the anchor is overwritten with line 8. If both ends had scrolled out, the `collapsed && !(keepsAnchor && keepsFocus)` branch resets the selection to an empty one. Copy then returns the wrong lines or nothing. The test's single `scroller.scrollTop = 0` jump replaces the whole window, so it takes the between-rows path and hides this.",
+    "reason": "The keep rule only recognises ends at the current window edge, so once rows mount above the drawn row, an end that is still mounted loses its stored offset."
+  },
+  {
+    "candidate": 1,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Missing try/finally around the raw CDP `mousePressed` only matters when the test is already failing. That is test-harness robustness, not a defect in the code or a false pass."
+  },
+  {
+    "candidate": 2,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "How strict the assertion is (`expect(lastLine).toBeGreaterThan(50)` and a bound by the last mounted row instead of the exact drag endpoint) is a test-strictness convention. No stand-in diverges from the real code."
+  },
+  {
+    "candidate": 3,
+    "verdict": "refuted",
+    "same_as": 2,
+    "reason": "Same assertion-strictness point as candidate 2."
+  },
+  {
+    "candidate": 4,
+    "verdict": "refuted",
+    "same_as": 2,
+    "reason": "Same assertion-strictness point as candidate 2."
+  },
+  {
+    "candidate": 5,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Concerns how strict the autoscroll test's assertions are, which is a test-harness convention, not a code defect."
+  },
+  {
+    "candidate": 6,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Pre-existing. Before this PR, Chromium already reduced a partly unmounted selection to the mounted rows, so a native drag carried the same partial text. The PR only changes the copy event and does not make drag worse."
+  },
+  {
+    "candidate": 7,
+    "verdict": "plausible",
+    "same_as": null,
+    "reason": "`onPointerDown={() => selection.press()}` fires for any button, and only window pointerup/pointercancel clears `#pressed`. If the macOS context menu swallows pointerup, `#draw` parks instead of collapsing the selection (`if (this.#pressed && anchor.node === focus.node ...) { this.#parked = { range }; return; }`). The saved offsets stay intact and copy still works, so the visible effect is small. Confirming it needs a check of whether Chromium on macOS delivers pointerup after the context menu closes."
+  },
+  {
+    "candidate": 8,
+    "verdict": "confirmed",
+    "file": "apps/web/src/components/files/sourceSelection.ts",
+    "line": 21,
+    "title": "Line index ignores CR-only line endings that @pierre/diffs renders as separate rows",
+    "body": "@pierre/diffs builds rows with `linesFromFileContents`/`computeLineOffsets`, which break on `\\r`, `\\n` and `\\r\\n`, and highlighting normalizes `\\r(?!\\n)` to `\\n`. `lineStarts` breaks only on LF: `for (let index = text.indexOf(\"\\n\"); index !== -1; ...)`. For a CR-only file (a read-only or archive preview), `#starts` has a single entry. Every row after line 1 maps to `this.#starts[line] ?? this.#text.length`, clamped by `#lineEnd`, which also returns text.length. Selecting inside lines 2-5 therefore reads as a collapsed in-row point at text.length, so `#ends` becomes `{anchor: text.length, focus: text.length}`. On pointerup, `release` sets `#pressed = false` and `#draw` calls `setBaseAndExtent` with both ends at the end of row 1, which wipes out the user's native selection. Once the first mounted row is past line 1, `#mounted` returns undefined (`const start = this.#starts[firstLine]; if (start === undefined) return undefined;`), so copy and redraw stop working. Before this PR the native selection and copy of mounted rows worked for these files.",
+    "reason": "The index disagrees with the renderer's line splitting, and the new redraw then destroys or misplaces the selection."
+  },
+  {
+    "candidate": 9,
+    "verdict": "plausible",
+    "same_as": null,
+    "reason": "`SourceFilePreview` in FilePreviewPanel has no key, so the `SourceSelection` from `useState` outlives a file switch. `#use` resets only when the text changes (`if (text === this.#text) return;`), so same-content files keep the old `#ends`. The Virtualizer remounts on the new name, and `#read(root, true)` keeps `#ends` when there is no range (`if (!afterRender) this.#ends = undefined`), after which `#draw` would restore the old selection. But if the removed container's selection just moves to its light-DOM parent, the guard `if (range && !(root.contains(range.startContainer) && ...)) { this.#ends = undefined; ...}` clears it. It only triggers if Chromium drops the selection entirely during the remount, before a selectionchange-driven sync runs. A browser test switching between two files with identical text would confirm it."
+  },
+  {
+    "candidate": 10,
+    "verdict": "confirmed",
+    "file": "apps/web/src/components/files/sourceSelection.ts",
+    "line": 70,
+    "title": "CRLF files: #lineEnd includes the CR, so an off-screen selection end is lost at the mounted edge",
+    "body": "The @pierre/diffs renderer splits lines on \\r\\n|\\r|\\n and renders a lone \"\\r\" token as empty text, so a displayed row of a CRLF file has no CR. `#lineEnd` returns `next - 1` (`return next === undefined ? this.#text.length : next - 1;`), the position of the LF, so `mounted.end` is one character past the last character on screen. Trigger: in a CRLF file, select line 5 to line 300 and scroll up so line 300 unmounts. render() keeps the off-screen focus (afterRender) and #draw places it with #pointAt. The column it asks for is one past the row's text, so it falls back to `{ node: row, offset: row.childNodes.length }`. The selectionchange that follows makes sync() read that point as start+L = mounted.end-1. `keeps` checks `now.offset === mounted.end && was > mounted.end`, which fails, so the focus is overwritten with mounted.end-1. Copy then returns undefined (the browser copies only mounted rows) or a cut-down slice instead of lines 5-300. LF files read back exactly mounted.end and are unaffected; nothing upstream normalizes line endings (FilePreviewPanel passes file.data.contents through).",
+    "reason": "Row text drops the CR but #lineEnd counts it, so the edge check in keeps() never matches for CRLF text"
+  },
+  {
+    "candidate": 11,
+    "verdict": "confirmed",
+    "same_as": 10,
+    "reason": "Same CRLF #lineEnd off-by-one losing the off-screen end"
+  },
+  {
+    "candidate": 12,
+    "verdict": "confirmed",
+    "same_as": 10,
+    "reason": "Same CRLF #lineEnd off-by-one losing the off-screen end"
+  },
+  {
+    "candidate": 13,
+    "verdict": "confirmed",
+    "same_as": 10,
+    "reason": "Same CRLF #lineEnd off-by-one losing the off-screen end"
+  },
+  {
+    "candidate": 14,
+    "verdict": "plausible",
+    "file": "apps/web/src/components/files/sourceSelection.ts",
+    "line": 165,
+    "title": "A render before selectionchange redraws a selection a script just cleared",
+    "body": "When there is no range after a render, `if (!afterRender) this.#ends = undefined;` keeps the old offsets and render() -> #draw calls setBaseAndExtent with them. If a script calls removeAllRanges (e.g. Sidebar.pointer clearSelection) and the File's onPostRender runs before the queued selectionchange reaches sync(), the cleared selection is drawn back. Clicks leave a collapsed range and outside selections hit the root.contains guard, so only script clears in that window trigger it. Confirm with a browser run that clears the selection in the same frame as a scroll-driven render.",
+    "reason": "The code path is real, but the trigger depends on render landing before the selectionchange task, which the code alone cannot show"
+  },
+  {
+    "candidate": 15,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "A non-render read never sees the collapsed browser selection before it is redrawn. @pierre/diffs calls onPostRender (emitPostRender) synchronously in the same render that removes rows, so render() redraws the ends into mounted rows (in-row) before the queued selectionchange runs. onScrollCapture runs in React's root capture phase, before the virtualizer re-renders. The one case without a redraw (pressed, both ends clamp to the same point) is guarded by `if (!afterRender && this.#parked && sameRange(range, this.#parked.range)) return mounted;`. During a drag the browser keeps the focus in a row, as the PR's autoscroll test asserts, so the start and end are not both outside rows and holdsEveryRow does not fire."
+  },
+  {
+    "candidate": 16,
+    "verdict": "confirmed",
+    "file": "apps/web/src/components/files/sourceSelection.ts",
+    "line": 187,
+    "title": "Scrolling gradually back toward an off-screen end overwrites its stored offset with the clamped edge position",
+    "body": "When a stored end lies outside the mounted window, #draw clamps it via #pointAt to mounted.start or mounted.end, inside the current first or last row. If the user then scrolls back toward it in small steps, the virtualizer moves its window one hunk at a time. ColumnReconciler keeps existing rows by key and mounts new rows on that side, so the row holding the drawn end stays mounted but is no longer the edge row. render() then calls #read(root, true). The end is inRow at the old edge offset, so `keeps` evaluates `(now.offset === mounted.start && was < mounted.start) || (now.offset === mounted.end && was > mounted.end)` as false and the stored end is replaced. Example: select lines 5-90 with lines 1-150 mounted, then scroll down until lines 51-200 are mounted, so the anchor is drawn at line 51. Scroll back up gradually and the anchor becomes line 51, so copy returns lines 51-90 instead of 5-90. If both ends were off-screen, both are drawn as one caret and the `collapsed && !(keepsAnchor && keepsFocus)` branch treats it as a new click, which drops the selection. The PR's test sets scrollTop = 0 in one jump, which replaces every row, so it does not catch this.",
+    "reason": "keeps() only recognises an in-row end that sits exactly at the current mounted edge, so an end drawn at an old edge loses its stored offset once more rows mount on that side."
+  },
+  {
+    "candidate": 17,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "In the stated scenario the stored ends lie before the window, and the click lands at mounted.end. The check `(now.offset === mounted.start && was < mounted.start) || (now.offset === mounted.end && was > mounted.end)` is then false for both ends, so the click becomes a new collapsed selection. The mirror case (ends past the window, click at the end of the last mounted row) needs a click on a row inside the virtualizer's 600px off-screen buffer (overscrollSize: 600), which is not visible to click."
+  },
+  {
+    "candidate": 18,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Opening the context menu with a right-click moves the selection itself, which is then read normally. My understanding is that Chromium still dispatches the keyboard copy event for a caret, targeted at the selection's node in the shadow tree and reaching the wrapper's onCopy. copy() then returns the stored text, because `!whole && start >= mounted.start && end <= mounted.end` is false. Before this PR the selection was lost entirely in this state, so nothing got worse."
+  }
+]

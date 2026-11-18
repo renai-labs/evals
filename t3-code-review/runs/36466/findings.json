@@ -1,0 +1,41 @@
+[
+  {
+    "file": "apps/web/src/components/files/sourceSelection.ts",
+    "line": 187,
+    "title": "Scrolling back in small steps toward an off-screen end overwrites the stored end with the clamped edge position",
+    "body": "When a stored end's row unmounts, #draw clamps it with #pointAt onto the current edge row. @pierre/diffs keeps rows by key (ColumnReconciler #walk/removeStale), so if the user scrolls back toward the end in small wheel or trackpad steps, new rows mount on that side while the row holding the drawn end stays mounted, but it is no longer the edge row. render() -> #read(root, true) then sees an in-row point that equals neither mounted.start nor mounted.end. The keep rule `(now.offset === mounted.start && was < mounted.start) || (now.offset === mounted.end && was > mounted.end)` is false, and the `: afterRender` fallback only covers points between rows, so the stored end is replaced. Example: select lines 5-90, scroll until lines 51-200 are mounted (the anchor is drawn at line 51), then scroll back gradually. Copy now returns lines 51-90 instead of 5-90. If both ends were off-screen they are drawn as one caret, and the `collapsed && !(keepsAnchor && keepsFocus)` branch treats that as a new click and drops the selection. The test jumps with `scrollTop = 0` in one step, which replaces every row and takes the between-rows path, so it does not catch this.",
+    "sources": [
+      0,
+      6,
+      1,
+      3
+    ]
+  },
+  {
+    "file": "apps/web/src/components/files/sourceSelection.ts",
+    "line": 21,
+    "title": "Line index breaks only on LF, but @pierre/diffs renders CR-only line endings as separate rows",
+    "body": "@pierre/diffs splits rows on `\\r`, `\\n` and `\\r\\n` (linesFromFileContents/computeLineOffsets), but `lineStarts` only searches for `\\n`: `for (let index = text.indexOf(\"\\n\"); index !== -1; ...)`. For a file with CR-only line endings, #starts has a single entry. Every row after line 1 maps to `this.#starts[line] ?? this.#text.length`, clamped by #lineEnd to text.length, so a selection inside lines 2-5 reads as a collapsed point at text.length. On pointerup, release() calls #draw, which uses setBaseAndExtent to move both ends to the end of row 1 and wipes out the user's native selection. Once the first mounted row is past line 1, #mounted returns undefined (`if (start === undefined) return undefined;`), so copy and redraw stop working. Before this PR, the native selection and copy of mounted rows worked for these files.",
+    "sources": [
+      2
+    ]
+  },
+  {
+    "file": "apps/web/src/components/files/sourceSelection.ts",
+    "line": 70,
+    "title": "#lineEnd counts the CR in CRLF files, so an off-screen end is lost at the mounted edge",
+    "body": "`return next === undefined ? this.#text.length : next - 1;` points at the LF, so in a CRLF file the line end includes the `\\r`. The renderer does not display the `\\r`, so mounted.end is one character past the last character on screen. Trigger: select line 5 to line 300 and scroll up until line 300 unmounts. #draw places the focus with #pointAt at a column one past the row's text, so it falls back to `{ node: row, offset: row.childNodes.length }`. The selectionchange that follows makes sync() read that point as mounted.end - 1, the `now.offset === mounted.end && was > mounted.end` check fails, and the focus is overwritten. Copy then returns undefined (the browser copies only mounted rows) or a shortened slice instead of lines 5-300. Nothing upstream normalizes line endings (FilePreviewPanel passes file.data.contents through unchanged).",
+    "sources": [
+      4
+    ]
+  },
+  {
+    "file": "apps/web/src/components/files/sourceSelection.ts",
+    "line": 165,
+    "title": "A render before selectionchange redraws a selection that a script just cleared",
+    "body": "When a render finds no range, `if (!afterRender) this.#ends = undefined;` keeps the old offsets, and render() -> #draw calls setBaseAndExtent with them. If a script calls removeAllRanges (for example Sidebar.pointer clearSelection) and the File's onPostRender runs before the queued selectionchange reaches sync(), the cleared selection is drawn back. Clicks leave a collapsed range and selections outside the preview hit the root.contains guard, so only a script clear that happens in that window triggers this.",
+    "sources": [
+      5
+    ]
+  }
+]

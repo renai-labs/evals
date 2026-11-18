@@ -1,0 +1,125 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Fixture-strictness concern. The empty storedEvents stub yields the same 'queued' result a real queued run.created would, and the test separately asserts dispatch was called with `continuation: expect.objectContaining({ text: \"Keep going.\" })`, so a dropped continuation would still fail it."
+  },
+  {
+    "candidate": 1,
+    "verdict": "refuted",
+    "same_as": 0,
+    "reason": "Same fixture point as candidate 0; the test asserts the continuation is in the dispatched command, so this is a test-convention issue, not a defect."
+  },
+  {
+    "candidate": 2,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Pre-existing. On main the handoff's continuation went through `threadManagement.sendToThread({ ..., mode: \"queue\", createdBy: \"agent\", creationSource: \"mcp\" })` with no senderThreadId, so `continuedTaskId` (`command.senderThreadId === command.threadId && isActiveRun(run)`) was already undefined and recordSubagentFollowup already made a separate task. The PR changes when the message is queued, not how it is attached to a follow-up task."
+  },
+  {
+    "candidate": 3,
+    "verdict": "refuted",
+    "same_as": 2,
+    "reason": "Same pre-existing follow-up-task attachment gap as candidate 2; main's sendToThread continuation also lacked senderThreadId."
+  },
+  {
+    "candidate": 4,
+    "verdict": "refuted",
+    "same_as": 2,
+    "reason": "Same pre-existing follow-up-task attachment gap as candidate 2."
+  },
+  {
+    "candidate": 5,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Only a client that sends the MCP-only `continuation` field can trigger this, and it only mislabels that client's own message. Forging createdBy agent/mcp unlocks nothing: mayStartSubagentFollowup is already true for `command.createdBy === \"user\"`, the agent/mcp workStartedAt path needs `trigger.senderThreadId !== undefined`, which is never set here, and the other agent checks need creationSource \"provider\". The real problem, clients reaching the field at all, is candidate 8."
+  },
+  {
+    "candidate": 6,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The race is pre-existing. The old sendToThread guard `if (target.thread.archivedAt !== null)` also ran outside the dispatch lock, before worktreeRestore and dispatch, so an archive in that window queued the message on an archived thread. The new path has the same kind of check in `if (recheck.thread.archivedAt !== null)`. Binding on an archived thread via metadata.update was already allowed, and a queued run on an archived thread never starts (`projection.thread.archivedAt !== null || ... return;` in startNextQueuedRun)."
+  },
+  {
+    "candidate": 7,
+    "verdict": "refuted",
+    "same_as": 6,
+    "reason": "Same archive-race claim as candidate 6."
+  },
+  {
+    "candidate": 8,
+    "verdict": "confirmed",
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 14749,
+    "title": "Embedded metadata-update continuations skip the native-subagent read-only guard",
+    "body": "The client dispatch RPC accepts any OrchestrationV2Command (`dispatchCommand: { input: OrchestrationV2Command, ... }`), and this PR adds the optional `continuation` field to thread.metadata.update. If a client sends thread.metadata.update with a continuation for a provider-native subagent thread, the new branch runs `dispatchThreadMutation(command, ...)`, which only blocks native subagents for pull-request watches, and then `cancelUnsettledEffects = yield* dispatchMessage(continuation, events, effects);`. dispatchMessage has no native-subagent check; the only one is in the `message.dispatch` case (`if (isProviderNativeSubagentThread(thread)) { return yield* new OrchestratorSubagentThreadReadOnlyError(...)`). So a message and a run are created on a provider-owned conversation that plain message.dispatch refuses. Fix: apply the same isProviderNativeSubagentThread rejection before dispatching the continuation, or reject continuation on client commands.",
+    "reason": "The new direct dispatchMessage call skips the guard that only lives in the message.dispatch case."
+  },
+  {
+    "candidate": 9,
+    "verdict": "confirmed",
+    "same_as": 8,
+    "reason": "Same native-subagent guard bypass as candidate 8."
+  },
+  {
+    "candidate": 10,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The detach release (failSubscribers then closeScopeWithin) runs inside the provider-session.detach outbox effect, which stays 'running' until closeScopeWithin returns (up to 30s). The outbox will not claim another effect for that thread while one is running: EffectOutbox claimableCandidatePredicate has `AND NOT EXISTS (... WHERE active.thread_id = candidate.thread_id AND (active.status = 'running' ...))`. So checkpoint.capture and the continuation's provider-turn.start wait for the old session's scope close. A session still stuck after the timeout continuing in the background is pre-existing release behavior."
+  },
+  {
+    "candidate": 11,
+    "verdict": "refuted",
+    "same_as": 10,
+    "reason": "Same issue as 10. Per-thread outbox serialization behind the running detach effect means the checkpoint and continuation start only after closeScopeWithin returns."
+  },
+  {
+    "candidate": 12,
+    "verdict": "refuted",
+    "same_as": 10,
+    "reason": "Same issue as 10. The checkpoint.capture and provider-turn.start effects on the thread cannot be claimed while the detach effect, which awaits closeScopeWithin, is still running."
+  },
+  {
+    "candidate": 13,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "hasWorkspaceMoved (`current.thread.worktreePath !== input.worktreePath`) is the same pre-existing check the pooled handoff path already used. In the rare move-back race the exclusive path takes the failure branch, which is exactly what every exclusive handoff did before this PR, so nothing is worse or newly reachable."
+  },
+  {
+    "candidate": 14,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "finalizeRootRun is not deferred until ingestion stops: it runs as soon as the root terminal arrives (`if (event.type === \"turn.terminal\") { ... yield* finalizeRootRun(event); }`) and sets rootRunFinalized. The handoff branch's later call then returns at `if (yield* Ref.get(rootRunFinalized)) { return; }`, so the stored terminal is never overwritten."
+  },
+  {
+    "candidate": 15,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "terminal.providerTurnId is stored only in the provider-failure turn item, gated by `input.terminal.status === \"failed\" && !input.failureItemPersisted`; a completed handoff run never stores the `failed:` id."
+  },
+  {
+    "candidate": 16,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Matches the existing pooled handoff path: `yield* finalizeRootRun(terminal)` (line 1722) also fails into the same catchCauseIf failure fallback with retry. A single settlement attempt is consistent with existing behavior, so a retry would be hardening."
+  },
+  {
+    "candidate": 17,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "This is about how strict the test is. Detach only interrupts when `currentEntry?.supportsMultipleProviderThreads === true`, and a die on the ingestion-failure path still yields a failed run that the `completed` assertion catches."
+  },
+  {
+    "candidate": 18,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Test coverage and an unused schema variant are not defects. The new preflight has the same shape as the existing message.dispatch check."
+  },
+  {
+    "candidate": 19,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The old path behaved the same way: sendToThread sent a message.dispatch with no modelSelection, whose preflight used `(command.modelSelection ?? projection.thread.modelSelection).instanceId`, the thread's provider and not queueTailModelSelection."
+  }
+]

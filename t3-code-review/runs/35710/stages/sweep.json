@@ -1,0 +1,18 @@
+[
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 699,
+    "title": "Baseline forked by an attempt that is later superseded or aborted is kept and reused by the next attempt of the same run",
+    "body": "forkBaseline runs before the later isCurrentAttemptInStatus('starting') checks (after open at ~739, after thread load ~1094/1311/1435) and before the running-write commit (~1588). When the attempt is superseded or the write is not committed, start returns without joining. The forked child keeps capturing until the worker's execution fiber ends; it is not interrupted when start returns. If it finishes, the checkpoint ref for (scope, run.ordinal-1) exists. The next attempt for the same run (same ordinal) then makes CheckpointService.captureBaseline find the ref and skip, so its baseline is the abandoned attempt's workspace, not the workspace when the new attempt prompts. Before the change, capture happened only inside startRootRun, after all those checks, so an abandoned attempt never wrote a baseline. The trigger is attempt supersession or a non-committed running write, not a failed open or load with willRetry.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 12008,
+    "title": "Concurrent append-prompt and --settings reads make the reported launch-arg error nondeterministic",
+    "body": "readClaudeAppendSystemPromptFile and readClaudeLaunchArgSettings plus resolveToolSearchOverride now run under Effect.all with unbounded concurrency. If both are misconfigured (for example, a missing --append-system-prompt-file and an unreadable --settings file), the turn fails with whichever file read fails first: ClaudeAppendSystemPromptFileError or ClaudeSettingsLaunchArgError. Before, the append-prompt error always came first because the reads were sequential. The user-visible error therefore depends on timing.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

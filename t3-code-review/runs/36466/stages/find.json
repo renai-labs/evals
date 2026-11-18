@@ -1,0 +1,98 @@
+[
+  {
+    "file": "apps/web/src/components/files/sourceSelection.ts",
+    "line": 70,
+    "title": "CRLF row boundaries lose an offscreen selection end",
+    "body": "For CRLF files, `next - 1` points at the LF, but the rendered row excludes both the CR and LF. When an offscreen selection end is drawn at the mounted edge, `#pointAt` can only place it before the CR. The next read therefore sees an offset one character short of `mounted.end`, so `keeps` fails to preserve the offscreen end. Scrolling or autoscrolling a selection through a CRLF file can consequently truncate the selection and copied text.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/web/src/components/files/ReadOnlySourcePreview.browser.test.tsx",
+    "line": 127,
+    "title": "Autoscroll test does not check the actual selection endpoint",
+    "body": "The test checks that the clipboard is a prefix beginning at line 5 and ends somewhere between line 51 and the last mounted row, but never compares its endpoint with the browser's actual drag endpoint. A regression that stops extending the selection prematurely, or extends it too far within that interval, can pass while copying the wrong lines.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/web/src/components/files/sourceSelection.ts",
+    "line": 57,
+    "title": "Selection state is reused when changing to a different file with identical content",
+    "body": "Selection identity is keyed only by text. If the preview switches to another file with the same contents, the virtualizer is remounted for the new name but `#use` retains the previous file's offsets. If the old DOM selection disappears during the remount, `#read(root, true)` preserves those offsets and `#draw` can restore the old selection in the newly opened file, even though the user never selected it there.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/web/src/components/files/sourceSelection.ts",
+    "line": 70,
+    "title": "CRLF line endings break preservation at the mounted window's end",
+    "body": "For a CRLF file, #lineEnd returns the offset of the newline character, leaving the preceding carriage return inside the calculated line. The renderer strips both characters from the displayed row, so a selection clamped to the last mounted row reads back one character before mounted.end. When scrolling upward past a selection or extending a backward drag, the edge-preservation check at line 191 therefore does not recognize the clamped endpoint and replaces the stored off-screen offset. Copy can lose part of the selected range. The existing tests use LF-only text; the browser test could not be run here because Chromium is unavailable.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/web/src/components/files/ReadOnlySourcePreview.browser.test.tsx",
+    "line": 127,
+    "title": "Autoscroll test does not verify the selected focus endpoint",
+    "body": "The expected value is constructed using copied.length, and the final line number is also derived from the copied text. Consequently, a truncated prefix beginning at line 5 passes as long as it extends beyond line 50 and ends before the last mounted row, even if the browser's actual drag focus is much farther down. This leaves the central autoscroll regression undetected for a broad range of incorrect endpoints.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/web/src/components/files/sourceSelection.ts",
+    "line": 21,
+    "title": "Recognize carriage-return line endings when mapping rows",
+    "body": "A preview containing CR-only line endings is rendered as multiple lines by @pierre/diffs, whose line-offset utility recognizes CR, LF, and CRLF. This index recognizes only LF, so rows after the first have no corresponding start offset. Selecting across those rows and scrolling cannot preserve or copy the intended range; once the first mounted row is past line 1, #mounted returns undefined. This affects read-only files and archive previews containing CR-only text.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/web/src/components/files/sourceSelection.ts",
+    "line": 70,
+    "title": "Exclude both characters of a CRLF from the mounted line end",
+    "body": "For CRLF text, #lineEnd returns the offset of LF, one character past the end of the displayed row, because the renderer removes both line-ending characters. When an offscreen endpoint is drawn at the end of the last mounted row, reading that point yields the offset before CR, which does not equal mounted.end. The edge-preservation check therefore does not retain the offscreen endpoint, so a backward selection extending above the viewport can lose its original anchor and copy only the remaining mounted portion.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/web/src/components/files/sourceSelection.ts",
+    "line": 199,
+    "title": "Let a fresh click clear a selection whose ends are both offscreen",
+    "body": "Select a range near the beginning of a long file, scroll to its end, and click exactly at the end of the last visible line. Both stored endpoints are beyond the mounted window and the new collapsed caret is at mounted.end, so keepsAnchor and keepsFocus are both true. The collapsed-click branch consequently retains the old range, and release redraws it instead of clearing it; a subsequent copy can return the earlier selection despite the new click.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/web/src/components/files/ReadOnlySourcePreview.browser.test.tsx",
+    "line": 127,
+    "title": "Assert the autoscroll copy ends at the actual drag endpoint",
+    "body": "The autoscroll test compares the copied text to a prefix of the source of the same length, then only bounds its line count. A handler that truncates the selection at any line after 50 and before the last mounted row passes even if the pointer reached much farther. Thus the test can pass while the behavior it is meant to protect copies an incomplete drag selection.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/web/src/components/files/sourceSelection.ts",
+    "line": 68,
+    "title": "CRLF line ends do not match the mounted-row boundary",
+    "body": "For a CRLF file, #lineEnd returns the offset of the LF, leaving the preceding CR inside the supposed visible line. The rendered row does not contain that CR, so reading a selection clamped to the end of the last mounted row produces an offset one character before mounted.end. When a selection endpoint lies below the mounted window, the boundary check in keeps() therefore fails to preserve it. Scrolling upward past a selected endpoint can truncate the saved selection and copy the wrong lines. The new tests use only LF line endings.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/web/src/components/files/sourceSelection.ts",
+    "line": 183,
+    "title": "A collapsed virtualized drag can still be classified as Select All",
+    "body": "holdsEveryRow unconditionally replaces the saved offsets with the whole file whenever a non-render read sees endpoints outside the first and last rows. The PR's reproduction identifies PRE:0 to PRE:1 as a state produced when a drag endpoint unmounts, not just by Select All. If selectionchange or scroll synchronization reads that state before it is redrawn, the existing partial selection is overwritten and copying returns the entire file. The condition does not consider the saved endpoints or whether a drag is in progress.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/web/src/components/files/ReadOnlySourcePreview.browser.test.tsx",
+    "line": 127,
+    "title": "Autoscroll test does not verify the actual drag endpoint",
+    "body": "The test only checks that the copied text is some prefix starting at line 5 and that its calculated final line is within broad bounds. A regression that stops tracking the focus dozens of lines early, or extends it beyond the actual pointer position while remaining inside the mounted window, can pass. The test never compares the copied endpoint with the browser's selection at release, despite exact endpoint tracking being the behavior under test.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

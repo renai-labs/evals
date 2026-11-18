@@ -1,0 +1,58 @@
+[
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 699,
+    "title": "Provider session startup can modify the workspace during baseline capture",
+    "body": "The baseline now overlaps not only session opening but also ensureThread, resumeThread and forkThread before it is awaited. Those operations are not necessarily read-only: the recorded Grok ACP transcript shows a session_start hook executing between session/new and the first prompt. If such a hook writes project files while the checkpoint is being captured, the baseline can contain only some of its changes, or omit changes completed before the prompt. The resulting diff and restore point are timing-dependent. Previously the baseline was captured after provider thread setup completed.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 699,
+    "title": "A failed startup can leave a stale baseline for its retry",
+    "body": "If baseline capture finishes but opening or loading the provider session subsequently fails with willRetry, the same run is retried after the workspace may have changed. CheckpointService.captureBaseline returns immediately when the scope/ordinal ref already exists, so the retry uses the snapshot from the failed attempt rather than the workspace at the successful start. Its diff can attribute intervening user edits to the agent and restoring the baseline can discard them. Previously an open/load failure occurred before baseline capture.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 699,
+    "title": "Baseline can become stale while provider startup is still in progress",
+    "body": "If baseline capture finishes while provider session opening or native-thread loading is slow, a user or another process can edit the workspace before the prompt starts. Those edits are then absent from the baseline even though they existed before the agent ran, so a rollback can discard them. Previously capture happened after session and thread startup, immediately before the start guard and prompt. The same early capture can leave a stale ref if session startup fails and the attempt is retried: captureBaseline skips an existing ref on the retry.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 699,
+    "title": "Do not retain a baseline from a failed session-open attempt",
+    "body": "If baseline capture finishes but opening the provider session fails on a retryable error, the captured ref remains even though the provider never started. On retry of the same run, captureBaseline sees that ref and skips recapture. Any workspace edits made between attempts are consequently treated as agent changes and can be lost when restoring the baseline. Previously capture happened only after session opening and thread loading succeeded.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 698,
+    "title": "Provider startup can change the workspace before the baseline finishes",
+    "body": "The assumption that opening a session leaves the workspace unchanged is not guaranteed for provider executables. For example, a configured ACP provider can run startup code that writes a project file before answering session/new. The forked capture can race that write, producing a baseline that excludes or inconsistently captures it; the turn diff and restore then treat startup changes as agent edits. Previously the baseline was captured after provider session and native thread setup.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+    "line": 699,
+    "title": "Baseline can predate workspace edits made during provider startup",
+    "body": "If a user edits a file while the provider session is opening or its native thread is loading, the forked capture can finish before that edit, even though the prompt has not been sent. The edit then appears in the agent's checkpoint diff and can be lost when reverting the turn. Previously capture happened after session and thread loading, immediately before the start guard and prompt. The new wait only ensures capture finishes before prompting; it does not ensure the snapshot includes changes made during startup.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ThreadLaunchService.ts",
+    "line": 1246,
+    "title": "A failed launch response can now leave an agent running",
+    "body": "If the full projection read fails after preparation has been scheduled, launch returns an error even though the background fiber can provision the workspace and start the initial agent turn. Previously that read happened before scheduling, so this failure could not start the agent. A client that reports the launch as failed and retries with a new command can consequently start duplicate work, including agent changes the user did not expect after the error.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

@@ -1,0 +1,34 @@
+[
+  {
+    "file": "packages/source-control-azure-devops/src/server/AzureDevOpsPullRequestProvider.ts",
+    "line": 498,
+    "title": "Every later page re-downloads a full 100-file blob batch, most of it already fetched by the previous page",
+    "body": "blobsUntil starts at the cursor's fileIndex, so each getDiff page issues readBlobs for changes[index, index+100) even though the previous page already downloaded those same blobs and discarded everything past its slice. Pages close on a 256 KiB byte budget (MAX_DIFF_SLICE_BYTES) or on the edit budget, so a PR made of medium or large text files (lockfiles, snapshots, generated code of 100–500 KiB) fits only one to three files per page. Each page still downloads both sides of the next 100 files (up to 200 blobs, up to the 64 MiB archive cap), and almost all of that is thrown away. Total transfer becomes about pages × 100 files instead of one pass over the PR. Each readBlobs gets slower and can reach the 30 s az timeout. The per-file path it replaced read only 2 sides per file shown. Nothing caches blobs across pages, and the batch size ignores the remaining slice budget. Trigger: a PR with hundreds of ~200 KiB changed text files; page N refetches files N..N+99, which page N-1 already downloaded.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/source-control-azure-devops/src/server/AzureDevOpsPullRequestCli.ts",
+    "line": 638,
+    "title": "Temp-dir cleanup failure becomes a defect that escapes the fallback and fails getDiff",
+    "body": "readBlobs uses fileSystem.makeTempDirectoryScoped. In @effect/platform-node-shared, its release is `Effect.orDie(removeDirectory(directory, { recursive: true, force: true }))`, so a failed recursive delete becomes a defect. The provider recovers from a failed batch only with catchTags on three typed errors, and the outer handler only maps typed errors. A defect from the scope finalizer therefore escapes and the whole getDiff request fails, where the per-file fallback was supposed to answer. On Windows, deleting blobs.zip fails with EBUSY/EPERM while another process holds it. That happens when antivirus scans the freshly written archive, or when az.cmd is killed on its 30 s timeout but the python child it spawned keeps the out-file open. The previous per-file code wrote no temp files, so this failure mode is new.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/source-control-azure-devops/src/server/azureDevOpsBlobZip.ts",
+    "line": 63,
+    "title": "A deflated entry with zero compressed bytes (empty blob) makes the whole archive unreadable",
+    "body": "For method 8, readBlobZip calls NodeZlib.inflateRawSync(data). With an empty `data` this throws 'unexpected end of file' (checked locally with node), and the catch returns null for the entire archive. readBlobs then fails with 'unreadable archive', and every file in the 100-file batch falls back to two per-file az runs. Empty files (for example __init__.py, .gitkeep, the empty blob e69de29…) are common in PRs. If the server marks a zero-length entry as deflated with compressedSize 0, one empty file undoes the whole optimisation. A zero-length deflated entry should be treated as empty content instead of failing the archive.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/source-control-azure-devops/src/server/azureDevOpsBlobZip.ts",
+    "line": 86,
+    "title": "NUL-anywhere binary rule may disagree with Azure's isBinary for BOM-less UTF-16 or late-NUL text",
+    "body": "blobContent marks any blob with a NUL byte anywhere as binary with empty contents, and the comment says Azure uses the same evidence. The old path took Azure's contentMetadata.isBinary and decoded text. Azure detects encodings itself: it may decode BOM-less UTF-16 as text, and it may sniff only a prefix of the file, so a large text file with a NUL far in could still count as text. In those cases the Code tab now shows 'Binary files differ' where it showed a text diff before. That breaks the PR's claim that blob contents are used only when they match the per-file read exactly. The PR's test org had no such files, so this path is unverified.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

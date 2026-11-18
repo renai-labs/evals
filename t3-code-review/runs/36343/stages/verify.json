@@ -1,0 +1,88 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "confirmed",
+    "file": "apps/server/src/vcs/GitVcsDriver.ts",
+    "line": 1011,
+    "title": "resolveTurnStart git operation label is not in the gitMetricOperations allowlist",
+    "body": "resolveTurnStart runs `execute({ operation: \"GitVcsDriver.checkpoints.resolveTurnStart\", ... })` on every diffCheckpoints and listAuthoredPaths call. VcsProcess.ts records metrics with `operation: gitMetricOperations.has(input.operation) ? input.operation : \"other\"`. Every other checkpoint operation (diffCheckpoints, listAuthoredPaths, resolveCheckpointCommit, and so on) is in that set, but this one was not added. The extra git log the PR adds to the diff path is therefore counted under \"other\" and cannot be monitored separately. Fix: add the label to gitMetricOperations.",
+    "reason": "New operation label missing from the allowlist, so its metrics fall into \"other\""
+  },
+  {
+    "candidate": 1,
+    "verdict": "plausible",
+    "same_as": null,
+    "file": "apps/server/src/vcs/GitVcsDriver.ts",
+    "line": 1432,
+    "title": "Mark position assumes entries from the same second are contiguous in the reflog",
+    "body": "`const oldestMarked = headMoves.findLastIndex((move) => move.at === markedAt); const since = ... oldestMarked - Number(markedCount) + 1;` only finds the right entry if every reflog entry with markedAt sits in one contiguous run. If the wall clock steps backwards between Git operations, entries from the same second can be split up, and `since` points at the wrong entry. The guard `if (headMoves[since]?.to !== previousHead) return null;` rejects most bad positions but not those whose OID repeats. Confirming it needs a reflog with non-monotonic timestamps, which depends on the system clock.",
+    "reason": "Mechanism is real but needs a non-monotonic clock"
+  },
+  {
+    "candidate": 2,
+    "verdict": "confirmed",
+    "file": "apps/server/src/vcs/GitVcsDriver.ts",
+    "line": 1439,
+    "title": "Turn's own commits are hidden from its diff when it switches away and back",
+    "body": "Trigger: the previous checkpoint is on main at M. The turn runs `git checkout -b feature`, edits README.md, commits F, then runs `git checkout main` and `git checkout feature`. The replay keeps every entry with `move.reason.startsWith(\"checkout: moving from \") && move.from !== move.to`, so switches = [F->M, M->F]. It applies both to the previous tree with `update-index --index-info`, so README takes F's content. `landedOn = switches.at(-1)?.to` = F, and the start commit is created with `-p landedOn`. In listAuthoredPaths, startHead = F = endHead, so `startHead === endHead` returns null. diffCheckpoints compares the start tree, which already contains the README edit, with the captured tree, which is identical. Result: the turn's README change disappears from the diff and authored paths, while main reports it. Switches whose source or destination is a commit the turn made after the mark should not be replayed.",
+    "reason": "Replaying switches between the turn's own commits erases the turn's work"
+  },
+  {
+    "candidate": 3,
+    "verdict": "confirmed",
+    "file": "apps/server/src/vcs/GitVcsDriver.ts",
+    "line": 1469,
+    "title": "Forced checkout hides the uncommitted edits it discarded",
+    "body": "Trigger: the previous checkpoint has an uncommitted edit to X, and X differs between branches a and b. The turn runs `git checkout -f b` or `git switch --discard-changes b`. Both write the reflog reason `checkout: moving from a to b`, so the filter keeps it. The replay rests on the comment `A switch succeeds only where the files it replaces were unmodified, so each changed path takes the destination's version`. It writes b's X into the turn-start tree, and the captured tree also has b's X. The diff therefore shows nothing for X, even though the turn destroyed the previous edit; before the PR the diff showed the edit being lost.",
+    "reason": "The unmodified-path assumption fails for forced switches"
+  },
+  {
+    "candidate": 4,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Before the PR, the diff from the previous checkpoint already showed the branch-only submodule addition, along with the rest of the switch. The filter `!/^:(?:160000 |[0-7]{6} 160000 )/.test(line)` leaves that path exactly as it was. listAuthoredPaths now returns null because startHead === endHead (landedOn). So this is a pre-existing gap the change does not worsen, not a new 'appears authored' regression."
+  },
+  {
+    "candidate": 5,
+    "verdict": "confirmed",
+    "file": "apps/server/src/vcs/GitVcsDriver.ts",
+    "line": 1472,
+    "title": "Turn-start replay hides uncommitted edits the turn discarded before a plain checkout",
+    "body": "Trigger: the previous checkpoint has an uncommitted edit to p, and p differs between branches A and B. The turn runs `git restore p`, `git stash` or `git reset --hard`, then a plain `git checkout B`. Only reflog entries starting with `checkout: moving from ` are replayed (`move.reason.startsWith(\"checkout: moving from \") && move.from !== move.to`). The replay then copies B's version of every path in `diff-tree A B` onto the previous checkpoint tree, based on the assumption `// A switch succeeds only where the files it replaces were unmodified, so each changed path takes the destination's version.` That assumption holds against the worktree at checkout time, not against the previous checkpoint. So the turn start has p = B's version, the new checkpoint has p = B's version, and the turn diff shows nothing for p. The edit that was destroyed by the turn is hidden. If p were the same on both branches, the discard would still show (start p = edited, end p = original). The result is inconsistent and contradicts the PR's own rule that 'what it removed is the turn's doing'. Before this PR, the edit's removal was visible.",
+    "reason": "Replay assumes the previous checkpoint matches the source branch on switched paths, which a discard earlier in the same turn breaks"
+  },
+  {
+    "candidate": 6,
+    "verdict": "confirmed",
+    "file": "apps/server/src/vcs/GitVcsDriver.ts",
+    "line": 1477,
+    "title": "Gitlink filter makes a switch over an uninitialized submodule look authored",
+    "body": "Trigger: a submodule that is not initialized (empty directory) whose gitlink differs between branches A and B, and a turn that runs `git checkout B`. Capture does `read-tree HEAD` and then `add -A`. An uninitialized gitlink compares as unchanged, so the new checkpoint stores B's gitlink. The replay drops that path through `.filter((line) => line !== \"\" && !/^:(?:160000 |[0-7]{6} 160000 )/.test(line))`, so the turn start keeps A's gitlink. The start commit's first parent is `landedOn` (= B, the same as the checkpoint's HEAD parent), so `listAuthoredPaths` returns null and nothing filters the path out as an import. The turn diff then reports the submodule as changed by the turn even though the turn edited nothing. The exclusion is only right for an initialized submodule, whose checkout stays where it was.",
+    "reason": "The 160000 filter assumes the submodule's checkout stays put, which does not hold when the submodule is uninitialized"
+  },
+  {
+    "candidate": 7,
+    "verdict": "confirmed",
+    "same_as": 6,
+    "file": "apps/server/src/vcs/GitVcsDriver.ts",
+    "line": 1477,
+    "title": "Same uninitialized-submodule gitlink defect",
+    "body": "Same trigger and result as candidate 6: the regex filter drops the 160000→160000 change that a plain checkout writes for an uninitialized submodule.",
+    "reason": "Duplicate of 6"
+  },
+  {
+    "candidate": 8,
+    "verdict": "confirmed",
+    "file": "apps/server/src/vcs/GitVcsDriver.ts",
+    "line": 1477,
+    "title": "Gitlink filter also drops file↔submodule transitions",
+    "body": "Trigger: path p is a regular file on branch A and a submodule on branch B (or the reverse), and the turn runs `git checkout B`. The regex `/^:(?:160000 |[0-7]{6} 160000 )/` matches when either side's mode is 160000, so the whole change is skipped and the turn start keeps A's entry (the file, or the gitlink). After a plain checkout the new submodule is uninitialized, so capture stores B's entry. The turn diff reports the file deleted and the submodule added (or the reverse) as the turn's work, and since `listAuthoredPaths` returns null, nothing filters it out. The reason for keeping the submodule checkout in place only applies to gitlink→gitlink changes. The fix is to narrow the filter to lines where both modes are 160000.",
+    "reason": "Filter matches either mode being 160000, not only gitlink-to-gitlink changes"
+  },
+  {
+    "candidate": 9,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Deliberate: the full-thread diff up to turn 1 is meant to equal the turn 1 diff. CheckpointDiffQuery.test.ts asserts `assert.isTrue(fullThread.diff === turn.diff);` for toTurnCount 1, and getFullThreadDiff just calls `getTurnDiff({ fromTurnCount: 0, toTurnCount: input.toTurnCount })`. Treating the switch the same way in both is the intended consistency, not a regression."
+  }
+]

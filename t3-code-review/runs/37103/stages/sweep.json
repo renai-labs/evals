@@ -1,0 +1,50 @@
+[
+  {
+    "file": "apps/web/src/state/terminalSessions.ts",
+    "line": 187,
+    "title": "A rebuilt attach with unchanged operate grant is treated as a process restart, so interrupted-paste framing is never closed",
+    "body": "The projection treats a new `buffer.pty` object as a new process whenever `previous.canOperate === canOperate` and the source changed. The attach family has idleTTL 0, and its `Stream.scan` starts again from `nextTerminalAttachSeedState` (pty null) whenever the attach atom is rebuilt. That happens when grants go operate -> none/Failure -> operate: `sessionHasScope` returns false for a Failure session result, so canRead is also false, attach is not read and gets disposed, and canOperate is kept at true while `buffer.pty` is null. It also happens when `EnvironmentRegistry.followStream` switchMaps to a new entry. The re-attach snapshot for the same PID then produces a new `{pid}` object, `newProcess` is true, and identity is replaced. Recovery in `ThreadTerminalDrawer` then hits `current.pty !== session.pty -> return true`, which counts the paste as closed by a process replacement. No `ESC[201~` is sent, so the still-running program stays in bracketed-paste mode and the user's later typing goes into it as paste content. Confirmed with a temporary unit test copied from `terminalSessions.test.ts`: grants operate -> none, wait for the TTL, -> operate. Result: `registry.get(atom).pty` is not the original object (same pid 123, different identity). The code comment only covers the operate -> read-only path.",
+    "sure": 4,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/terminal/terminalInputWriter.ts",
+    "line": 42,
+    "title": "First chunk that definitely never reached the server still arms recovery and later sends a stray ESC[201~",
+    "body": "Any `false` result from `send` for a bracketed split sets `opened = true`. That includes failures where the RPC never left the client, such as `EnvironmentRpcUnavailableError` while the socket is down but the session state still says running, and typed server rejections. Recovery then writes a lone `\\x1b[201~` to the PTY as soon as the session is writable again (a reconnect snapshot with the same pid keeps `pty`, so `current.pty === session.pty`). The program never received `ESC[200~`, so it gets an unmatched end-of-paste sequence as input. Readline and zsh can echo or misinterpret it, and raw-mode programs get garbage bytes. The code does not distinguish a lost acknowledgement (which the test covers) from a definite non-delivery.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/ThreadTerminalDrawer.tsx",
+    "line": 953,
+    "title": "Keystrokes queued behind a paste are silently dropped after a reconnect",
+    "body": "Each queued input captures the `lifecycleVersion` and output `generation` from when it was typed. Keys typed while a split paste waits for acknowledgements are chained behind it. If a socket reconnect delivers a re-attach snapshot first, `lifecycleVersion` and `generation` both change, `send` returns `\"not-dispatched\"`, and because these are single-chunk writes `interrupted()` is never called. The keys vanish with no notice. Before this change they were sent immediately and either reached the PTY or printed an error. This is a different case from the listed stalled-promise and remount notice issues: the session is the same process and the same surface.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/ThreadTerminalDrawer.tsx",
+    "line": 969,
+    "title": "Recovery stays blocked after the shell exits; each later input is dropped with a paste-interrupted notice",
+    "body": "After an interrupted bracketed paste, recovery returns false when `current.pty === null`. The server's exited snapshot carries `pid: null`, so `pty` becomes null. Recovery also returns false when the pty object is unchanged but the status is `exited` or `closed` (not writable). An exited process has no open paste to close, yet `closeInterruptedPaste` stays set. The shared writer for `[env, thread, terminal]` keeps the session atom (and its attach subscription) mounted. Every later input to that terminal key runs the old recover first, gets false, and is dropped with \"Terminal paste interrupted\". This lasts until a new process with a different pid is observed through the old atom. If the old atom's stream has ended, or the new launch uses a different atom key, the terminal can stay blocked.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/terminal/terminalInputWriter.ts",
+    "line": 104,
+    "title": "Shared writer retains only the first view's launch atom; recover from a later view can read an unmounted atom",
+    "body": "`terminalInputWriter` is keyed by `[environmentId, threadId, terminalId]`, but `retain` runs only once, when the writer is created, and mounts that view's `terminalSessionAtom`. That atom is keyed by the full launch input (cwd, worktreePath, env, providerInstanceId). If a later viewport with a different launch key for the same terminal starts a paste and is interrupted, its `recover` closure reads its own atom through `appAtomRegistry.get`. After that viewport unmounts, nothing keeps that atom mounted. The read rebuilds the projection and attach from scratch: pty null, so recovery returns false and later input stays blocked, and it may also start a new attach subscription.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/state/terminalSessions.test.ts",
+    "line": 177,
+    "title": "Module-level fixture flag is not reset if the new identity test fails",
+    "body": "The test sets `projectionFixture.snapshots = true` and resets it only on its last line. If any `expect` before that throws, the flag stays true, and `registry.dispose()` is skipped too. Later tests in the file, such as \"attaches with the launch input it was keyed by\", then see a successful attach snapshot instead of the initial result. One failure then causes misleading failures in other tests, against the repo's rule on shared mutable test state.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

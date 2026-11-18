@@ -1,0 +1,66 @@
+[
+  {
+    "file": "apps/web/src/components/chat/copySnapshot.ts",
+    "line": 15,
+    "title": "text/html flavor is always written, so rich-text paste targets get a t3-context reference instead of the image",
+    "body": "The 'formats' object always includes text/html (a <pre data-t3-context-fragment> wrapper holding the plain '![name](t3-context:image_...)' reference), even on the primary path where the custom format is accepted; the comment calls HTML the fallback, but it is written every time. Rich-text editors that prefer HTML over image/png (Google Docs, Gmail, Notion, many contenteditable editors) paste a monospace markdown-like token pointing at a t3-context: URL instead of the snapshot image. The older MediaActions 'Copy image' writes only image/png, so 'Copy snapshot' pastes worse into external apps than plain image copy. Trigger: click Copy snapshot, paste into Google Docs or Gmail compose.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/mobile/src/lib/composerContextClipboard.ts",
+    "line": 137,
+    "title": "Mobile keeps the full snapshot source in the draft context record and sends it in message.context",
+    "body": "With ImageContextRecord.source now in the schema, the decoded record keeps the snapshot source, and importComposerContextClipboard pushes `{ ...record, attachmentId: file.id }` into the draft context records. use-thread-composer-state sends `context: draft.context` to the server, so the message context stores a second copy of the full SnapShotSource (accessibility tree up to its serialized cap, appIconDataUrl up to 100 KB, accessibleText) next to the attachment's own source. This is persisted on the server and sent over the websocket on every thread load and message broadcast. Web's buildMessageContext rebuilds records without source, so only mobile-sent messages bloat. ComposerEditor also re-encodes draft.context, including this payload, into clipboardFragment on every render. Trigger: copy a snapshot on web, paste into a mobile composer, send.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/chat/ChatComposer.tsx",
+    "line": 1339,
+    "title": "Adding source to copied records breaks de-duplication when a snapshot chip is pasted back into the same draft",
+    "body": "buildContextClipboardFragment now adds `source` to image records. On import, useComposerContextImport compares the pasted record with the draft's existing record from uploadedContextRecordFromDraft -> attachmentContextRecord, which has no source. isSameComposerContextPayload compares everything except label and contextId, so the snapshot never matches: conflicts=true, a new localId is minted and the image is downloaded again, producing a duplicate snapshot attachment and chip. Before this PR both sides lacked source and the paste was skipped. The file-identity shortcut only works while the module-level latestCopy cache holds the same File object, so the regression appears after a reload, from another tab or window on the same draft, or from a clipboard-history paste.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/chat/ChatComposer.tsx",
+    "line": 1352,
+    "title": "A failed Copy snapshot still replaces the copied-attachment cache, breaking paste of what is still on the clipboard",
+    "body": "copyComposerSnapshot calls buildContextClipboardFragment, which calls rememberCopiedComposerAttachments and replaces the single global latestCopy, before the async clipboard write. If copySnapshot then fails (permission denied, unfocused document, readMediaPng decode or fetch error), the clipboard still holds the user's previous composer copy, but the cache now holds only the snapshot's File. Pasting that previous fragment, for example text with a chip for an image whose upload is pending, finds nothing in copiedComposerAttachmentFile, tries to download the local draft ID from the environment, and fails with 'The original attachment is no longer available'. The existing Tiptap copy path calls remember synchronously in the copy event, where no write can fail afterwards.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/chat/copySnapshot.ts",
+    "line": 29,
+    "title": "The catch retries on every error and hides the real failure message",
+    "body": "The bare catch treats any rejection of the first write as 'custom format unsupported'. When the cause is the image itself (readMediaPng rejects with 'The file could not be fetched (HTTP 404)' or 'could not decode this image'), the fallback write reuses the same rejected promise and fails again with the browser's generic DOMException (for example 'Failed to read or decode ClipboardItemData'). The anchored toast shows that generic text instead of the actionable readMediaPng message. NotAllowedError, such as an unfocused document, is retried pointlessly too.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/chat/ExpandedImageDialog.tsx",
+    "line": 282,
+    "title": "The viewer's copy button keeps the 'copied' state on another image",
+    "body": "SnapShotCopyButton holds `copied` in local state, and the dialog renders it in the same tree position for every item without a key per index or src. Copy snapshot 1, then press next within the 1 s timeout: snapshot 2's button shows the check mark and is disabled although it was never copied, so the shown state comes from another item.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/web/src/components/chat/ExpandedImagePreview.tsx",
+    "line": 210,
+    "title": "The viewer's copy closure keeps composer and timeline data from when it opened",
+    "body": "buildExpandedImagePreview stores `() => onCopySnapshot(image.id)` in the preview, and the preview stays in a keepAlive atom until the dialog closes. That closure belongs to the ChatComposer or TimelineUserMessageRow render from when the viewer opened: copyComposerSnapshot reads that render's composerImages and uploadsByImageId, and the timeline's copySnapshot reads that render's previewUrl. If the snapshot finishes uploading while the viewer is open, the copy still binds the local draft ID instead of the uploaded ID. If it was removed and its blob URL revoked, the copy fetches a revoked URL and fails. If the asset URL was refreshed or expired, the old signed URL is fetched.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/contracts/src/composerContext.ts",
+    "line": 104,
+    "title": "Snapshot metadata validation now drops the whole image record",
+    "body": "Before this change, an extra `source` on an image record was ignored. Now `source` is decoded with the strict SnapShotSource schema: a literal kind of 'snap-shot', length caps, a node-count and size limit on the accessibility tree, and a PNG data-URL pattern for the icon. A fragment or message.context record whose source fails any check, such as one from a newer client with a different source kind or a larger accessibility payload, no longer decodes as an ImageContextRecord. It becomes an unknown record, so the whole image is dropped on paste and its chip in sent messages becomes unknown, instead of losing only the metadata. Making source forward-compatible, for example optional when it fails to decode, would avoid losing the attachment.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

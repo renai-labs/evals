@@ -1,0 +1,122 @@
+[
+  {
+    "file": "apps/server/src/preview/ServerBrowser.ts",
+    "line": 797,
+    "title": "Closing during desktop attachment bypasses unload",
+    "body": "If a client closes a server preview while its desktop page is still being attached or initialized, the session exists but its ServerTab has not yet been inserted into tabs. The hook returns without waiting, so the manager publishes closed and the desktop removes the page surface without the requested unload lifecycle. setUpTab does not insert the tab until after attachment, CDP setup, and rendering setup.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/preview/ServerBrowser.ts",
+    "line": 803,
+    "title": "A page-close callback can bypass the shared unload promise",
+    "body": "If Playwright reports the page's close event before the exposed pagehide binding reaches the server, the close listener calls dropTab(tab, true), which removes the tab and starts another manager.close. That second close finds no tab in the hook and publishes the closed event immediately, even though the original unload promise is still pending. The WeakMap only shares the promise while the tab remains in tabs, so this race can remove the desktop surface before the original lifecycle wait completes.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/preview/Manager.ts",
+    "line": 415,
+    "title": "Interrupting a close can leave a closed page in the session list",
+    "body": "If the close effect is interrupted while the before-close handler waits for pagehide, the subsequent state mutation never runs. The handler has already closed control and initiated page.close, but the manager can retain the session without publishing its closed event. This can happen when the requesting operation is canceled or its scope ends during the grace period; the unload promise itself continues independently of the interrupted effect.",
+    "sure": 3,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/preview/ServerBrowser.test.ts",
+    "line": 1310,
+    "title": "Unload regression double does not verify that pagehide was actually registered",
+    "body": "The fake resolves pagehideWatched in exposeFunction, while its evaluate stub never installs the listener and its close implementation invokes pagehideBinding directly. Consequently the new regression cases still pass if the production evaluate call fails to register a pagehide listener, even though a real page would then wait for the timeout and could be removed without the intended lifecycle sequencing.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/preview/ServerBrowser.ts",
+    "line": 1542,
+    "title": "Concurrent capacity reclamations select the same idle tab",
+    "body": "When the server is full and two agents concurrently open tabs, both reclamations can select the same longest-idle tab while its unload is pending. They share its close, so only one slot is released; after the first opener reserves it, the second fails with tabLimit even if other idle tabs were available for eviction. Previously the synchronous eviction removed the first candidate before another opener selected one.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/preview/ServerBrowser.ts",
+    "line": 797,
+    "title": "Wait for an in-progress desktop attachment before closing",
+    "body": "If a user closes a server preview while its desktop page is still being attached or set up, the session exists but setUpTab has not yet inserted its ServerTab into tabs. The handler therefore skips unloading and Manager publishes closed, letting the desktop remove the already-mounted page without its unload lifecycle. pendingTabs tracks the in-progress setup, but this path does not wait for it.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/preview/ServerBrowser.ts",
+    "line": 1542,
+    "title": "Coordinate concurrent capacity reclamations",
+    "body": "When the server is full and two agents open tabs concurrently, both reclamations can select the same longest-idle tab while its unload is pending. After that single tab closes, one opener reserves the freed slot and the other fails the capacity check, even if other eligible idle tabs could have been reclaimed. Previously selection, eviction and reservation ran synchronously, so the second opener could select another victim.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/preview/ServerBrowser.ts",
+    "line": 797,
+    "title": "Closing a desktop tab during setup skips its unload",
+    "body": "A desktop surface can already exist while setUpTab is connecting to it or initializing its CDP session, before it inserts the ServerTab into tabs. A close during that interval finds no tab here and immediately publishes the closed event, so the desktop removes the surface without the unload request. pendingTabs tracks this in-flight setup, but the handler does not wait for or unload it.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/preview/ServerBrowser.ts",
+    "line": 1542,
+    "title": "Concurrent capacity reclamations can destroy a tab without opening a replacement",
+    "body": "While an idle desktop tab is unloading, another open can consume the requesting agent's last available slot, or multiple opens can choose the same idle victim. After the wait, the victim is closed before assertTabCapacity runs; the first request can then fail with tabLimit despite having destroyed that tab. Previously the capacity check, eviction, and reservation ran synchronously without this interleaving.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/preview/ServerBrowser.ts",
+    "line": 803,
+    "title": "The pagehide callback can release the surface before the lifecycle finishes",
+    "body": "unloadDesktopPage resolves when its injected pagehide listener invokes the exposed binding, not when the pagehide dispatch and subsequent lifecycle events finish. In a real renderer the binding notification can reach the server while other pagehide handlers or visibilitychange are still running; publishing closed then destroys the webview and can interrupt them. The test double invokes the binding and records visibilitychange synchronously in the same JavaScript turn, so it cannot exercise that cross-process ordering.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/preview/Manager.ts",
+    "line": 415,
+    "title": "Interrupting a close leaves the tab permanently half-closed",
+    "body": "If the calling RPC is interrupted while the before-close handler awaits a stalled unload, close exits before removing the session. The promise continues independently, but its completion does not resume the interrupted manager operation. If the page never closes, the session remains listed even after the grace period, while its ServerTab is marked closing and its control has already been closed; subsequent interaction fails until another close is issued.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/preview/ServerBrowser.ts",
+    "line": 797,
+    "title": "Closing a tab during desktop attachment skips unload",
+    "body": "If a desktop page is already mounted while its server tab is still being set up, the session exists but the tab is not yet in `tabs`. The hook returns immediately, so the manager publishes `closed` and the desktop removes the page without requesting its unload lifecycle. `pendingTabs` tracks this setup interval, but the hook does not wait for or handle it.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/preview/ServerBrowser.ts",
+    "line": 1542,
+    "title": "Concurrent capacity reclamations select the same idle tab",
+    "body": "When the server is full and two agents open tabs concurrently, both calls can select the same longest-idle tab while its unload is pending. They share that close, but only one slot is freed; after the first opener reserves it, the second fails with `tabLimit` even if another idle tab could have been reclaimed. Previously selection and removal occurred synchronously before another opener could select the same tab.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/preview/Manager.ts",
+    "line": 415,
+    "title": "Interrupted close can leave a live tab permanently unusable",
+    "body": "If the close effect is interrupted while an unload is pending, the promise continues but the effect never reaches session removal. For a page whose unload stalls past the grace period, the page and session can remain present while `tab.closing` is true and its `SessionControl` is closed, so subsequent operations fail until another close is requested. This can occur if the requesting RPC is interrupted on disconnect.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/preview/ServerBrowser.test.ts",
+    "line": 246,
+    "title": "Unload double signals pagehide without installing the listener",
+    "body": "The fake `exposeFunction` stores the callback, and `page.close` invokes it directly, while the fake `evaluate` never runs the code that registers the pagehide listener. Consequently the new lifecycle tests can pass even if listener registration is removed or broken in `unloadDesktopPage`; a real page would instead wait for the grace period before removal.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

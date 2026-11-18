@@ -1,0 +1,27 @@
+{
+  "settings": {
+    "finder": "gateway-codex/openai/gpt-6.1-terra#high",
+    "sweeper": "gateway/anthropic/claude-opus-5-5#high",
+    "verifier": "gateway/anthropic/claude-opus-5-5#high",
+    "merger": "gateway/anthropic/claude-opus-5-5#high",
+    "groupSize": 5,
+    "verifiersAtOnce": 10
+  },
+  "historyCutoff": "2026-11-09",
+  "seconds": 361,
+  "sessions": 11,
+  "tokens": {
+    "input": 301998,
+    "output": 43454,
+    "cached": 1313478
+  },
+  "cost": 1.23,
+  "candidates": 23,
+  "leaks": [],
+  "refused": [],
+  "errors": [
+    "Cancelled a request for input this run cannot answer: Web Search",
+    "Cancelled a request for input this run cannot answer: Web Search",
+    "Cancelled a request for input this run cannot answer: Web Search"
+  ]
+}

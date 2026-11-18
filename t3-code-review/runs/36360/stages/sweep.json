@@ -1,0 +1,34 @@
+[
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1743,
+    "title": "Handoff settlement discards a root terminal that was already received",
+    "body": "Trigger: an exclusive (Claude/Pi) session receives its root turn.terminal. finalizeRootRun is deferred while shouldStopProviderEventIngestion keeps the stream open: activeBackgroundTurnItems, hasPendingBackgroundWorkForThread for Claude background Bash (which has no turn-item projection, so sessionHasBackgroundWork may not reject the handoff), or child turns. Then the handoff's detach closes the session. The new branch calls finalizeRootRun with a newly built {status:'interrupted', failure:null, threadDisposition:'reusable'} terminal and never reads the stored terminalEvent Ref. Wrong result: a real 'failed' terminal (with its failure) or a non-reusable threadDisposition is overwritten, and the run is stored as completed with a reusable provider thread. The provider's actual outcome is lost.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/SelectionRestart.integration.test.ts",
+    "line": 470,
+    "title": "Exclusive test adapter's dying interruptTurn cannot fail the test",
+    "body": "The PR offers the exclusive adapter, whose interruptTurn is Effect.die, as proof that an exclusive handoff never interrupts. Every production caller of interruptTurn wraps it in catchCause/catchCauseIf(!interruptsOnly) and only logs: RunExecutionService's ingestion-failure fallback and ProviderSessionManager.detach. A regression that called interruptTurn and still settled the run as completed would only log a warning, and the test would pass. Unlike the real Claude session it replaces, the stand-in does not make the forbidden call observable.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ThreadManagementService.ts",
+    "line": 752,
+    "title": "New disabled-provider preflight for metadata.update continuations is untested",
+    "body": "WorktreeMcpService.test.ts mocks ThreadManagementService.dispatch, so the new thread.metadata.update branch of assertDispatchTargetEnabled never runs. ThreadManagementService.test.ts has a preflight case for message.dispatch continuations (line 119) but no row for the new command. The PR now depends on this preflight to reject a handoff and roll back the worktree when the provider is disabled. That path, and the rollback after a continuation is rejected, has no test. The deleted test 'reports a continuation failure without failing the handoff' was not replaced. WorktreeMcpContinuationStatus still advertises the 'failed' variant, which can no longer be produced.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1748,
+    "title": "Completed handoff run can carry a fabricated 'failed:' provider turn id",
+    "body": "If the detach lands before the root provider turn is reported (routing.rootProviderTurnId === null), the settlement terminal uses failedProviderTurnId. That id is derived from nativeTurnId `failed:${attempt.id}` and was meant for failure terminals. The run is then written as completed, with a terminal and provider-turn reference tied to an id named 'failed:', which clients and any later recovery may treat as a failed turn.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

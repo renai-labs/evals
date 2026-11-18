@@ -1,0 +1,153 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Only a payload-size concern. SnapShotSource is capped (accessibleText 32k, accessibility 32k serialized, appIconDataUrl 100k) and OrchestrationMessageContext enforces `JSON.stringify(records).length <= COMPOSER_CONTEXT_MAX_SERIALIZED_CHARS` (16M). Nothing is functionally wrong, and the duplication is bounded, so this is not a defect."
+  },
+  {
+    "candidate": 1,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Pre-existing. The draft-local ID fallback (`(attachment.file ? attachmentContextRecord({ attachment, attachmentId: attachment.id }) : null)`) and the mobile import order (local draft lookup, then download from the source environment) were the same before this PR. Copying a snapshot chip from the composer before upload already failed the same way across devices. Using the clipboard PNG as a fallback would be an enhancement, not a regression."
+  },
+  {
+    "candidate": 2,
+    "verdict": "refuted",
+    "same_as": 1,
+    "reason": "Same limitation as candidate 1: the importer never uses the clipboard PNG when the source draft or environment is unavailable. This was true before the PR for any copied attachment chip."
+  },
+  {
+    "candidate": 3,
+    "verdict": "refuted",
+    "same_as": 1,
+    "reason": "Same limitation as candidate 1, seen from the web copy side. The fallback to draft-local IDs and the importers' lookup by ID are unchanged by this PR."
+  },
+  {
+    "candidate": 4,
+    "verdict": "confirmed",
+    "same_as": null,
+    "file": "apps/web/src/components/chat/ChatComposer.tsx",
+    "line": 1340,
+    "title": "Copied snapshot records now carry source, so pasting back into the same draft no longer de-duplicates",
+    "body": "buildContextClipboardFragment now emits `record.kind === \"image\" && attachment.type === \"image\" && attachment.source ? { ...record, source: attachment.source } : record`. On paste, useComposerContextImport compares that record with `uploadedContextRecordFromDraft(existing)`, which comes from attachmentContextRecord and has no `source`. isSameComposerContextPayload strips only label and contextId, so the two never match. The record is treated as a conflict: a new localId is minted, runAttachmentImport downloads the image again, and a duplicate snapshot attachment and chip appear. The only other skip is the file-identity shortcut (`existing.record.file === copiedComposerAttachmentFile(sourceEnvironmentId, record.attachmentId)`). It depends on the module-level `latestCopy`, which any later copy with attachments replaces. Trigger: copy an uploaded snapshot chip, copy another attachment chip, then paste the first snapshot from clipboard history into the same draft (or paste from another tab or session). Before this PR both sides lacked `source` and the paste was skipped.",
+    "reason": "The PR adds a field to only one side of the payload equality check that paste de-duplication relies on."
+  },
+  {
+    "candidate": 5,
+    "verdict": "confirmed",
+    "file": "apps/web/src/components/chat/ChatComposer.tsx",
+    "line": 1359,
+    "title": "Failed snapshot copy still replaces the copied-attachment cache",
+    "body": "copyComposerSnapshot calls `const fragment = buildContextClipboardFragment([contextId]);` (line 1359), which runs `if (fragment) rememberCopiedComposerAttachments(environmentId, copiedFiles);` (line 1352). That sets the single module-level `latestCopy` (copiedComposerAttachments.ts:11) before `await copySnapshot(...)`. If copySnapshot then throws, the clipboard keeps the previous composer copy, but the cache now holds only the snapshot's File. One certain trigger is a non-secure origin: copySnapshot throws at line 9 (`throw new Error(\"Snapshot copying requires a secure browser connection.\")`). A denied clipboard write or a readMediaPng fetch/decode failure also triggers it. Pasting the previous fragment, for example a chip for a draft image whose upload is pending, misses in `copiedComposerAttachmentFile` (useComposerContextImport.ts:169). The importer then asks the source environment for the local draft ID and fails with \"The original attachment is no longer available.\"",
+    "reason": "The cache is replaced before the clipboard write that can fail; the PR adds this new async path."
+  },
+  {
+    "candidate": 6,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Binding a draft attachment that has not finished uploading to its local ID, with the bytes kept only in this client's in-memory cache (`latestCopy`), is how composer context copy already worked, including the existing Tiptap chip copy. Cross-client resolution was never supported. Using the PNG on the clipboard as a fallback would be an improvement, not a defect the PR introduces."
+  },
+  {
+    "candidate": 7,
+    "verdict": "confirmed",
+    "file": "apps/web/src/components/chat/ChatComposer.tsx",
+    "line": 2792,
+    "title": "Pasting a copied snapshot into a focused web composer drops its snapshot metadata",
+    "body": "copySnapshot writes `\"image/png\": readMediaPng(src)` together with the context fragment, so on paste `clipboardData.files` contains the PNG. In onComposerPaste (attached as onPasteCapture), when `activeThreadId && files.length > 0 && shouldHandleComposerAttachmentPaste(...)` (true for any image file), it calls `void addComposerAttachments(files, ...)` and returns. This happens before `readPastedComposerContext` at line 2797 is reached. The Tiptap handlePaste also skips the paste: `if (!clipboardData || clipboardData.files.length > 0) return false;`. The snapshot is attached as a plain image without its source or accessibility data, which defeats the 'copy snapshots into another composer' feature.",
+    "reason": "The image-file paste path runs before the context fragment is read, and this PR's clipboard item always includes an image file."
+  },
+  {
+    "candidate": 8,
+    "verdict": "confirmed",
+    "same_as": 7,
+    "reason": "Same defect: image-file paste handling runs before the context fragment is imported."
+  },
+  {
+    "candidate": 9,
+    "verdict": "confirmed",
+    "same_as": 7,
+    "reason": "Same defect: image-file paste handling runs before the context fragment is imported."
+  },
+  {
+    "candidate": 10,
+    "verdict": "confirmed",
+    "file": "apps/web/src/components/chat/ChatComposer.tsx",
+    "line": 2786,
+    "title": "Pasting a copied snapshot into a web composer attaches a plain image and drops its snapshot metadata",
+    "body": "copySnapshot writes `\"image/png\": readMediaPng(src)` next to the context fragment, so in a browser the paste event's clipboardData.files holds an image file. ChatComposer.onComposerPaste is attached as `onPasteCapture`, so it runs first. Its check `files.length > 0 && shouldHandleComposerAttachmentPaste({ files, plainText })` is true for any image (that function returns true when `classification === \"image\"`). The handler then calls `addComposerAttachments(files, ...)`, which carries no `source`, and returns with preventDefault/stopPropagation. It never reaches `readPastedComposerContext`, so useComposerContextImport, which now copies `record.source`, is never called. The TipTap handlePaste also bails out with `if (!clipboardData || clipboardData.files.length > 0) return false;`, and the paste-to-focus path skips file pastes as well. Trigger: click Copy snapshot, then paste into a web composer. Result: a plain image attachment without app/window/accessibility metadata, which defeats the feature's goal.",
+    "reason": "The image-file branch takes priority over the context fragment on the web paste path."
+  },
+  {
+    "candidate": 11,
+    "verdict": "plausible",
+    "file": "apps/web/src/components/chat/copySnapshot.ts",
+    "line": 15,
+    "title": "Snapshot copy always includes text/html with the t3-context reference, which may beat the image in rich-text apps",
+    "body": "`formats` always contains `\"text/html\": encodeComposerContextClipboardHtml(text, fragment)`, a `<pre data-t3-context-fragment>` holding the `![name](t3-context:...)` reference, even when the custom format is accepted. Apps that prefer HTML over image/png would paste the text token instead of the image, unlike MediaActions' Copy image, which writes only image/png. Whether that happens depends on the target app's flavor preference. Pasting into Google Docs or Gmail would confirm it.",
+    "reason": "The mechanism is real; the result depends on third-party paste behavior."
+  },
+  {
+    "candidate": 12,
+    "verdict": "plausible",
+    "file": "apps/web/src/components/chat/copySnapshot.ts",
+    "line": 31,
+    "title": "Fallback clipboard write runs after an awaited rejection and may lack user activation in some browsers",
+    "body": "The fallback `await navigator.clipboard.write([new ClipboardItem(formats)])` runs only after the first write rejects asynchronously. Chromium and Firefox keep transient activation for about 5 s, so it likely works there. Safari, which rejects `web ` custom formats and enforces gesture-bound clipboard writes, may refuse the second write. Running copy snapshot in Safari would confirm it.",
+    "reason": "Depends on browser activation semantics that the code cannot show."
+  },
+  {
+    "candidate": 13,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "readMediaPng's message is lost either way: a rejected ClipboardItem promise makes write() reject with the browser's generic DOMException, as in the existing MediaActions copyImage (`new ClipboardItem({ \"image/png\": actionUrl().then(readMediaPng) })`). The retry changes nothing the user sees; this is hardening only."
+  },
+  {
+    "candidate": 14,
+    "verdict": "confirmed",
+    "file": "apps/web/src/components/chat/ExpandedImageDialog.tsx",
+    "line": 283,
+    "title": "Copied/disabled state of the viewer's Copy snapshot button carries over to the next image",
+    "body": "`{item.onCopySnapshot && (<div className=\"-my-1.5\"><SnapShotCopyButton onCopy={item.onCopySnapshot} /></div>)}` sits at the same tree position for every item and has no key per index or src, unlike ZoomableImage, which uses `key={`${index}:${item.src}`}`. SnapShotCopyButton keeps `const [copied, setCopied] = useState(false)` and resets it only after ANCHORED_COPY_TOAST_TIMEOUT_MS (1000 ms). Trigger: in a gallery with two snapshots, copy the first, then press Next within 1 s. The second snapshot's button shows a check mark and is `disabled={copied}` although it was never copied.",
+    "reason": "Per-item state survives navigation to a different item."
+  },
+  {
+    "candidate": 15,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "The viewer's items (including `src: image.src`) are captured when it opens, so the copy closure reuses exactly what the dialog shows. If the upload finishes meanwhile, copyComposerSnapshot falls back to `attachmentContextRecord({ attachment, attachmentId: attachment.id })` plus the remembered File, the same supported output as copying during an upload. No path was found that removes or re-signs the image while the viewer is open."
+  },
+  {
+    "candidate": 16,
+    "verdict": "confirmed",
+    "file": "apps/web/src/components/chat/TimelineUserMessageRow.tsx",
+    "line": 603,
+    "title": "Snapshot copy throws for sent snapshots that have no image context record",
+    "body": "The snapshot copy buttons are shown whenever `image.previewUrl && image.source?.kind === \"snap-shot\"`, but copySnapshot requires `resolvedContext.records.map(asKnownContextRecord).find((candidate) => candidate?.kind === \"image\" && candidate.attachmentId === id)` and throws `if (!image?.previewUrl || record?.kind !== \"image\") throw new Error(\"Snapshot is no longer available.\")`. resolveUserMessageContext only returns `message.context.records` or upgrades legacy text and never builds image records from attachments. Snapshots shipped in 299404a754 (2026-09-08), before image context records were added in 4fed6cfb35 (2026-09-12), so snapshots sent in that window have an attachment and source but no image record. Clicking Copy on such a visible snapshot shows 'Snapshot is no longer available.' Fix: build the image record from the attachment when no record matches.",
+    "reason": "The button is offered based on the attachment, but copying requires a context record that older messages don't have."
+  },
+  {
+    "candidate": 17,
+    "verdict": "confirmed",
+    "same_as": 16,
+    "reason": "Same missing-record lookup failure at line 603."
+  },
+  {
+    "candidate": 18,
+    "verdict": "confirmed",
+    "same_as": 16,
+    "reason": "Same missing-record lookup failure at line 603."
+  },
+  {
+    "candidate": 19,
+    "verdict": "confirmed",
+    "same_as": 16,
+    "reason": "Same missing-record lookup failure at line 603."
+  },
+  {
+    "candidate": 20,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Every source put into an image record is copied from an attachment's `source`, which is already validated by the same schema (chatAttachment.ts:154 `source: Schema.optional(SnapShotSource)`), so same-version clients always produce sources that decode. The only trigger is a future client with a different source shape. That is general version skew, which already applies to ChatImageAttachment itself, so making the field forward-compatible would be hardening, not a defect fix."
+  }
+]

@@ -1,0 +1,26 @@
+[
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 9933,
+    "title": "Abandoned text stream (retry / non-streaming fallback) stays running and is later published as a duplicate partial reply",
+    "body": "Trigger: Claude streams part of a root text block, then the request fails mid-stream and the CLI retries (api_retry followed by a new message_start), or falls back to a non-streaming request. No content_block_stop or block snapshot ever arrives for the first message id. The message_start branch only does `context.assistant.streamBlocks.clear()`. The buffered coalescer entry for `${oldId}:text:0` and its streamItems record are left in place. The 50 ms flush has already published that item as running/streaming. The retried reply arrives under a new message id, so either it streams as a new item `${newId}:text:0` or its snapshot finds no matching stream item and is emitted under its uuid. Wrong result: the stale item stays streaming:true until the turn ends. finalizeActiveTurn then calls assistantDeltas.flushTurn on a completed turn and publishes the leftover partial text as a completed assistant_message. The thread shows a truncated copy of the reply next to the full one. Nothing completes or discards an open text stream when a new message starts. Fix: at message_start, complete or retire every open text block in streamBlocks (for example, emit it interrupted or drop it) before clearing the map.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 10044,
+    "title": "Pairing snapshots with streamed text blocks by per-message count breaks when one side skips a block, so text lands on the wrong item and is duplicated",
+    "body": "The stream side numbers text blocks with nextBlockIndex, incremented on every content_block_start of type text, including empty or whitespace-only blocks. The snapshot side numbers them with snapshotBlockIndex, incremented once per text block in assistant snapshots. These counts only line up if every streamed text block gets exactly one per-block snapshot. If the CLI omits the snapshot for a block, for example an empty or whitespace-only text block before a tool_use, or if a snapshot carries several text blocks, every later snapshot is paired with the wrong stream item. Example: stream text:0 = \"\\n\\n\" (no snapshot) and text:1 = \"Answer\". The \"Answer\" snapshot maps to text:0. assistantDeltas.complete({finalText: \"Answer\"}) rewrites item text:0 to \"Answer\", while text:1 already published \"Answer\" through the stream. Two identical replies are shown. Pairing by stream order of completed blocks, or by content, would avoid the drift.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    "line": 4579,
+    "title": "Streamed Claude replies now use the text block's start time as createdAt instead of the completion time",
+    "body": "Before this change, a Claude reply was emitted once, with createdAt equal to the time the reply completed. The stream path now passes createdAt = item.startedAt, the time content_block_start arrived, on every update. ProjectionStore overwrites created_at on each message.updated. If a long reply streams while other messages are created in the same thread (a user steer or a subagent message), the reply's ordering by createdAt changes compared with main. This is low confidence because CodexAdapterV2 also uses the start time, so it may be intended.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

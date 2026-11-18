@@ -1,0 +1,146 @@
+[
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1381,
+    "title": "Retry cleanup when an open subagent changes after the read",
+    "body": "If a late queued update changes a still-running subagent between loadTrackedWork and writeIfSubagentUnchanged, the conditional write is refused. The result is ignored and the tracking maps are cleared, so the dead provider's subagent and its child work remain running indefinitely. ProviderSessionManager's analogous release cleanup rereads and retries conflicts; this path makes only one attempt.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1361,
+    "title": "Guard child records independently of their parent subagent",
+    "body": "The conditional write checks only the parent subagent payload, but its events also replace child-thread items and nodes read earlier. If a child item or node is settled or updated between the read and the write without changing the parent subagent row, the write succeeds and overwrites that newer result with a failed snapshot. This can happen independently of a Stop that changes the parent row.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1214,
+    "title": "Seed lost-tool tracking with inherited background work",
+    "body": "A new run loads open background items inherited from an earlier failed or interrupted run into activeBackgroundTurnItems, but openRootToolCalls starts empty. If the provider dies before emitting another update for an inherited command, the new cleanup never reads or ends that command, even though the current subscription is tracking it and the dead process can no longer finish it.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1342,
+    "title": "Terminalize child provider turns when the runtime dies",
+    "body": "For a native subagent that outlives its root, this cleanup reads and ends subagents, nodes and turn items but never reads or ends the child thread's running provider turns. A process death can therefore leave a child provider turn permanently running after its subagent and command have been marked failed. The existing release cleanup explicitly reads providerTurns and uses endRunlessRootTurns for this case, but that cleanup is not enabled for Codex.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.test.ts",
+    "line": 4064,
+    "title": "Do not store provider events before the mocked ingestion succeeds",
+    "body": "The mock stores every event before invoking the supplied ingestNormalized implementation. When that implementation fails, as in the new SQLITE_FULL test, the mock has nevertheless persisted the event, unlike the real transactional ingestion. Tests using this fixture can therefore exercise cleanup against rows that could not exist after the simulated write failure and miss bugs in the failed-ingestion path.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 2023,
+    "title": "Pi's terminal event hides the subsequent runtime failure",
+    "body": "When Pi exits during a running tool call, its adapter calls finalizeTurn and emits a failed turn.terminal before failing its event queue. shouldStopProviderEventIngestion immediately stops consuming on that failed terminal, so this runtimeLost branch never sees the queue failure and the open root tool call remains running. Pi's finalizeTurn closes streamed text items, not tool calls. The new test fails the stream without first emitting the terminal, so it does not exercise Pi's ordering.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1214,
+    "title": "Inherited background tool calls are not initialized for loss cleanup",
+    "body": "A new run can inherit an open command or dynamic tool from an earlier failed or interrupted run. The item is initialized in activeBackgroundTurnItems, but openRootToolCalls starts empty. If the provider dies before sending another update for that inherited item, loadTrackedWork excludes it and neither cleanup path ends it, even though this run is subscribed and tracking it as active background work.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1381,
+    "title": "The parent subagent guard does not protect independently settled child records",
+    "body": "After the stored work is read, a nested subagent can be stopped while its parent subagent remains unchanged. The parent's conditional write still succeeds and includes the nested subagent's node and turn item from the older child-thread snapshot, replacing their interrupted status and payload with failed values. Checking only the parent row does not protect child records that can change independently; the same issue applies to other independently updated child items.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.test.ts",
+    "line": 4047,
+    "title": "The stopped-row mock can hide removal of the settled-row filter",
+    "body": "The stopped case returns newly copied interrupted rows from settleStored without updating the mock's stored map. Consequently writeIfSubagentUnchanged rejects those rows by object identity even if the production code stops filtering settled rows. The test would still pass after removing the settled-subagent guard, whereas the real EventSink compares serialized payloads and would accept the unchanged interrupted row and overwrite it with failed.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1213,
+    "title": "Inherited background commands are not tracked for runtime-loss cleanup",
+    "body": "A new run can inherit an open background command from an earlier failed or interrupted run. Its ID initializes activeBackgroundTurnItems, but openRootToolCalls starts empty and only gains the ID if another nonterminal item update arrives. If the provider process dies before such an update, the command remains running even though this run was explicitly keeping its subscription alive for it.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1377,
+    "title": "A conditional-write conflict can permanently leave dead work running",
+    "body": "If another subscriber persists a progress update to an outlived subagent after loadTrackedWork reads it but before writeIfSubagentUnchanged executes, the conditional write is refused even if the subagent is still running. The result is ignored and the tracked work is cleared, so no later attempt ends it. The same applies to root tool calls. ProviderSessionManager's analogous cleanup rereads and retries conflicts for this reason.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1377,
+    "title": "Guarding the subagent does not guard its child records",
+    "body": "The conditional write compares only the subagent payload, but the same transaction overwrites its node, subagent item, and child-thread items using previously read snapshots. If a child item or node is independently completed or interrupted between the read and write without changing the parent subagent row, the comparison succeeds and replaces that newer terminal record with failed and potentially older content.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.test.ts",
+    "line": 4047,
+    "title": "The conditional-write mock rejects unchanged copied rows",
+    "body": "The mock compares rows by object identity, whereas the real EventSink compares encoded stored payloads. In the stopped test, settleStored creates new objects, so this mock would reject them even if the production cleanup incorrectly attempted to write settled rows. Consequently that test can pass without proving the stated filtering behavior, and the mock cannot model an independently decoded but unchanged database row.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1214,
+    "title": "Inherited running tool calls are not initially tracked for runtime-loss cleanup",
+    "body": "A new run can inherit an open command from an earlier failed, interrupted, or cancelled run. Its ID is seeded into activeBackgroundTurnItems, but openRootToolCalls starts empty and only gains it if another provider update arrives. If the process dies before such an update, cleanup omits the inherited command, leaving it running even though this run was tracking it.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1381,
+    "title": "A changed but still-open subagent is abandoned after a conditional-write conflict",
+    "body": "If a subagent row changes after loadTrackedWork reads it but remains open, writeIfSubagentUnchanged refuses the cleanup. The result is ignored and the tracked state is subsequently cleared, with no reread or retry, so the dead process's subagent and child work remain running. The existing release cleanup handles this kind of conflict by rereading and retrying.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1381,
+    "title": "Checking the subagent alone can overwrite newer child records",
+    "body": "The conditional write compares only the subagent payload, but its events also replace the stored node, subagent item, and child-thread items read earlier. If one of those records is settled or updated between the read and write without changing the parent subagent row, the condition still passes and replaces the newer record with the stale failed payload.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 2070,
+    "title": "A failed projection read permanently skips root tool cleanup",
+    "body": "If loadLostRootToolCalls encounters a transient projection-store failure after runtime loss, the catch substitutes an empty list and finalizes the run as failed. There is no subsequent cleanup attempt for those commands, so they remain running despite the known dead runtime.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.test.ts",
+    "line": 4047,
+    "title": "Conditional-write mock compares object identity instead of stored payload",
+    "body": "The mock accepts a write only when the expected row is the identical JavaScript object in its map, whereas the real EventSink compares encoded stored payloads. A projection read that returns an equivalent newly decoded object would be accepted in production but rejected by this mock; conversely, the mock does not exercise payload comparison or concurrent mutations as the real implementation does. This can conceal or falsely report conditional-write behavior.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

@@ -1,0 +1,26 @@
+[
+  {
+    "file": "apps/server/src/vcs/GitVcsDriver.ts",
+    "line": 1439,
+    "title": "Turn's own commits are erased from its diff when it switches away and back to them",
+    "body": "The replay treats every `checkout: moving from` reflog entry since the mark as a switch and gives each changed path the destination's version. When the turn itself commits and later checks that commit out again, the replay copies the turn's own committed content into the synthetic turn start. Trigger: the previous checkpoint is on main. The turn runs `git checkout -b feature`, edits README.md, commits, runs `git checkout main`, then `git checkout feature`. The replay applies feature->main and then main->feature, so the start tree equals the feature commit (the turn's work). landedOn is that same commit, so listAuthoredPaths gets startHead === endHead and returns null, and diffCheckpoints compares two identical trees. I confirmed this with a temporary test in CheckpointStore.test.ts: diffCheckpoints/listAuthoredPaths returned { patch: '', authored: null }. On main the README edit is reported. The same happens when the turn commits on A, checks out B (optionally commits there), and returns to A: every path its A commit touched that differs from B is hidden. A switch whose source or destination is a commit made after the mark is the turn's own work and should not be replayed.",
+    "sure": 4,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/vcs/GitVcsDriver.ts",
+    "line": 1475,
+    "title": "Changes discarded by stash/restore/reset before a plain checkout are hidden",
+    "body": "The replay assumes that the previous checkpoint tree equals the source commit on every path the switch changes ('A switch succeeds only where the files it replaces were unmodified'). That is false when the turn itself discards uncommitted changes first, without a forced checkout. Trigger: the previous checkpoint holds an uncommitted edit to p, and p differs between A and B. The turn runs `git stash` (or `git restore p`, or `git reset --hard`, which logs a reset entry that is not replayed), then a plain `git checkout B`. The start tree takes B's version of p, so the turn's diff hides that the edit was discarded. If p did not differ between branches, the discard would still be shown. The result is inconsistent and hides data loss caused by the turn. The trigger differs from the listed forced-checkout case: here the checkout itself is not forced.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/server/src/vcs/GitVcsDriver.ts",
+    "line": 1011,
+    "title": "New git operation label resolveTurnStart is missing from the metrics allowlist",
+    "body": "resolveTurnStart runs git with operation 'GitVcsDriver.checkpoints.resolveTurnStart'. VcsProcess.ts only records git metric operation labels that appear in the gitMetricOperations set, and this name is not in it. The extra `git log` that now runs on every diffCheckpoints and listAuthoredPaths call, including once per CheckpointDiffQuery path batch, is therefore not visible under its own label. That makes the extra cost the PR description mentions hard to monitor.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

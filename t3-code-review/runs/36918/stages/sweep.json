@@ -1,0 +1,66 @@
+[
+  {
+    "file": "packages/provider-pi/src/server/mcpExtensionSource.ts",
+    "line": 328,
+    "title": "Refused Pi resume completes the turn as successful instead of reporting resume unsupported",
+    "body": "The t3-resume command refuses by throwing (\"Pi has no stopped turn to resume.\" / \"Pi is still working.\"). In Pi 1.3.0, AgentSession._tryExecuteExtensionCommand catches any handler error, emits extension_error (extensionPath \"command:t3-resume\") and returns true, so the prompt RPC acks with disposition \"handled\". In the T3 Pi adapter the resume turn has promptMayBeCommandOnly=true and no agent activity, so the settle probe finalizes it as \"completed\". emitExtensionError only adds a failed error item; it does not set turn.failure. The adapter never raises ProviderResumeUnsupportedError (resumeTurn always sends the command), so the user's Resume becomes a completed run with only an error item. Because the stopped run is no longer the latest executed run, the orchestrator also refuses any later Resume of it. The same happens if sendMessage/_startRun fails, since the extension runtime reports that as an extension_error too.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/provider-pi/src/server/adapter.ts",
+    "line": 3120,
+    "title": "A resumed Pi turn has no user entry, so rollback/edit that discards it fails",
+    "body": "A resume turn sends only /t3-resume, which appends a custom_message entry, not a user message. At finalize, captureTurnTreeRefs finds no user entry (userEntryIds empty, entryCount>0), so nativeTurnRef stays undefined and the provider turn keeps its weak synthetic ref. Rolling back to the stopped turn (making the resumed turn the first discarded turn) gives piForkBoundary an 'uncaptured' boundary. piUncapturedForkEntry then searches the window for user entries, finds none because the resumed turn added none, and rollbackThread fails with 'Pi turn N has no captured session-tree entry and none was found in the session tree'. Users cannot roll back or edit past a resumed Pi turn.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/provider-pi/src/server/mcpExtensionSource.ts",
+    "line": 319,
+    "title": "Resuming a stopped Pi /compact (or other prompt-less turn) continues an older aborted turn",
+    "body": "The command accepts the latest assistant entry in the branch if it is aborted/error, without checking that it belongs to the run being resumed. Example: the user stops turn A (aborted reply recorded), does not resume, then runs /compact and stops it. Stop terminates Pi, so no compaction entry or assistant message is added. Resume of the stopped compact run (allowed: it is the latest interrupted run) finds A's aborted reply and starts a context-only run that continues A's old request, not the compaction the user stopped. This differs from the listed boundary case because the stopped turn has no user message at all.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/adapter.ts",
+    "line": 2564,
+    "title": "Native Cursor resume trusts the requested Stop, not the run's actual outcome",
+    "body": "finalizeTurn records interruptedPrompt whenever the T3 status is 'interrupted', and terminalStatus returns 'interrupted' whenever context.interrupted is set, even if run.wait() reports 'finished' (Stop raced completion). The run checkpointed, so Resume picks the 'native' branch and calls agent.resume(), sending Cursor's ResumeAction on a conversation whose turn completed. Cursor can then redo or continue work for a request that was already answered. The resume decision should use the run record's terminal status (CANCELLED vs FINISHED) as well as whether it checkpointed.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/provider-acp/src/server/adapter.ts",
+    "line": 9502,
+    "title": "Grok resume marker is set from the cancel request, not from how the stopped prompt actually ended",
+    "body": "nativeResumeSessionId is set right after runtime.cancel, before the prompt returns. If the Grok prompt then returns end_turn (cancel raced completion), the turn still finalizes as 'interrupted' because context.interrupted is true, and the marker stays set. The same applies when the Stop confirmation times out (ProviderAdapterInterruptTimeoutError) and the prompt later finishes normally. Resume then sends an empty prompt to a live session whose turn already completed, and Grok answers that empty prompt as a new turn instead of reporting unsupported. Recording the marker only when the prompt resolves with stopReason 'cancelled' would avoid this.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/provider-acp/src/server/adapter.ts",
+    "line": 9500,
+    "title": "Stopping a resumed Grok turn before it reaches a new tool call makes it non-resumable",
+    "body": "Eligibility uses context.tools.size > 0 on the current T3 turn context. After Resume, the resumed turn gets a fresh tools map. If the user stops it again before Grok emits a new tool_call, no marker is recorded, although the live Grok process still holds the original stopped turn that did reach a tool call (now with its own interruption framing). A second Resume returns ProviderResumeUnsupportedError. The marker should carry forward the native turn's eligibility, not only tool calls seen in the latest T3 attempt.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/provider-cursor/src/server/adapter.ts",
+    "line": 2554,
+    "title": "Ordinary Cursor sends now depend on a run-store read that can fail the user's message",
+    "body": "Whenever interruptedPrompt is set for the agent, startTurn now calls session.runCheckpointed(interrupted.runId) before any send, including non-resume messages and /compress. That opens or reads the SDK store (createAgentPlatform + getRun with a scoped requireAgent), and any failure maps to CursorAgentSdkRunnerError ('agent.run.get'), which fails startTurn. Before this change an ordinary message after a Stop needed no store access. A store hiccup or a scoped-agent lookup mismatch now blocks the user's next message instead of falling back to carrying the prompt forward.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "packages/provider-pi/src/server/adapter.test.ts",
+    "line": 2498,
+    "title": "Pi resume test fakes success and never exercises Pi's handling of a refused command",
+    "body": "The adapter test only checks that the prompt record is '/t3-resume' and then emits agent_start/agent_end itself. The extension test calls the handler directly and expects a rejected promise. No test covers how real Pi reports a refused command (extension_error plus a 'handled' ack). So the case where a refused resume completes the T3 turn successfully, without ProviderResumeUnsupportedError, goes unnoticed. The stand-in does not behave like Pi on the path the feature depends on.",
+    "sure": 2,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

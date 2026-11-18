@@ -1,0 +1,138 @@
+[
+  {
+    "file": "apps/server/src/cloud/ManagedEndpointRuntime.ts",
+    "line": 833,
+    "title": "A crash between spawning and recording still leaves an untracked connector",
+    "body": "If the server is hard-killed after cloudflared starts but before track finishes its process lookup and atomic write, the child survives on Linux or macOS without a ledger entry. The next server cannot discover or stop it and starts a second connector. The new record is necessarily written after spawn, and on macOS the intervening ps invocation makes this window especially visible.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/cloud/ManagedEndpointRuntime.ts",
+    "line": 849,
+    "title": "Interrupted activation can leave an owned connector without supervision",
+    "body": "If activation is interrupted while track is running, the uninterruptible block installs the connector in activeRef, but interruption can take effect before the observer, supervisor and registration/readiness watchers are forked. Unless another configuration change stops it, that connector remains running without output observation or automatic restart on exit. The new interruption test immediately calls applyConfig(null), so it does not exercise the resulting live state.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/cloud/RelayClientLedger.ts",
+    "line": 200,
+    "title": "PID reuse between identity check and signal can kill an unrelated process",
+    "body": "After compare confirms the recorded client, that process can exit and its PID can be reused before process.kill runs. The signal then targets the replacement without checking its identity. The same race exists between the last poll following SIGTERM and the subsequent SIGKILL; the existing recycled-PID test only replaces the identity before the initial check.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/cloud/RelayClientLedger.ts",
+    "line": 86,
+    "title": "Linux process identity can repeat after a reboot",
+    "body": "Linux startTime is measured in clock ticks since boot, but the ledger persists across boots and does not record a boot identifier. If a stale entry survives a reboot and another process obtains the same PID, start tick and command line, compare treats it as the original connector and can terminate it when the old owner is absent. The PID-reuse test changes the recorded start time and does not cover identities repeating across boots.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/cloud/ManagedEndpointRuntime.ts",
+    "line": 831,
+    "title": "Interrupted activation can leave a running connector without supervision",
+    "body": "If activation is interrupted while track is running, the uninterruptible section installs the connector in activeRef, but the pending interruption can prevent the subsequent observer, supervisor, registration, and readiness fibers from starting. A later applyConfig with the same configuration sees the child running and returns without starting those fibers. The tunnel can therefore remain unmonitored and will not be restarted if it exits. The new interruption test immediately disables the connector, so it does not exercise this state.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/cloud/ManagedEndpointRuntime.ts",
+    "line": 833,
+    "title": "A crash between spawning and recording still leaves an unrecoverable connector",
+    "body": "A hard kill after cloudflared starts but before track finishes writing its entry leaves the child running with no ledger record. On restart, the reaper cannot discover it and a replacement starts alongside it. This includes the process-observation and atomic-write work performed by track; uninterruptibility protects against Effect interruption, not server crashes.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/cloud/RelayClientLedger.ts",
+    "line": 214,
+    "title": "An owner that dies after the startup scan is never reconsidered",
+    "body": "If another server using the same state directory starts while the recorded owner is still alive, the reaper skips its entry. If that owner subsequently crashes, the new server never runs the reaper again, so the old connector remains alive indefinitely alongside any replacement connector. The live-owner guard prevents killing a valid connector, but there is no later cleanup path for this transition.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/cloud/RelayClientLedger.ts",
+    "line": 200,
+    "title": "PID reuse between identity comparison and signal can kill another process",
+    "body": "The identity check and process.kill are separate operations. If the recorded connector exits after compare returns same and the OS reuses its PID before the signal, the signal is sent to the new process without checking its identity. This can also happen between the last poll and the SIGKILL escalation. The existing recycled-PID test only covers reuse before comparison.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/cloud/ManagedEndpointRuntime.ts",
+    "line": 762,
+    "title": "Forgetting the entry does not depend on the child actually stopping",
+    "body": "The ledger finalizer removes the entry after the spawner finalizer runs, even if that finalizer could not signal the child. The Node spawner ignores termination errors, so, for example, a connector that has changed credentials and rejects the signal can remain running while its record is deleted. A later server restart then has no record from which to retry cleanup.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/cloud/RelayClientLedger.ts",
+    "line": 160,
+    "title": "Linux can record the env trampoline instead of cloudflared",
+    "body": "On Linux with GNU env, the production NonBlockingSpawner first starts /usr/bin/env, which subsequently execs cloudflared with the same PID. track() can read /proc before that exec and record env's command line. After a server crash, compare() sees cloudflared's different command line, treats the client as gone, and deletes the record without stopping the still-running connector. The ledger tests spawn sleep directly and do not exercise the production trampoline.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/cloud/ManagedEndpointRuntime.ts",
+    "line": 796,
+    "title": "A crash after the started log can precede ledger creation",
+    "body": "The server logs that the relay client has started before track() identifies it and atomically writes its ledger entry. If the server is killed in that interval, the child survives but there is no record for the next server to reap. This includes the PR's suggested reproduction trigger, which waits for the started log before killing the server; on macOS the subsequent process lookup itself can take time.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/cloud/RelayClientLedger.ts",
+    "line": 200,
+    "title": "Process identity can change between comparison and signal",
+    "body": "If the recorded connector exits after compare() returns same but before signal() runs, its PID can be recycled and the signal sent to an unrelated process. The same race exists before SIGKILL after the polling loop. Comparing PID, start time and command before signaling does not make the later PID-based kill atomic, contrary to the guarantee in the comment.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/cloud/ManagedEndpointRuntime.ts",
+    "line": 833,
+    "title": "A crash between spawning and recording still leaves an untracked connector",
+    "body": "If the server is killed after cloudflared starts but before track finishes writing its entry, the child survives on Linux or macOS with no ledger record. The next startup cannot discover it and starts another connector. The uninterruptible block protects against Effect interruption, not a process crash; the existing started log is emitted before this block.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/cloud/RelayClientLedger.ts",
+    "line": 245,
+    "title": "A partially failed reap is never retried during the server lifetime",
+    "body": "If an orphan cannot be inspected temporarily, cannot be signalled, or remains alive after the bounded waits, reapEntry leaves its record but layer construction still succeeds. The runtime can then start a replacement alongside the orphan, and no further reap is attempted until another server restart. For example, a transient ps timeout on macOS produces an unknown identity and leaves the old connector running.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/cloud/RelayClientLedger.ts",
+    "line": 200,
+    "title": "A recycled PID can be signalled after the identity check",
+    "body": "The identity check and process.kill are separate operations. If the recorded process exits and its PID is reused between them, SIGTERM is delivered to the new process without checking its identity. The same race exists before SIGKILL after the polling loop. This contradicts the stated guarantee that recycled PIDs are never touched.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/cloud/RelayClientLedger.ts",
+    "line": 177,
+    "title": "An old connector's finalizer can delete a newer connector's record",
+    "body": "Ledger files are keyed only by PID and the returned finalizer removes the path without verifying its contents. If an old connector exits, its PID is reused by a connector tracked by another server sharing the home, and the old scope closes afterwards, its finalizer deletes the new connector's record. A later crash of the new server then leaves that connector untracked. The supervisor's restart backoff provides a window between exit and scope closure.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/cloud/RelayClientLedger.ts",
+    "line": 217,
+    "title": "Reaping a stale entry can remove a concurrently replaced entry",
+    "body": "A reaper reads an entry, performs asynchronous process checks, and then removes the PID-named path without checking that it still contains the entry it read. If that PID is reused and another server writes its new connector's entry during those checks, the reaper deletes the new record. That connector will not be recovered after its owner crashes.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]

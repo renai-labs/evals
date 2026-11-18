@@ -1,0 +1,101 @@
+[
+  {
+    "candidate": 0,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Complaint is about test oracle strictness/coverage (test harness convention); the oracle is not a stand-in replacing production code, and no code defect is named."
+  },
+  {
+    "candidate": 1,
+    "verdict": "confirmed",
+    "same_as": null,
+    "file": "apps/server/src/terminal/Manager.ts",
+    "line": 1055,
+    "title": "Server keeps the cut sequence's parser state but attaching clients start in ground, so the sequence's live tail is printed",
+    "body": "Trigger: a DCS/OSC/APC longer than historyByteLimit (or cut by the line limit) that is still unterminated. trim() drops the retained body via `while (this.sequenceState !== TERMINAL_SEQUENCE_GROUND && this.start < this.chunks.length) { ... this.trimChunk(dropped.length, ...) }`, leaving the non-ground state only in the private `sequenceState`. A client attaching now gets `history: session.history.value()` (empty, carrying no state), and resetOutput sets `sequenceState: TERMINAL_SEQUENCE_GROUND`. Subsequent raw PTY output `SECRET\\x07OK` is then appended and printed as `SECRET` + BEL handling + `OK`, while a terminal that saw the whole stream treats SECRET as sequence payload. The client-side cursor sequenceState added by this PR exists for exactly this case, but the server's state never reaches it.",
+    "reason": "Server-side open-sequence state is computed but not carried into snapshots."
+  },
+  {
+    "candidate": 2,
+    "verdict": "confirmed",
+    "same_as": null,
+    "file": "apps/server/src/terminal/Manager.ts",
+    "line": 2108,
+    "title": "Restored history still replays half a control sequence when readHistoryTail cuts the persisted file",
+    "body": "persistenceUpdate appends raw output while `previous.fileBytes + Buffer.byteLength(data) <= this.maxBytes * 2`, so the file can hold up to twice the limit. readHistoryTail then seeks to `const offset = info.size > limit ? info.size - limit : 0n;` and returns those bytes, and `new BoundedTerminalHistory(historyLineLimit, raw, historyByteLimit)` starts that text in TERMINAL_SEQUENCE_GROUND. If the cut lands inside a sequence, for example a 16-byte limit with `ESC]0;aaaa BEL` followed by `12345678`, restored history is `]0;aaaa\\x0712345678`, while the in-memory history before the restart was `12345678`. The fragment is replayed as visible text and is also written back during compaction. This is the problem the PR sets out to fix, left unhandled on the restart path.",
+    "reason": "File-tail cut discards the introducer before the tracker sees it, so restart replays the fragment."
+  },
+  {
+    "candidate": 3,
+    "verdict": "confirmed",
+    "same_as": 2,
+    "reason": "Same file-tail cut in readHistoryTail, shown with a 7 MiB OSC and 2 MiB of output; same fix."
+  },
+  {
+    "candidate": 4,
+    "verdict": "confirmed",
+    "same_as": null,
+    "file": "packages/client-runtime/src/state/terminalOutput.ts",
+    "line": 267,
+    "title": "resetOutput records ground state after trimming a snapshot that ends inside a sequence",
+    "body": "Snapshot `ESC]0;abcdef` with maxBufferBytes 4: retainedTerminalHistory keeps `cdef`, computes OSC state from the cut prefix, and terminalSequenceEnd never reaches ground, so it returns ``. resetOutput then sets `sequenceState: TERMINAL_SEQUENCE_GROUND,` even though the first retained position is inside the OSC. A later output event `HIDDEN\\x07OK` goes through appendOutput with ground state, and readTerminalOutputUpdate returns an append (or reset) containing `HIDDEN\\x07OK` instead of `OK`, so HIDDEN is printed. This contradicts the field's documented meaning (`The terminal parser's state at the first retained code unit`).",
+    "reason": "Snapshot trim's open-sequence state is discarded and replaced with ground."
+  },
+  {
+    "candidate": 5,
+    "verdict": "confirmed",
+    "file": "packages/client-runtime/src/state/terminalOutput.ts",
+    "line": 267,
+    "title": "Snapshot reset records ground state even when the retained history was cut inside an unfinished control sequence",
+    "body": "Trigger: resetOutput(state, \"\\u001b]0;\" + \"h\".repeat(20), 10). retainedTerminalHistory cuts inside the OSC, and terminalSequenceEnd reaches the end without leaving OSC, so it returns \"\". resetOutput then records `sequenceState: TERMINAL_SEQUENCE_GROUND,` (line 267). The next appendOutput(\"HIDDEN\\u0007OK\") is read from ground, so readTerminalOutputUpdate returns an append of \"HIDDEN\\u0007OK\" and terminalOutputText also contains HIDDEN. The server's BoundedTerminalHistory keeps its OSC state in the same case and drops \"HIDDEN\\u0007\", so client and server disagree. The PR's new state field claims to describe the parser state at the first retained unit, but it is wrong on this path. Fix: compute the state after the cut (e.g. terminalSequenceStateAfter over the dropped prefix plus the retained text) and carry it, or have the snapshot convey it.",
+    "reason": "resetOutput sets the new sequenceState to ground even though the trimmed text ends inside an open sequence"
+  },
+  {
+    "candidate": 6,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Only about how strict the test's assertions are (a test-harness convention). readers[0] is still checked with toBe(history) and terminalOutputText with toBe(\"OK\")."
+  },
+  {
+    "candidate": 7,
+    "verdict": "plausible",
+    "file": "packages/contracts/src/terminal.ts",
+    "line": 12,
+    "title": "Sequence tracker mirrors the pinned libghostty-vt parser, but iOS uses GhosttyKit from a different fork revision",
+    "body": "The tracker copies libghostty-vt's byte-by-byte UTF-8/C1 handling outside ground and OSC (native/libghostty-vt/VERSION = 9f62873b). The iOS view uses GhosttyKit.xcframework built from Yash-Singh1/ghostty at cf8edc23 (apps/mobile/modules/t3-terminal/README.md). If that revision's Parser/Stream treats non-ASCII bytes inside DCS/SOS/PM/APC differently, a replay after a cut on iOS would show payload text or hide visible text. To confirm: diff src/terminal/Parser.zig and stream.zig between the two revisions.",
+    "reason": "Depends on an external parser revision that can't be checked from this repo"
+  },
+  {
+    "candidate": 8,
+    "verdict": "confirmed",
+    "file": "packages/contracts/src/terminal.ts",
+    "line": 91,
+    "title": "terminalSequenceEnd also drops the next complete sequence when the cut sequence is ended by ESC",
+    "body": "nextTerminalSequenceState returns SEQUENCE_ESCAPE for ESC from any state (`if (unit === 0x1b) return SEQUENCE_ESCAPE;`), and terminalSequenceEnd loops `while (state !== TERMINAL_SEQUENCE_GROUND && index < text.length)`. So after a cut inside an OSC, the scan continues through the ESC that ends it and on through the whole following sequence. retainedTerminalHistory(\"prefix\\u001b]0;title\\u001b[31mRED\", 14) cuts at ';' in OSC state, scans ';title', then ESC, '[31', 'm' back to ground, and returns \"RED\". The SGR is dropped, but a real terminal (and the pre-PR replay) applies it. The same happens to alt-screen switches, hyperlinks and cursor saves after a cut DCS/APC/OSC, on both the server (BoundedTerminalHistory.trim) and the client (reset, terminalOutputText, cursor skip). Fix: stop at the ESC index instead of scanning through the sequence it starts.",
+    "reason": "ESC resyncs the parser, but the scan treats it as continuing the cut sequence and drops a valid later sequence"
+  },
+  {
+    "candidate": 9,
+    "verdict": "confirmed",
+    "same_as": 5,
+    "reason": "Same defect: a trimmed snapshot loses the open-sequence state, so the sequence's continuation in later live output (forwarded unchanged by attachOutputStream, read from ground after resetOutput) is shown as text."
+  },
+  {
+    "candidate": 10,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Pre-existing, and the PR makes it better. When a cut falls inside a still-open sequence, the snapshot is now empty, and live events are forwarded unchanged (`: event` in Manager.ts:3374-3377) to a client whose resetOutput sets `sequenceState: TERMINAL_SEQUENCE_GROUND`. On main the snapshot also carried the cut payload tail as text and the live remainder printed the same way. The PR removes the tail and does not make the live continuation worse; carrying parser state across the snapshot/live boundary is a further improvement outside this fix."
+  },
+  {
+    "candidate": 11,
+    "verdict": "refuted",
+    "same_as": 10,
+    "reason": "Same defect as 10: an unfinished sequence spanning the snapshot/live-output boundary. It is pre-existing, and the PR does not make it worse."
+  },
+  {
+    "candidate": 12,
+    "verdict": "refuted",
+    "same_as": null,
+    "reason": "Pre-existing and untouched by the PR: auth.ts is not in the diff, and `transcript = (transcript + data).slice(-16_384)` plus `data.slice(-16_384)` are unchanged from main. The new helpers were simply not applied there."
+  }
+]

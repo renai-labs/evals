@@ -1,0 +1,65 @@
+[
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 54,
+    "title": "An unrecognized successful GetTeams reply is treated as an empty team list",
+    "body": "`decodeTeams` makes `teams` optional (`teams: Schema.optionalKey(Schema.Array(...))`) and ignores unknown fields. `membershipRequest` only rejects bodies that contain `error`, `message` or `code`. So a 2xx GetTeams reply such as `{\"detail\":\"...\"}` or `{}` decodes to `teamIds = []` (`[...new Set((teams.teams ?? []).map(...))]`). The read then succeeds with personal history only. `mergeCursorFetch` marks the cache as covering the whole retention window, so later refreshes only re-fetch the 1h overlap and the missing team history never comes back. The history-page parser rejects the same body (`!Array.isArray(events)`), but team lookup accepts it. Fix: require the `teams` key, or otherwise reject an unrecognized GetTeams body.",
+    "sources": [
+      0
+    ]
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 72,
+    "title": "Team history is limited to the current user only by the request's userId filter",
+    "body": "Team scopes send `...(teamId === undefined ? {} : { teamId, userId })` in the GetFilteredUsageEvents body. That request filter is the only thing restricting team history to the current user. The returned `usageEventsDisplay` events are never checked against the user, and they are added to the account totals with `records: results.flatMap((result) => result.records)`. If Cursor ignores `userId`, for example for team admins, every team member's usage is counted as this account's. The test mock returns the same data whatever the userId, so the tests cannot catch this.",
+    "sources": [
+      1
+    ]
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 137,
+    "title": "A rejected token during team/user lookup returns the generic error instead of 'Sign in to Cursor again'",
+    "body": "When no session is cached, `readSession` exchanges a fresh token and calls GetTeams and GetMe before any history request. If Cursor rejects that token with 401 or 403, `if (response.status < 200 || response.status >= 300) return yield* invalid(\"Account membership request failed\");` fails. The outer `Effect.orElseSucceed` then returns 'Cursor account usage could not be read.' Before this PR, the same token reached GetFilteredUsageEvents, and its 401/403 branch returned the actionable 'Sign in to Cursor again to read account usage.' (an existing test still asserts that message). Now that branch is only reachable with an already-cached session.",
+    "sources": [
+      2
+    ]
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 151,
+    "title": "The saved account cache ignores which teams were read, so a newly visible team is only read for the incremental range",
+    "body": "The persisted CursorAccountCache stores only sinceMs/untilMs/records, not the set of team scopes it covered. After the first scan, `cursorFetchRange` asks only for `{ sinceMs: cache.untilMs - REFETCH_OVERLAP_MS, untilMs: nowMs }`. A team that newly appears in `const teamIds = [...new Set((teams.teams ?? []).map((team) => team.id))];` is therefore read only from that point on. `mergeCursorFetch` still marks the cache as covering the whole retention window. This loses own-user team usage older than `untilMs - 1h`. That can happen when GetTeams briefly leaves a team out, or when usage is counted under a team before the team shows in GetTeams. Fix: record the team set in the cache and do a full-window read for any team not yet covered.",
+    "sources": [
+      3
+    ]
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 226,
+    "title": "A team-scope 403 is reported as a sign-in failure and clears the cached session",
+    "body": "`if (response.status === 401 || response.status === 403) { yield* Cache.invalidate(sessions, credentialSource.apiKey); return { ..., error: \"Sign in to Cursor again to read account usage.\" } }` runs for every scope, including team reads. If Cursor returns 403 because a valid user may not view usage for a team, the user is told to sign in again, which cannot fix it. Every refresh then repeats the token exchange and team/user lookup and fails the same way, so Cursor account usage stays unavailable. Dropping personal totals when a team read fails is intended. The defect is the misleading sign-in error and the session invalidation for team-scope permission denials.",
+    "sources": [
+      4
+    ]
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 269,
+    "title": "The 10s per-page timeout also counts time spent waiting for the shared page slots",
+    "body": "`readPage` is built as `Effect.fn(...)(body, pageSlots.withPermit, Effect.timeoutOrElse({ duration: Duration.seconds(10), ... }))`, so the timeout covers waiting for a permit as well as the request. `const pageSlots = yield* Semaphore.make(6);` is shared by the personal and team scopes, which run with `{ concurrency: 2 }`, and each scope forks up to six pages ahead. With two large scopes and slow pages (about 6s each), queued pages time out with 'Account usage request timed out' even though each request alone finishes within 10s. The whole read then fails. Fix: apply `timeoutOrElse` inside `withPermit`.",
+    "sources": [
+      5
+    ]
+  },
+  {
+    "file": "packages/provider-cursor/src/server/accountUsage.ts",
+    "line": 423,
+    "title": "One 60s deadline now covers the personal read plus every team read",
+    "body": "`Effect.timeoutOrElse({ duration: Duration.seconds(60), orElse: () => invalid(\"Account usage read timed out\") })` used to cover one personal scan. It now also covers the GetTeams/GetMe lookup and `Effect.forEach([undefined, ...teamIds], (teamId) => readScope(teamId).pipe(Effect.scoped), { concurrency: 2 })`, and all scopes share one 6-slot semaphore. Each team adds at least one more round trip within the same budget. With enough teams, or slow enough team replies, the total passes 60s. `Effect.orElseSucceed` then discards every scope's records with the generic error on every refresh, even though each request finishes within its own 10s timeout.",
+    "sources": [
+      6
+    ]
+  }
+]

@@ -1,0 +1,50 @@
+[
+  {
+    "file": "apps/mobile/src/lib/threadActivity.ts",
+    "line": 1838,
+    "title": "Incremental restart at a later runless user message duplicates the live run-fold row (duplicate key run-fold:<runId>)",
+    "body": "deriveThreadFeedPresentation can restart from a cached previous build: rows up to a restart (a user message) are reused via previous.rows.slice(0, rowsLength). The props.feed passed in by use-thread-composer-state includes acknowledged pending messages (runId null) appended after the projected feed, and those entries are recreated with `{...entry, acknowledged: true}` on every recompute, so firstChangedIndex lands on them and presentationRestart restarts there (no entry after it belongs to an earlier run, so the restart is allowed). The reused prefix already contains the live fold placed under the active run's prompt. In the new pass, sourceFeed only starts at the ack message, so liveFoldReady is true, no entry of the active run is visited, and the fallback `if (liveFold !== null && !liveFoldPlaced) result.push(liveFold)` appends the live row again. Result: two rows with id `run-fold:<runId>` (duplicate list keys in LegendList) and a second 'Working for' timer after the follow-up message. Reproduced with a probe test: feed [prompt-1, …, prompt-2, reasoning-2, answer-2, ack-1(runId null)] with run-2 running, calling deriveThreadFeedPresentation twice with the same cache gave [..., 'prompt-2', 'run-fold:run-2', work-toggle, 'answer-2', 'ack-1', 'run-fold:run-2', 'live-activity-row'].",
+    "sure": 4,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/mobile/src/lib/threadActivity.ts",
+    "line": 1838,
+    "title": "Live timer placed below an acknowledged follow-up message before the run's first output, then jumps up",
+    "body": "When the active run's prompt is already projected but the run has no non-user entry yet, and the user has sent a follow-up that is acknowledged but not yet projected (it is in props.feed with runId null), the loop never places the live fold. The end fallback then appends it after the follow-up message. Probe result: ['prompt-1', 'run-fold:run-1', 'answer-1', 'prompt-2', 'ack-1', 'run-fold:run-2', 'live-activity-row']. As soon as the run's first output arrives, the row moves above the follow-up under prompt-2, so the feed shifts mid-turn. This is a different trigger from the optimistic-prompt reports: here the run's own prompt is present and a later follow-up is not.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/mobile/src/features/threads/ThreadDetailScreen.tsx",
+    "line": 878,
+    "title": "Mid-turn statuses (compacting, Stopping…, child-input, background) now add and remove the pill row during a turn",
+    "body": "Before, the 'working' status held the floating row for the whole turn. Compacting, stop, child-input and background either replaced the working label inside the same reserved row or were outranked by it. With 'working' gone, showFloatingStatus is false for most of a turn, so an auto-compaction, a user tapping Stop, a subagent question or background work appearing in the middle of the turn now adds FLOATING_WORKING_CONTROL_COVERAGE to the bottom padding and removes it again. That is the ~50pt composer-area shift the PR set out to remove, now happening mid-turn where it did not before.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/mobile/src/features/threads/ThreadDetailScreen.tsx",
+    "line": 878,
+    "title": "New-thread 'Starting…' pill row now collapses when the run starts",
+    "body": "For a plain new thread (creationState.kind === 'preparing' without a worktree), floatingStatus is {kind: 'preparing'}, so the pill row is reserved. Before, the 'working' status took over the same row once the run began, so the row was released only once, at the end of the turn. Now, as soon as creation finishes and the run starts, floatingStatus becomes null and the bottom inset shrinks by FLOATING_WORKING_CONTROL_COVERAGE. The removed acknowledged/queued-message reservation no longer covers this. Every new thread therefore gets an extra shift at turn start.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/mobile/src/lib/threadActivity.ts",
+    "line": 1732,
+    "title": "Stopped or failed turns lose the live row at settlement because no settled fold exists for them",
+    "body": "deriveThreadFeedRunFolds skips runs in interruptedRunIds (any run_interrupt_result item) and failedRunIds. So when the user stops a running turn, or the turn fails, the live 'Working for …' row is shown during the run and then disappears when the run settles, and the rows below move up. The PR describes only the bare-answer case as losing the row. Stopped and failed turns with plenty of folded work also lose it, which contradicts the claim that the live row's label changes in place at the end of the turn.",
+    "sure": 3,
+    "from": "claude-opus-5-5-high/sweep"
+  },
+  {
+    "file": "apps/mobile/src/lib/threadActivity.ts",
+    "line": 1978,
+    "title": "Module-level cachedLiveRunFoldRow is shared across all mounted feeds",
+    "body": "liveRunFoldRow keeps one cached object for the whole module. With two thread feeds mounted at once (for example split panes, or a retained route plus the visible one), each with a working run, every presentation pass replaces the other feed's cached row. Each recompute then returns a new run-fold object, which defeats row identity memoization and makes that row re-render on every pass instead of only when runId or startedAt changes.",
+    "sure": 1,
+    "from": "claude-opus-5-5-high/sweep"
+  }
+]

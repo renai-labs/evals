@@ -1,0 +1,130 @@
+[
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 774,
+    "title": "Preserve the calling follow-up task on the continuation",
+    "body": "When a delegated child is executing a follow-up task and calls handoff, the synthesized message has neither senderThreadId nor a continuation-of-run ID. dispatchMessage therefore does not copy the active run's delegatedTaskId. delegatedTaskRuns only includes tagged runs and certain delegated-completion wakes, so the queued handoff continuation does not keep that follow-up task open: its calling run can complete and report a result to the parent before the continuation finishes. recordSubagentFollowup can instead create a separate task because the original task already has a result.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ProviderSessionManager.ts",
+    "line": 1280,
+    "title": "Do not settle the handoff before the old session is closed",
+    "body": "failSubscribers publishes the detach failure before closeScopeWithin closes the provider session. The consumer can process that failure immediately, mark the calling run completed, capture its checkpoint, and start the queued continuation while the old Claude or Pi process is still alive. A slow or wedged session finalizer makes this window particularly visible: the two processes can work concurrently and the checkpoint can precede the old process's final writes. The new settlement path assumes the process is already gone, but this ordering does not guarantee it.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1760,
+    "title": "Retry a failed handoff settlement instead of converting it to provider failure",
+    "body": "If the completed handoff's terminal write encounters a transient storage failure, this catch logs it and falls through to the generic ingestion-failure path. That path retries a failed terminal write, so once storage recovers the run is recorded as a provider failure and its continuation can remain held, even though the detach was an intentional handoff. The preexisting failure finalization has a retry loop, but the new successful settlement attempt is tried only once.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 14749,
+    "title": "Apply message intake's native-subagent guard to embedded continuations",
+    "body": "A client can send thread.metadata.update with a continuation targeting a provider-native subagent thread. This branch invokes dispatchMessage directly and bypasses the isProviderNativeSubagentThread rejection in the ordinary message.dispatch branch. It can consequently create a run targeting a provider-owned conversation that the normal command explicitly treats as read-only.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 14746,
+    "title": "Reject a handoff continuation if archive wins the recheck race",
+    "body": "If the thread is archived after WorktreeMcpService's recheck but before this command acquires the thread lock, thread.metadata.update accepts the archived thread and dispatchMessage does not generally reject archived threads. The command can therefore bind the new worktree and queue or start a continuation on an archived thread instead of failing and rolling back. The old sendToThread path explicitly checked archivedAt; the new combined path needs that check under the command lock.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/mcp/WorktreeMcpService.test.ts",
+    "line": 133,
+    "title": "Return a real queued-run event from the dispatch fixture",
+    "body": "The successful dispatch stub returns no stored events even when the command contains a continuation, while a real successful combined dispatch emits a run.created event. The new test nevertheless expects delivery queued because the service treats absence of a non-queued run as queued. Thus the test passes even if no continuation was recorded at all, and it cannot validate that delivery is derived from the command's actual events.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/lines"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1735,
+    "title": "Settle the handoff only after the exclusive session has closed",
+    "body": "ProviderSessionManager notifies subscribers of detachment before calling closeScopeWithin, and subscription cleanup explicitly does not wait for release cleanup. If session teardown is slow or stalls, this branch can therefore complete the calling run and start its continuation while the old provider process is still running. The old process can continue modifying the original checkout after the checkpoint or after a delegated result is reported. The comment's assumption that the process is already gone is not guaranteed by the release ordering.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 14747,
+    "title": "Reject continuations if the thread was archived before the binding commits",
+    "body": "If a user archives the thread after WorktreeMcpService's recheck but before this command acquires the thread lock, dispatchThreadMutation permits the metadata update on the archived thread and dispatchMessage has no general archived-thread guard. The binding and continuation can consequently commit for an archived thread instead of failing and rolling back the worktree. The old sendToThread path explicitly rejected an archived target; the new combined command needs that check under the dispatch lock.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/ThreadManagementService.ts",
+    "line": 760,
+    "title": "Check the provider actually selected for the queued continuation",
+    "body": "When another queued message has an explicit different provider selection, dispatchMessage chooses queueTailModelSelection for this continuation, not necessarily projection.thread.modelSelection. If the current provider is enabled but that queued provider has since been disabled, this preflight passes, the worktree binding commits, and the continuation is queued against the disabled provider instead of rejecting the handoff and rolling back. The converse can reject a continuation whose actual queued provider is enabled.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/removed"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1735,
+    "title": "Do not settle the handoff before the exclusive session has closed",
+    "body": "For an exclusive provider whose shutdown is slow or stalls, the detach failure reaches this handler before the provider process is gone. ProviderSessionManager.releaseEntry calls failSubscribers before closeScopeWithin, and subscriber cleanup is detached. This branch can therefore mark the run completed, checkpoint it, and release the queued continuation while the old provider is still executing in the original checkout. The checkpoint can miss subsequent writes, and the old and new turns can overlap. The integration adapter does not exercise a delayed session close.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 775,
+    "title": "Keep a handoff continuation attached to its follow-up delegated task",
+    "body": "If an app-owned child has already completed its original task and is running a later delegated follow-up when it calls handoff, the synthesized message has neither senderThreadId nor restartContinuationOfRunId. Consequently dispatchMessage does not copy the active run's delegatedTaskId, and recordSubagentFollowup can create a separate task for the continuation. finalizeAppOwnedSubagentTask evaluates a follow-up using only runs belonging to that task, so it can publish the calling run's result to the parent before the continuation finishes, despite the continuation being queued in the same commit. The general queued-run guard protects the original task, not this later follow-up task.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 776,
+    "title": "Do not stamp client-supplied continuations as MCP agent messages",
+    "body": "The continuation field is part of the public thread.metadata.update command, so a WebSocket client can supply it without performing a worktree handoff. Unlike message.dispatch, metadata updates pass through withCreationProvenance unchanged; this helper then stamps the resulting message as createdBy agent and creationSource mcp. A client-originated message is therefore persisted and processed as an agent MCP follow-up, including the subagent follow-up path, rather than retaining its actual user provenance.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/callers"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 14749,
+    "title": "Apply the native-subagent message guard to continuations",
+    "body": "A client can submit thread.metadata.update with a continuation against a provider-native subagent thread. This path calls dispatchMessage directly, bypassing the isProviderNativeSubagentThread rejection in the message.dispatch case. It can therefore create a run and send a prompt to a conversation that is supposed to be read-only and owned by the provider. The metadata command is accepted over the same client dispatch endpoint.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/Orchestrator.ts",
+    "line": 775,
+    "title": "Keep a handoff continuation attached to its delegated follow-up task",
+    "body": "When a previously completed delegated child is sent a follow-up and that follow-up calls the handoff tool, the calling run has a delegatedTaskId. The synthesized continuation has neither senderThreadId nor restartContinuationOfRunId, so dispatchMessage does not inherit that ID. finalizeAppOwnedSubagentTask selects runs belonging to the follow-up task and can publish the calling run's completed result while the unassociated continuation is still queued or running. Thus the atomic commit does not prevent premature parent delivery for delegated follow-up tasks.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/orchestration-v2/RunExecutionService.ts",
+    "line": 1741,
+    "title": "Do not infer the detach reason solely from the current workspace",
+    "body": "If the workspace is changed back to the run's original path after the handoff commits but before its detach effect is processed, hasWorkspaceMoved returns false. The exclusive session still closes because of the handoff, but this branch treats the resulting stream error as a provider failure rather than completing the calling run, potentially holding its queued continuation. The check reads the latest thread path rather than the workspace change that caused this particular detach.",
+    "sure": 4,
+    "from": "gpt-6.1-terra-high/states"
+  },
+  {
+    "file": "apps/server/src/mcp/WorktreeMcpService.test.ts",
+    "line": 133,
+    "title": "Make the handoff mock return the continuation's stored events",
+    "body": "The successful dispatch mock always returns an empty storedEvents array, even when the command carries a continuation. The new test nevertheless expects a scheduled queued result, because the implementation treats absence of any run.created event as queued. Consequently this test passes even if dispatch accepted the binding without creating a continuation, and does not exercise delivery classification against a realistic command result.",
+    "sure": 5,
+    "from": "gpt-6.1-terra-high/states"
+  }
+]
