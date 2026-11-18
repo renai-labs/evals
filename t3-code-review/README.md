@@ -12,12 +12,8 @@ Stock [opencode](https://opencode.ai) with a 4-stage review setup (351 lines of 
 | Suggestions, not counted | 3 | 17 | 6 |
 | Median time to first review | 9.7 min | 8.0 min | **2.1 min** |
 
-| opencode against | Better | Equal | Worse |
-| --- | --- | --- | --- |
-| CodeRabbit | 28 | 14 | 3 |
-| Macroscope | 28 | 14 | 3 |
-
-Results per pull request: [results.md](results.md).
+- Per pull request, opencode scores higher than each bot on 28 of 45, the same on 14, and lower on 3 (not the same pull requests for both bots).
+- Results per pull request: [results.md](results.md).
 
 ### Confirmed by the t3code authors
 
