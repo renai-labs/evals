@@ -17,11 +17,7 @@ Stock [opencode](https://opencode.ai) with a 4-stage review setup (351 lines of 
 | CodeRabbit | 28 | 14 | 3 |
 | Macroscope | 28 | 14 | 3 |
 
-Each row counts pull requests by points. A suggestion asks for a change to code that works, such as a test, a convention or better performance; it counts 0, not as a wrong claim. Details per pull request: [results.md](results.md).
-
-opencode and CodeRabbit found 38 of the same real bugs; opencode and Macroscope, 24. Without the two pull requests where opencode scored most (#37814, #27996), the points are opencode 100, CodeRabbit 37, Macroscope 25.
-
-**Macroscope is the fastest by far:** about 4.5 times faster than opencode at the median. Its mean is 5.4 minutes only because of one 138-minute review (#36526); without it, 2.4.
+Results per pull request: [results.md](results.md).
 
 ### Confirmed by the t3code authors
 
