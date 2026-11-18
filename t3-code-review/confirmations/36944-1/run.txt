@@ -1,0 +1,7 @@
+Re-run without a model at 92d9624b930ea24282ba898f0408e99865bdc4ad:
+Test Files  1 failed (1) | Tests  1 failed | 39 skipped (40) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:47:29.015] ERROR (#1): Error [AssertionError]: expected [ 1, 2 ] to deeply equal [ 1 ]
+× waits for a fresh draw for a screenshot sent after painting stopped but before the client reported undrawn 21ms
+FAIL   unit  src/preview/DesktopBrowserHost.test.ts > DesktopBrowserHost > waits for a fresh draw for a screenshot sent after painting stopped but before the client reported undrawn
+AssertionError: expected [ 1, 2 ] to deeply equal [ 1 ]

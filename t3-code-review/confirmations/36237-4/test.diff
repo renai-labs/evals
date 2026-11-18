@@ -1,0 +1,40 @@
+diff --git a/packages/provider-cursor/src/server/accountUsage.test.ts b/packages/provider-cursor/src/server/accountUsage.test.ts
+index 3a7ad8d0f..3fc0439b5 100644
+--- a/packages/provider-cursor/src/server/accountUsage.test.ts
++++ b/packages/provider-cursor/src/server/accountUsage.test.ts
+@@ -215,6 +215,35 @@ describe("Cursor account history", () => {
+     }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+   );
+ 
++  it.effect("keeps the session and does not ask to sign in when a team read is forbidden", () =>
++    Effect.gen(function* () {
++      const accessToken = `header.${Buffer.from(JSON.stringify({ sub: "auth|demo" })).toString("base64url")}.signature`;
++      const requests: string[] = [];
++      const client = dashboard(
++        ({ init }) =>
++          JSON.parse(String(init.body)).teamId === undefined
++            ? Response.json({})
++            : new Response(null, { status: 403 }),
++        { userId: 42, teamIds: [7] },
++      ).pipe(
++        HttpClient.mapRequest((request) => {
++          requests.push(request.url.split("/").at(-1)!);
++          return request;
++        }),
++      );
++      const read = yield* makeCursorAccountUsageReader.pipe(
++        Effect.provideService(HttpClient.HttpClient, client),
++      );
++      const credential = { kind: "apiKey", apiKey: accessToken } as const;
++      const first = yield* read(credential, 0, 1781000000000);
++      assert.isNotNull(first.error);
++      assert.deepStrictEqual(first.records, []);
++      assert.notStrictEqual(first.error, "Sign in to Cursor again to read account usage.");
++      yield* read(credential, 0, 1781000000000);
++      assert.strictEqual(requests.filter((name) => name === "GetTeams").length, 1);
++    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
++  );
++
+   it.effect.each([
+     { exp: undefined, lifetime: "5 minutes" },
+     { exp: 90, lifetime: "1 minute" },

@@ -1,0 +1,8 @@
+Re-run without a model at 209f7842acc670b6fcdd858d726b42cb45dc0834:
+Test Files  1 failed (1) | Tests  1 failed (1) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:34:26.497] ERROR (#10): Error [AssertionError]: expected 1 to equal +0
+× keeps the Google services file optional for Android preview builds 457ms
+Error: T3CODE_ANDROID_GOOGLE_SERVICES_FILE is missing from the preview environment
+FAIL  eas-local-build-action.test.ts > eas-local-build action > keeps the Google services file optional for Android preview builds
+AssertionError: expected 1 to equal +0

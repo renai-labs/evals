@@ -1,0 +1,6 @@
+Re-run without a model at 0e0e5ed19691d94b0b1685ed5f6dd95d2aa42e67:
+Test Files  1 failed (1) | Tests  1 failed (1) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+× names Linear people by display name, not by their user id 14ms
+FAIL   react  src/features/issues/IssueRouteScreen.test.tsx > IssueRouteScreen > names Linear people by display name, not by their user id
+AssertionError: expected 'TodoFix the thing5f1c0a3e-linear-user…' to contain 'Ada Lovelace'

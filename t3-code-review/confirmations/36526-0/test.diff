@@ -1,0 +1,54 @@
+diff --git a/apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts b/apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts
+index 5bf7728ff..9dade1790 100644
+--- a/apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts
++++ b/apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts
+@@ -3786,6 +3786,49 @@ describe("ClaudeAdapterV2 background wake turns", () => {
+     ),
+   );
+ 
++  it.effect("resumes a stopped query whose process still runs a background shell", () =>
++    Effect.gen(function* () {
++      const harness = yield* makeWakeHarness;
++      const input = makeClaudeTestTurnInput({
++        threadId: harness.threadId,
++        providerThread: harness.providerThread,
++        now: DateTime.makeUnsafe(0),
++        attemptId: RunAttemptId.make("native-resume-background"),
++        text: "Start the build in the background",
++        attachments: [],
++        providerTurnOrdinal: 1,
++      });
++      yield* harness.runtime.startTurn(input);
++      yield* harness.offerAndWait(wakeTaskStarted);
++      yield* harness.offerAndWait(turnOneResult);
++      yield* Queue.take(harness.terminalReceipts);
++      assert.isTrue(yield* harness.hasPendingBackgroundWork);
++
++      const { message, ...turn } = input;
++      const resumed = yield* harness.runtime
++        .resumeTurn!({ ...turn, providerTurnOrdinal: 2, messageId: message.messageId })
++        .pipe(Effect.result);
++      if (resumed._tag === "Failure") {
++        assert.notInstanceOf(
++          resumed.failure.cause,
++          ClaudeAdapterV2.ClaudeBackgroundWorkBlocksQueryReplacementError,
++        );
++      }
++      assert.equal(resumed._tag, "Success");
++      assert.isTrue(yield* harness.hasPendingBackgroundWork);
++    }).pipe(
++      Effect.scoped,
++      Effect.provide(
++        Layer.mergeAll(
++          IdAllocator.layer,
++          McpProviderSessions.layer,
++          NodeServices.layer,
++          NodeCrypto.layer,
++        ),
++      ),
++    ),
++  );
++
+   it.effect("resumes the session a /clear selected after the Claude process is replaced", () =>
+     Effect.gen(function* () {
+       const harness = yield* makeWakeHarnessWithOptions({

@@ -1,0 +1,6 @@
+Re-run without a model at 9e92d8e0008d0b4615bd7b04b423876d6d459819:
+Test Files  1 failed (1) | Tests  1 failed | 57 skipped (58) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+× settles a steered run's live fold row in place when its pre-steer output is retained 20ms
+FAIL   @t3tools/mobile (unit)  src/lib/threadActivity.test.ts > buildThreadFeed > settles a steered run's live fold row in place when its pre-steer output is retained
+AssertionError: expected { index: 3, …(1) } to deeply equal { index: 1, id: 'run-fold:run-1' }

@@ -1,0 +1,37 @@
+diff --git a/apps/desktop/src/preview/DesktopBrowserHost.test.ts b/apps/desktop/src/preview/DesktopBrowserHost.test.ts
+index dae1f0bce..4b5873767 100644
+--- a/apps/desktop/src/preview/DesktopBrowserHost.test.ts
++++ b/apps/desktop/src/preview/DesktopBrowserHost.test.ts
+@@ -339,6 +339,32 @@ describe("DesktopBrowserHost", () => {
+       }).pipe(Effect.scoped),
+   );
+ 
++  it.effect(
++    "waits for a fresh draw for a screenshot sent after painting stopped but before the client reported undrawn",
++    () =>
++      Effect.gen(function* () {
++        const host = yield* DesktopBrowserHost.make;
++        const debuggee = makeDebuggee();
++        host.attach(key, debuggee.tab);
++        const replies = yield* watchReplies(host);
++        const painting = yield* watchPainting(host);
++
++        yield* command(host, 1, "Page.captureScreenshot");
++        yield* settle;
++        host.setCaptureDrawn(key, true);
++        yield* settle;
++        debuggee.releaseFirst();
++        expect(yield* Queue.take(replies)).toBe(1);
++        yield* settle;
++        // The client now goes back to scale(); its drawn=false report is still in flight.
++        expect(painting).toEqual([true, false]);
++
++        yield* command(host, 2, "Page.captureScreenshot");
++        yield* settle;
++        expect(debuggee.sent).toEqual([1]);
++      }).pipe(Effect.scoped),
++  );
++
+   it.effect("stops waiting on a screenshot the page navigated away from", () =>
+     Effect.gen(function* () {
+       const host = yield* makeDrawnHost;

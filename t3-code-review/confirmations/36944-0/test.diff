@@ -1,0 +1,32 @@
+diff --git a/apps/desktop/src/preview/DesktopBrowserHost.test.ts b/apps/desktop/src/preview/DesktopBrowserHost.test.ts
+index dae1f0bce..2afa9d530 100644
+--- a/apps/desktop/src/preview/DesktopBrowserHost.test.ts
++++ b/apps/desktop/src/preview/DesktopBrowserHost.test.ts
+@@ -339,6 +339,27 @@ describe("DesktopBrowserHost", () => {
+       }).pipe(Effect.scoped),
+   );
+ 
++  it.effect("keeps a screenshot waiting on the client's draw ahead of the commands after it", () =>
++    Effect.gen(function* () {
++      const host = yield* DesktopBrowserHost.make;
++      const debuggee = makeDebuggee();
++      host.attach(key, debuggee.tab);
++      const replies = yield* watchReplies(host);
++
++      yield* command(host, 1, "Page.captureScreenshot");
++      yield* command(host, 2, "Runtime.evaluate");
++      yield* settle;
++      host.setCaptureDrawn(key, true);
++      yield* settle;
++      yield* TestClock.adjust("1 second");
++      yield* settle;
++
++      expect(debuggee.sent).toEqual([1, 2]);
++      debuggee.release();
++      expect(yield* Queue.take(replies)).toBe(1);
++    }).pipe(Effect.scoped),
++  );
++
+   it.effect("stops waiting on a screenshot the page navigated away from", () =>
+     Effect.gen(function* () {
+       const host = yield* makeDrawnHost;

@@ -1,0 +1,7 @@
+Re-run without a model at 0ece6fc5d242adf8d676381f8b36da4b1ca75432:
+Test Files  1 failed (1) | Tests  1 failed | 27 skipped (28) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:44:09.927] ERROR (#1): Error [AssertionError]: the stopped compaction never checkpointed, so Cursor's ResumeAction must not continue the old request: expected [ 2, 4 ] to deeply equal [ 2 ]
+× does not natively resume a compaction stopped before its checkpoint 552ms
+FAIL   root  packages/provider-cursor/src/server/adapter.test.ts > CursorAdapterV2 > does not natively resume a compaction stopped before its checkpoint
+AssertionError: the stopped compaction never checkpointed, so Cursor's ResumeAction must not continue the old request: expected [ 2, 4 ] to deeply equal [ 2 ]

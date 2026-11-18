@@ -1,0 +1,7 @@
+Re-run without a model at e42fc7e05932775d9ed8ac82cb20657dd40d33db:
+Test Files  1 failed (1) | Tests  1 failed | 31 skipped (32) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:25:49.724] ERROR (#4): Error [AssertionError]: expected '2026-11-13T15:30:00.000Z' to equal '2026-11-13T18:00:00.000Z'
+× a later adapter reset update does not replace a hub's usage_limit reset 107ms
+FAIL  src/orchestration-v2/ProviderEventIngestor.test.ts > a later adapter reset update does not replace a hub's usage_limit reset
+AssertionError: expected '2026-11-13T15:30:00.000Z' to equal '2026-11-13T18:00:00.000Z'

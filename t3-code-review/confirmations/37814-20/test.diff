@@ -1,0 +1,37 @@
+diff --git a/packages/issue-tracker-linear/src/server/LinearIssueTracker.test.ts b/packages/issue-tracker-linear/src/server/LinearIssueTracker.test.ts
+index 5856bf9c21..81a1d97cea 100644
+--- a/packages/issue-tracker-linear/src/server/LinearIssueTracker.test.ts
++++ b/packages/issue-tracker-linear/src/server/LinearIssueTracker.test.ts
+@@ -168,6 +168,32 @@ describe("LinearIssueTracker", () => {
+     }),
+   );
+ 
++  it.effect("keeps the assigned-to-me constraint alongside an explicit assignee", () =>
++    Effect.gen(function* () {
++      const filters: Array<unknown> = [];
++      const { tracker } = fakeLinear({
++        T3Issues: (variables) => {
++          filters.push(variables.filter);
++          return { issues: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } };
++        },
++      });
++      const api = yield* tracker;
++      yield* api.listIssues({
++        ...target,
++        state: "all",
++        involvement: "assigned",
++        viewer: "usr_julius",
++        assignee: "usr_theo",
++        sort: "updated",
++        limit: 50,
++      });
++      // Both filters narrow the list, so each id must still be in the query Linear receives.
++      const sent = JSON.stringify(filters[0]);
++      expect(sent).toContain('"usr_theo"');
++      expect(sent).toContain('"usr_julius"');
++    }),
++  );
++
+   it.effect("reads an issue with its comments, reactions, history and linked pull requests", () =>
+     Effect.gen(function* () {
+       const { tracker } = fakeLinear({

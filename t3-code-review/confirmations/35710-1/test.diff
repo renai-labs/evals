@@ -1,0 +1,106 @@
+diff --git a/apps/server/src/orchestration-v2/ProviderTurnStartService.test.ts b/apps/server/src/orchestration-v2/ProviderTurnStartService.test.ts
+index c7f37a7ca..068c340d6 100644
+--- a/apps/server/src/orchestration-v2/ProviderTurnStartService.test.ts
++++ b/apps/server/src/orchestration-v2/ProviderTurnStartService.test.ts
+@@ -42,7 +42,13 @@ import { layerRealGit } from "./ProviderTurnStartService.testkit.ts";
+ import * as ProjectService from "../project/ProjectService.ts";
+ import * as ProviderAuthService from "../provider/ProviderAuthService.ts";
+ import * as ServerSettings from "../serverSettings.ts";
++import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
++import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
++import * as PreviewAgentActivity from "../preview/PreviewAgentActivity.ts";
++import * as CheckpointService from "./CheckpointService.ts";
+ import * as ContextHandoffService from "./ContextHandoffService.ts";
++import * as ProviderEventIngestor from "./ProviderEventIngestor.ts";
++import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
+ import { withInlineContext } from "./ContextHandoffDelivery.ts";
+ import * as EventSink from "./EventSink.ts";
+ import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+@@ -290,6 +296,7 @@ function makeLocalCommandHarness(input: {
+   readonly writeFailure?: unknown;
+   readonly failReadsAfterRunning?: boolean;
+   readonly recoveryReadFailure?: string;
++  readonly forkBaseline?: RunExecutionService.RunExecutionServiceV2Shape["forkBaseline"];
+   readonly previousTurn?: {
+     readonly runStatus: "failed" | "completed";
+     readonly turnStatus: "running" | "completed" | "interrupted";
+@@ -1026,7 +1033,7 @@ function makeLocalCommandHarness(input: {
+         Layer.mock(ProviderAuthService.ProviderAuthService)({ tryHandlePromptCommand }),
+         Layer.mock(RunExecutionService.RunExecutionServiceV2)({
+           startRootRun,
+-          forkBaseline: () => Effect.succeed(Effect.void),
++          forkBaseline: input.forkBaseline ?? (() => Effect.succeed(Effect.void)),
+         }),
+         Layer.succeed(ProviderUsageAnalytics.ProviderTurnAnalytics, {
+           runStarted: () => Effect.void,
+@@ -1749,6 +1756,70 @@ effectIt.effect("leaves the run starting when a session-open failure will be ret
+   }),
+ );
+ 
++effectIt.effect("a retried session open captures a fresh baseline of the workspace", () =>
++  Effect.gen(function* () {
++    let workspace = "before the first try";
++    const refs = new Map<string, string>();
++    const runExecution = yield* RunExecutionService.RunExecutionServiceV2.pipe(
++      Effect.provide(
++        RunExecutionService.layer.pipe(
++          Layer.provide(
++            Layer.mergeAll(
++              McpAppModelContext.layerEmpty,
++              PreviewAgentActivity.layer,
++              CheckpointService.layer.pipe(
++                Layer.provide(
++                  Layer.mergeAll(
++                    IdAllocator.layer,
++                    NodeCrypto.layer,
++                    Layer.mock(CheckpointStore.CheckpointStore)({
++                      isGitRepository: () => Effect.succeed(true),
++                      hasCheckpointRef: ({ checkpointRef }) =>
++                        Effect.sync(() => refs.has(checkpointRef)),
++                      captureCheckpoint: ({ checkpointRef }) =>
++                        Effect.sync(() => void refs.set(checkpointRef, workspace)),
++                    }),
++                  ),
++                ),
++              ),
++              Layer.mock(TurnItemPositionStore.TurnItemPositionStoreV2)({}),
++              Layer.mock(EventSink.EventSinkV2)({}),
++              IdAllocator.layer,
++              ThreadCommandExecutor.layer,
++              Layer.mock(ProviderEventIngestor.ProviderEventIngestorV2)({}),
++              ServerSettings.layerTest(),
++            ),
++          ),
++        ),
++      ),
++    );
++    const harness = makeLocalCommandHarness({
++      text: "Continue",
++      failReadsAfterRunning: true,
++      forkBaseline: runExecution.forkBaseline,
++    });
++    const open = harness.open.getMockImplementation()!;
++    harness.open.mockImplementationOnce(() =>
++      Effect.fail(
++        new ProviderSessionManager.ProviderSessionOpenError({
++          instanceId: harness.newInstanceId,
++          providerSessionId: ProviderSessionId.make("new-provider-session"),
++          cause: new Error("provider session rejected"),
++        }),
++      ),
++    );
++    harness.open.mockImplementation(open);
++    harness.startRootRun.mockImplementation((runInput) => runInput.baseline ?? Effect.void);
++
++    yield* harness.startWithRetry.pipe(Effect.flip);
++    workspace = "after the user's edit between tries";
++    yield* harness.startWithRetry;
++
++    expect(harness.startRootRun).toHaveBeenCalledOnce();
++    expect([...refs.values()]).toEqual(["after the user's edit between tries"]);
++  }),
++);
++
+ effectIt.effect("fails the run without a retry when the provider needs sign-in", () =>
+   Effect.gen(function* () {
+     const harness = makeLocalCommandHarness({

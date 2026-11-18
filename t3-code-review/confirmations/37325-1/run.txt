@@ -1,0 +1,7 @@
+Re-run without a model at 003c3b9f356dc3ae2a58a0553a4b1f3ff148df25:
+Test Files  1 failed (1) | Tests  1 failed | 79 skipped (80) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:57:54.833] ERROR (#1): Error [AssertionError]: expected [ 'failed' ] to deeply equal []
+× keeps a child tool call a Stop settled while the lost subagent's cleanup was pending 88ms
+FAIL   t3  src/orchestration-v2/RunExecutionService.test.ts > keeps a child tool call a Stop settled while the lost subagent's cleanup was pending
+AssertionError: expected [ 'failed' ] to deeply equal []

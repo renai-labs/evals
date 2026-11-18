@@ -1,0 +1,7 @@
+Re-run without a model at 2e798e565ccda1e3f5e4f6a77cbaed4cb1ac7441:
+Test Files  1 failed (1) | Tests  1 failed | 13 skipped (14) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:36:29.785] ERROR (#35): Error [AssertionError]: expected '' to contain '-# edited\n+# test\n'
+× shows an uncommitted edit that a forced branch switch discarded 1351ms
+FAIL   t3  src/checkpointing/CheckpointStore.test.ts > CheckpointStore.layer > listAuthoredPaths > shows an uncommitted edit that a forced branch switch discarded
+AssertionError: expected '' to contain '-# edited\n+# test\n'

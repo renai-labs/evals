@@ -1,0 +1,62 @@
+diff --git a/apps/mobile/src/lib/threadActivity.test.ts b/apps/mobile/src/lib/threadActivity.test.ts
+index 0c77a77c1..98ce59a5c 100644
+--- a/apps/mobile/src/lib/threadActivity.test.ts
++++ b/apps/mobile/src/lib/threadActivity.test.ts
+@@ -1,5 +1,7 @@
+ import {
+   MessageId,
++  CommandId,
++  EnvironmentId,
+   CheckpointId,
+   CheckpointRef,
+   CheckpointScopeId,
+@@ -20,6 +22,7 @@ import {
+ import { deriveThreadCheckpointSummaries } from "@t3tools/client-runtime/state/thread-checkpoints";
+ import { summarizeToolGroup } from "@t3tools/client-runtime/work-log/presentation";
+ import { getReviewSectionIdForCheckpoint } from "../features/review/reviewModel";
++import { appendPendingThreadMessages } from "../features/threads/pending-thread-feed";
+ import * as DateTime from "effect/DateTime";
+ import { describe, expect, it } from "vite-plus/test";
+ 
+@@ -1827,6 +1830,41 @@ describe("subagent continued by a later turn", () => {
+   });
+ });
+ 
++it("keeps one live run fold when an acknowledged follow-up is rebuilt", () => {
++  const startedAt = "2026-06-20T00:00:01.000Z";
++  const latestRun = { runId, status: "running" as const, startedAt, completedAt: null };
++  const feed = buildThreadFeed([projected(userMessage(), 0), projected(command(), 1)]);
++  const followUp = {
++    environmentId: EnvironmentId.make("env"),
++    threadId,
++    messageId: MessageId.make("follow-up"),
++    commandId: CommandId.make("follow-up"),
++    text: "And then?",
++    attachments: [],
++    createdAt: "2026-06-20T00:00:05.000Z",
++  };
++  // Like use-thread-composer-state: every recompute rebuilds the acknowledged entry.
++  const withFollowUp = () =>
++    appendPendingThreadMessages(feed, feed, [followUp]).map((entry) =>
++      entry.pendingMessage ? { ...entry, acknowledged: true } : entry,
++    );
++  const cache = createThreadFeedCache();
++  const present = () =>
++    deriveThreadFeedPresentation(
++      withFollowUp(),
++      latestRun,
++      new Set(),
++      new Set(),
++      startedAt,
++      false,
++      cache,
++    );
++  const first = present();
++  expect(first.filter((row) => row.id === `run-fold:${runId}`)).toHaveLength(1);
++  const second = present();
++  expect(second.filter((row) => row.id === `run-fold:${runId}`)).toHaveLength(1);
++});
++
+ it("stops stranded thinking after a steer and follows the next thought or tool", () => {
+   const at = "2026-06-20T00:00:02.000Z";
+   const thought = (id: string): OrchestrationV2TurnItem => ({

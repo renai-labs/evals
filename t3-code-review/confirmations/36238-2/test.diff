@@ -1,0 +1,39 @@
+diff --git a/apps/server/src/provider/ProviderRegistry.test.ts b/apps/server/src/provider/ProviderRegistry.test.ts
+index 564a90f40..5eb1dfa90 100644
+--- a/apps/server/src/provider/ProviderRegistry.test.ts
++++ b/apps/server/src/provider/ProviderRegistry.test.ts
+@@ -8,6 +8,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+ import * as NodeServices from "@effect/platform-node/NodeServices";
+ import type { ModelInfo } from "@anthropic-ai/claude-agent-sdk";
+ import { describe, it, assert, expect } from "@effect/vitest";
++import * as Cause from "effect/Cause";
+ import * as DateTime from "effect/DateTime";
+ import * as Deferred from "effect/Deferred";
+ import * as Effect from "effect/Effect";
+@@ -4151,6 +4152,26 @@ it.layer(
+       ),
+     );
+ 
++    // The ingestor matches a usage-limit hub against auth.endpoint, which comes from env alone.
++    it.effect("reports the custom endpoint when the capabilities probe times out", () =>
++      Effect.gen(function* () {
++        const status = yield* checkClaudeProviderStatus(
++          defaultClaudeSettings,
++          () => Effect.fail(new Cause.TimeoutError()),
++          { ANTHROPIC_BASE_URL: "https://hub.example.ts.net:8317/" },
++        );
++        assert.strictEqual(status.auth.endpoint, "https://hub.example.ts.net:8317");
++      }).pipe(
++        Effect.provide(
++          layerMockSpawner((args) => {
++            const joined = args.join(" ");
++            if (joined === "--version") return { stdout: "1.0.0\n", stderr: "", code: 0 };
++            throw new Error(`Unexpected args: ${joined}`);
++          }),
++        ),
++      ),
++    );
++
+     it.effect.each([
+       {
+         settings: { env: { ANTHROPIC_BASE_URL: "https://hub.example.ts.net:8317" } },

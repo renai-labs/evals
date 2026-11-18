@@ -1,0 +1,55 @@
+diff --git a/apps/mobile/src/lib/threadActivity.test.ts b/apps/mobile/src/lib/threadActivity.test.ts
+index 0c77a77c1..40dbc3d8e 100644
+--- a/apps/mobile/src/lib/threadActivity.test.ts
++++ b/apps/mobile/src/lib/threadActivity.test.ts
+@@ -1120,6 +1120,50 @@ describe("buildThreadFeed", () => {
+     );
+   });
+ 
++  it("settles a steered run's live fold row in place when its pre-steer output is retained", () => {
++    const answer = {
++      ...assistantMessage("2026-06-20T00:00:02.000Z"),
++      id: TurnItemId.make("item-answer"),
++      messageId: MessageId.make("message-answer"),
++      phase: "final_answer" as const,
++    };
++    const steer = {
++      ...userMessage("2026-06-20T00:00:04.000Z"),
++      id: TurnItemId.make("item-steer"),
++      messageId: MessageId.make("message-steer"),
++      inputIntent: "steer" as const,
++    };
++    const feed = buildThreadFeed(
++      [
++        userMessage(),
++        answer,
++        steer,
++        command("2026-06-20T00:00:06.000Z"),
++        assistantMessage("2026-06-20T00:00:09.000Z"),
++      ].map((item, position) => projected(item, position)),
++    );
++    const startedAt = "2026-06-20T00:00:01.000Z";
++    const foldSlot = (rows: ReturnType<typeof deriveThreadFeedPresentation>) => {
++      const index = rows.findIndex((entry) => entry.type === "run-fold");
++      return { index, id: rows[index]?.id };
++    };
++
++    const live = deriveThreadFeedPresentation(
++      feed,
++      { runId, status: "running", startedAt, completedAt: null },
++      new Set(),
++      new Set(),
++      startedAt,
++    );
++    const settled = deriveThreadFeedPresentation(
++      feed,
++      { runId, status: "completed", startedAt, completedAt: "2026-06-20T00:00:09.000Z" },
++      new Set(),
++    );
++    // The live row uses the fold's key and slot, so its label changes in place at settle.
++    expect(foldSlot(settled)).toEqual(foldSlot(live));
++  });
++
+   it("folds subagents while keeping created-thread and fork cards visible", () => {
+     const { providerThreadId: _providerThreadId, ...forkBase } = base(
+       "item-fork",

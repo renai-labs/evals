@@ -1,0 +1,87 @@
+diff --git a/apps/server/src/orchestration-v2/DelegatedCompletionDelivery.test.ts b/apps/server/src/orchestration-v2/DelegatedCompletionDelivery.test.ts
+index ad2bc395d..8e1ab4607 100644
+--- a/apps/server/src/orchestration-v2/DelegatedCompletionDelivery.test.ts
++++ b/apps/server/src/orchestration-v2/DelegatedCompletionDelivery.test.ts
+@@ -2510,6 +2510,82 @@ it.layer(layerTest)("delegated tasks across a server restart", (it) => {
+     }),
+   );
+ 
++  // Only Stop (holdQueue) stops delegated tasks; a plain run.interrupt leaves them running.
++  it.effect("continues a restart-cancelled child whose parent run was only interrupted", () =>
++    Effect.gen(function* () {
++      const orchestrator = yield* Orchestrator.OrchestratorV2;
++      const now = yield* DateTime.now;
++      const threadId = ThreadId.make("thread:restart-interrupted-parent");
++      const projectId = ProjectId.make("project:restart-interrupted-parent");
++      const runId = RunId.make("run:restart-interrupted-parent");
++      const rootNodeId = NodeId.make("node:restart-interrupted-parent-root");
++      yield* seedParentWithTerminalTask({
++        threadId,
++        projectId,
++        runId,
++        rootNodeId,
++        taskId: NodeId.make("node:restart-interrupted-parent-settled"),
++        deliveryState: "delivered",
++        now,
++      });
++      const child = yield* seedRestartCancelledChild({
++        parentThreadId: threadId,
++        projectId,
++        parentRunId: runId,
++        rootNodeId,
++        name: "restart-interrupted-parent-child",
++        completionWake: "always",
++        continuationPending: true,
++        now,
++      });
++      // What run.interrupt without holdQueue writes, e.g. a queued command interrupting the turn.
++      yield* (yield* EventSink.EventSinkV2).write({
++        commandId: CommandId.make("command:restart-interrupted-parent:interrupt"),
++        events: [
++          {
++            id: EventId.make("event:restart-interrupted-parent:interrupt-request"),
++            type: "turn-item.updated",
++            threadId,
++            runId,
++            nodeId: rootNodeId,
++            providerInstanceId: modelSelection.instanceId,
++            occurredAt: now,
++            payload: {
++              id: TurnItemId.make("turn-item:restart-interrupted-parent:interrupt-request"),
++              type: "run_interrupt_request",
++              threadId,
++              runId,
++              nodeId: rootNodeId,
++              providerThreadId: null,
++              providerTurnId: null,
++              nativeItemRef: null,
++              parentItemId: null,
++              ordinal: 90,
++              status: "completed",
++              title: "Interrupt requested",
++              startedAt: now,
++              completedAt: now,
++              updatedAt: now,
++              message: "Interrupted to run a queued command",
++            },
++          },
++        ],
++      });
++      yield* continueRestartedRun({
++        threadId: child.childThreadId,
++        sourceRunId: child.childRunId,
++      }).pipe(Effect.provide(ServerSettings.layerTest({ continueThreadsAfterServerUpdate: true })));
++
++      const parent = yield* orchestrator.getThreadProjection(threadId);
++      assert.notEqual(parent.subagents.find((row) => row.id === child.taskId)?.status, "cancelled");
++      assert.isTrue(
++        (yield* orchestrator.getThreadProjection(child.childThreadId)).runs.some(
++          (run) => run.restartContinuationOfRunId === child.childRunId,
++        ),
++      );
++    }),
++  );
++
+   it.effect("reports a child whose monitor the restart cut as interrupted, not completed", () =>
+     Effect.gen(function* () {
+       const orchestrator = yield* Orchestrator.OrchestratorV2;

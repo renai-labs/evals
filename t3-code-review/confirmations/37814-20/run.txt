@@ -1,0 +1,7 @@
+Re-run without a model at 0e0e5ed19691d94b0b1685ed5f6dd95d2aa42e67:
+Test Files  1 failed (1) | Tests  1 failed | 4 skipped (5) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[16:02:02.818] ERROR (#1): Error [AssertionError]: expected '{"assignee":{"id":{"eq":"usr_theo"}},…' to contain '"usr_julius"'
+× keeps the assigned-to-me constraint alongside an explicit assignee 40ms
+FAIL   root  packages/issue-tracker-linear/src/server/LinearIssueTracker.test.ts > LinearIssueTracker > keeps the assigned-to-me constraint alongside an explicit assignee
+AssertionError: expected '{"assignee":{"id":{"eq":"usr_theo"}},…' to contain '"usr_julius"'

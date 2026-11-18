@@ -1,0 +1,40 @@
+diff --git a/packages/issue-tracker-linear/src/server/LinearIssueTracker.test.ts b/packages/issue-tracker-linear/src/server/LinearIssueTracker.test.ts
+index 5856bf9c21..8441e6ff69 100644
+--- a/packages/issue-tracker-linear/src/server/LinearIssueTracker.test.ts
++++ b/packages/issue-tracker-linear/src/server/LinearIssueTracker.test.ts
+@@ -336,6 +336,35 @@ describe("LinearIssueTracker", () => {
+     }),
+   );
+ 
++  it.effect("probes a credential for every team it reaches, past Linear's first page", () =>
++    Effect.gen(function* () {
++      const team = (index: number) => ({
++        id: `team_${index}`,
++        key: `T${index}`,
++        name: `Team ${index}`,
++      });
++      const { tracker } = fakeLinear({
++        T3Viewer: (variables) =>
++          variables?.after === "cur_250"
++            ? {
++                viewer: JULIUS,
++                teams: { nodes: [team(251)], pageInfo: { hasNextPage: false, endCursor: null } },
++              }
++            : {
++                viewer: JULIUS,
++                teams: {
++                  nodes: Array.from({ length: 250 }, (_, index) => team(index + 1)),
++                  pageInfo: { hasNextPage: true, endCursor: "cur_250" },
++                },
++              },
++      });
++      const api = yield* tracker;
++      const probe = yield* api.probeCredential("lin_api_new");
++      expect(probe.scopes).toHaveLength(251);
++      expect(probe.scopes).toContainEqual({ key: "T251", name: "Team 251" });
++    }),
++  );
++
+   it("offers plain templates as drafts and form or rich ones as links into Linear", () => {
+     const labels = new Map([["lbl_bug", "Bug"]]);
+     const plain = LinearIssueTracker.toTemplate(

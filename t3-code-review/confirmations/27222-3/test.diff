@@ -1,0 +1,123 @@
+diff --git a/apps/server/src/orchestration-v2/runtimeLayer.test.ts b/apps/server/src/orchestration-v2/runtimeLayer.test.ts
+index e852d8ec3..889eb6f33 100644
+--- a/apps/server/src/orchestration-v2/runtimeLayer.test.ts
++++ b/apps/server/src/orchestration-v2/runtimeLayer.test.ts
+@@ -4934,6 +4934,118 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
+     }),
+   );
+ 
++  it.effect("keeps agent messages a Stop held after a later unstopped run completes", () =>
++    Effect.gen(function* () {
++      const orchestrator = yield* Orchestrator.OrchestratorV2;
++      const eventSink = yield* EventSink.EventSinkV2;
++      const threadId = ThreadId.make("runtime-layer-stop-held-agent-messages");
++      const barrierThreadId = ThreadId.make("runtime-layer-stop-held-agent-messages-barrier");
++      for (const id of [threadId, barrierThreadId]) {
++        yield* orchestrator.dispatch({
++          type: "thread.create",
++          createdBy: "user",
++          creationSource: "web",
++          commandId: CommandId.make(`${id}:create`),
++          threadId: id,
++          projectId: ProjectId.make(`${id}:project`),
++          title: "Dispatcher",
++          modelSelection,
++          runtimeMode: "full-access",
++          interactionMode: "default",
++          branch: null,
++          worktreePath: process.cwd(),
++        });
++      }
++      const send = (thread: ThreadId, key: string, start: boolean) =>
++        orchestrator.dispatch({
++          type: "message.dispatch",
++          createdBy: "agent",
++          creationSource: "server",
++          commandId: CommandId.make(`${thread}:message:${key}`),
++          threadId: thread,
++          messageId: MessageId.make(`${thread}:message:${key}`),
++          text: key,
++          attachments: [],
++          modelSelection,
++          dispatchMode: { type: start ? "start_immediately" : "queue_after_active" },
++        });
++      const runFor = (thread: ThreadId, key: string) =>
++        Effect.map(orchestrator.getThreadProjection(thread), ({ runs }) => {
++          const run = runs.find(
++            (candidate) => candidate.userMessageId === MessageId.make(`${thread}:message:${key}`),
++          );
++          assert.isDefined(run);
++          return run;
++        });
++      const end = (thread: ThreadId, key: string, status: "completed" | "interrupted") =>
++        Effect.gen(function* () {
++          const run = yield* runFor(thread, key);
++          assert.isNotNull(run.rootNodeId);
++          const now = yield* DateTime.now;
++          yield* eventSink.write({
++            events: [
++              {
++                id: EventId.make(`${thread}:${key}:${status}`),
++                type: "run.updated",
++                threadId: thread,
++                runId: run.id,
++                nodeId: run.rootNodeId,
++                providerInstanceId: run.providerInstanceId,
++                occurredAt: now,
++                payload: { ...run, status, startedAt: now, completedAt: now },
++              },
++            ],
++          });
++        });
++
++      yield* send(threadId, "active", true);
++      yield* send(threadId, "issue", false);
++      yield* send(barrierThreadId, "active", true);
++      yield* send(barrierThreadId, "next", false);
++      const barrierStarts = yield* Queue.unbounded<RunId>();
++      yield* eventSink
++        .stream({
++          threadId: barrierThreadId,
++          afterSequence: yield* orchestrator.getThreadEventSequence(barrierThreadId),
++        })
++        .pipe(
++          Stream.runForEach((stored) =>
++            stored.event.type === "run.updated" && stored.event.payload.status === "starting"
++              ? Queue.offer(barrierStarts, stored.event.payload.id)
++              : Effect.void,
++          ),
++          Effect.forkScoped,
++        );
++      yield* Effect.yieldNow;
++
++      // The user stops the thread; the queued agent message is held until they resume.
++      yield* orchestrator.dispatch({
++        type: "thread.stop",
++        commandId: CommandId.make(`${threadId}:stop`),
++        threadId,
++      });
++      assert.isTrue((yield* runFor(threadId, "issue")).queueHeld);
++      const active = yield* runFor(threadId, "active");
++      if (active.status === "starting" || active.status === "running") {
++        yield* end(threadId, "active", "interrupted");
++      }
++
++      // A scheduled tick finds the thread idle, runs, and completes without a stop request.
++      yield* send(threadId, "tick", true);
++      assert.equal((yield* runFor(threadId, "tick")).status, "starting");
++      yield* end(threadId, "tick", "completed");
++
++      // Run updates are handled in order, so once the barrier thread's queue moves the
++      // tick's completion has been handled too.
++      yield* end(barrierThreadId, "active", "completed");
++      assert.equal(yield* Queue.take(barrierStarts), (yield* runFor(barrierThreadId, "next")).id);
++
++      const issue = yield* runFor(threadId, "issue");
++      assert.equal(issue.status, "queued");
++      assert.isTrue(issue.queueHeld);
++    }),
++  );
++
+   it.effect("keeps queued user selections and pauses only the limited provider", () =>
+     Effect.gen(function* () {
+       const orchestrator = yield* Orchestrator.OrchestratorV2;

@@ -1,0 +1,65 @@
+diff --git a/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts b/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts
+index 40c2d28a5..ba901fde4 100644
+--- a/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts
++++ b/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts
+@@ -577,6 +577,7 @@ const makeProviderAdapter = Effect.fnUntraced(function* (
+               resumeCount: current.resumeCount + 1,
+             })).pipe(Effect.as(threadInput.providerThread)),
+           startTurn: () => options.startTurn ?? Effect.void,
++          resumeTurn: () => options.startTurn ?? Effect.void,
+           steerTurn: () => Effect.void,
+           interruptTurn: () =>
+             Ref.update(state, (current) => ({
+@@ -1472,6 +1473,52 @@ it.effect(
+     }),
+ );
+ 
++it.effect("ProviderSessionManagerV2 keeps a session busy during a natively resumed turn", () =>
++  Effect.gen(function* () {
++    const state = yield* Ref.make(emptyState);
++    yield* Effect.gen(function* () {
++      const eventSink = yield* EventSink.EventSinkV2;
++      const idAllocator = yield* IdAllocator.IdAllocatorV2;
++      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
++      const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
++      const now = yield* DateTime.now;
++      const threadId = ThreadId.make("thread-provider-session-manager-native-resume");
++      const providerSessionId = idAllocator.derive.providerSession({
++        providerInstanceId: modelSelection.instanceId,
++      });
++      yield* eventSink.write({
++        events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
++      });
++      const runtime = yield* manager.open({
++        threadId,
++        providerSessionId,
++        modelSelection,
++        runtimePolicy,
++      });
++      const runId = idAllocator.derive.run({ threadId, ordinal: 1 });
++      yield* runtime.resumeTurn!({
++        appThread: (yield* projectionStore.getThreadProjection(threadId)).thread,
++        threadId,
++        runId,
++        runOrdinal: 1,
++        providerTurnOrdinal: 1,
++        attemptId: idAllocator.derive.runAttempt({ runId, attemptOrdinal: 1 }),
++        rootNodeId: idAllocator.derive.rootNode({ runId }),
++        providerThread: makeProviderThread({ idAllocator, threadId, providerSessionId, now }),
++        messageId: yield* idAllocator.allocate.message({ threadId, ordinal: 1 }),
++        modelSelection,
++        runtimePolicy,
++      });
++
++      // The resumed turn has not ended, so the idle timeout must not release its session.
++      yield* TestClock.adjust("2 seconds");
++      yield* Effect.yieldNow;
++      assert.isTrue(Option.isSome(yield* manager.get(providerSessionId)));
++      assert.equal((yield* Ref.get(state)).closeCount, 0);
++    }).pipe(Effect.provide(layerTest({ state, idleTimeoutMs: 1000 })));
++  }),
++);
++
+ // regression: #15571 an interrupted session start did not clean up
+ it.effect(
+   "ProviderSessionManagerV2 keeps a shared session busy when a stopped start still ends its turn",

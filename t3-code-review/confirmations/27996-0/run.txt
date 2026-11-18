@@ -1,0 +1,8 @@
+$ cd apps/server && node_modules/.bin/vp test run src/cli/config.lanInherited.test.ts
+
+Re-run without a model at 88d0f569d1b5c222586f282c0660ea40f877b248:
+ Test Files  1 failed (1) |       Tests  1 failed (1) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[19:22:50.231] ERROR (#10): Error [AssertionError]: expected { host: '0.0.0.0', …(1) } to deeply equal { host: undefined, …(1) }
+ FAIL  src/cli/config.lanInherited.test.ts > cli config resolution > a server started inside a LAN-enabled service does not inherit its LAN opt-in
+AssertionError: expected { host: '0.0.0.0', …(1) } to deeply equal { host: undefined, …(1) }

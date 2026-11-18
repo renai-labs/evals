@@ -1,0 +1,6 @@
+Re-run without a model at 0e0e5ed19691d94b0b1685ed5f6dd95d2aa42e67:
+Test Files  1 failed (1) | Tests  1 failed (1) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+× drops a retried scope's earlier continuation failure once its retry succeeds 6ms
+FAIL   @t3tools/client-runtime  src/issueList.test.ts > continueIssuePage > drops a retried scope's earlier continuation failure once its retry succeeds
+AssertionError: expected [ { projectId: 'api', …(2) } ] to deeply equal []

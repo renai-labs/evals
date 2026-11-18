@@ -1,0 +1,7 @@
+Re-run without a model at 2ed00b7e76c5159d94a1dc8162ae02fcefe3a319:
+Test Files  1 failed (1) | Tests  1 failed | 101 skipped (102) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[19:28:48.796] ERROR (#3064): Error [AssertionError]: expected 'starting' to equal 'queued'
+× keeps agent messages a Stop held after a later unstopped run completes 105ms
+FAIL   t3  src/orchestration-v2/runtimeLayer.test.ts > OrchestrationV2LayerLive lifecycle > keeps agent messages a Stop held after a later unstopped run completes
+AssertionError: expected 'starting' to equal 'queued'

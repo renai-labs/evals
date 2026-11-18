@@ -1,0 +1,6 @@
+Re-run without a model at 9e92d8e0008d0b4615bd7b04b423876d6d459819:
+Test Files  1 failed (1) | Tests  1 failed | 57 skipped (58) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+× keeps the live fold under its prompt ahead of a runless follow-up 11ms
+FAIL   unit  src/lib/threadActivity.test.ts > subagent continued by a later turn > keeps the live fold under its prompt ahead of a runless follow-up
+AssertionError: expected [ 'prompt-2', 'follow-up', …(1) ] to deeply equal [ 'prompt-2', 'run-fold:run-2', …(1) ]

@@ -1,0 +1,11 @@
+$ cd apps/server && ../../node_modules/.bin/vp test run src/cli/service.emptyEnv.test.ts
+
+Re-run without a model at 88d0f569d1b5c222586f282c0660ea40f877b248:
+ Test Files  1 failed (1) |       Tests  2 failed (2) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+[19:23:08.343] ERROR (#12): Error [AssertionError]: expected 'T3CODE_HOST=\n' to contain 'T3CODE_LAN=false\n'
+[19:23:08.352] ERROR (#30): Error [AssertionError]: expected 'T3CODE_LAN=\n' to contain 'T3CODE_LAN=false\n'
+ FAIL  src/cli/service.emptyEnv.test.ts > service install > keeps a new service off the local network when service.env has an empty T3CODE_HOST=
+AssertionError: expected 'T3CODE_HOST=\n' to contain 'T3CODE_LAN=false\n'
+ FAIL  src/cli/service.emptyEnv.test.ts > service install > keeps a new service off the local network when service.env has an empty T3CODE_LAN=
+AssertionError: expected 'T3CODE_LAN=\n' to contain 'T3CODE_LAN=false\n'

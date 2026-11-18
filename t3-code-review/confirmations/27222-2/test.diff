@@ -1,0 +1,17 @@
+diff --git a/apps/server/src/orchestration-v2/runtimeLayer.test.ts b/apps/server/src/orchestration-v2/runtimeLayer.test.ts
+index e852d8ec3..f513c71cc 100644
+--- a/apps/server/src/orchestration-v2/runtimeLayer.test.ts
++++ b/apps/server/src/orchestration-v2/runtimeLayer.test.ts
+@@ -5524,6 +5524,12 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
+             commandId: CommandId.make(`${threadId}:stop`),
+             threadId,
+           });
++          assert.isFalse(
++            yield* orchestrator.restartContinuationPending(
++              (yield* runFor("continuation"))!,
++            ),
++            "stop cancels the pending retry",
++          );
+         }
+         yield* TestClock.adjust("61 seconds");
+         yield* worker.drain();

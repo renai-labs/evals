@@ -1,0 +1,49 @@
+diff --git a/apps/web/src/lib/composerContextRecords.test.ts b/apps/web/src/lib/composerContextRecords.test.ts
+index 9ac0eaf03d..dbb7acec7f 100644
+--- a/apps/web/src/lib/composerContextRecords.test.ts
++++ b/apps/web/src/lib/composerContextRecords.test.ts
+@@ -34,6 +34,7 @@ import {
+   terminalContextDraftFromRecord,
+   uploadedAttachmentContextRecord,
+ } from "./composerContextRecords";
++import { uploadedContextRecordFromDraft } from "../components/composerContextPresentation";
+ 
+ const decodeMessageContext = Schema.decodeUnknownSync(OrchestrationMessageContext);
+ 
+@@ -369,6 +370,36 @@ describe("composerContextRecords", () => {
+     expect(isSameComposerContextPayload(canonical, { ...canonical, text: "B" })).toBe(false);
+   });
+ 
++  it("treats a copied snapshot and the uploaded draft image it came from as the same payload", () => {
++    const image = {
++      type: "image" as const,
++      id: "snapshot",
++      name: "Finder.png",
++      mimeType: "image/png",
++      sizeBytes: 3,
++      previewUrl: "blob:snapshot",
++      file: new File(["png"], "Finder.png", { type: "image/png" }),
++      source: {
++        kind: "snap-shot" as const,
++        appName: "Finder",
++        windowTitle: "Downloads",
++        capturedAt: "2026-01-01T00:00:00.000Z",
++        accessibleText: "Downloads",
++      },
++    };
++    const upload = {
++      status: "ready" as const,
++      environmentId: EnvironmentId.make("env"),
++      attachmentId: "uploaded-snapshot",
++    };
++    const uploaded = uploadedAttachmentContextRecord(image, upload)!;
++    // The record ChatComposer's buildContextClipboardFragment copies for a snapshot.
++    const copied = { ...uploaded, source: image.source };
++    const draftSide = uploadedContextRecordFromDraft({ kind: "image", record: image, upload })!;
++
++    expect(isSameComposerContextPayload(draftSide, copied)).toBe(true);
++  });
++
+   it("resolves structured context directly and upgrades legacy text otherwise", () => {
+     const structured = resolveUserMessageContext({
+       text: "hi [b.ts L4](t3-context://v1/review-comment/rc-1)",

@@ -1,0 +1,6 @@
+Re-run without a model at 9e92d8e0008d0b4615bd7b04b423876d6d459819:
+Test Files  1 failed (1) | Tests  1 failed | 57 skipped (58) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+× keeps one live run fold when an acknowledged follow-up is rebuilt 11ms
+FAIL   @t3tools/mobile (unit)  src/lib/threadActivity.test.ts > keeps one live run fold when an acknowledged follow-up is rebuilt
+AssertionError: expected [ { type: 'run-fold', …(6) }, …(1) ] to have a length of 1 but got 2

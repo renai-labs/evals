@@ -1,0 +1,7 @@
+$ cd apps/server && ./node_modules/.bin/vp test run src/orchestration-v2/RestartBackgroundNote.repro.test.ts
+
+Re-run without a model at 2ed00b7e76c5159d94a1dc8162ae02fcefe3a319:
+ Test Files  1 failed (1) |       Tests  1 failed (1) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/orchestration-v2/RestartBackgroundNote.repro.test.ts > does not restart a continuation whose Codex turn/start failed after Codex may have taken it
+AssertionError: expected 60000 to equal undefined

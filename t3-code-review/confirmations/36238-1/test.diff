@@ -1,0 +1,145 @@
+diff --git a/apps/server/src/orchestration-v2/ProviderEventIngestor.test.ts b/apps/server/src/orchestration-v2/ProviderEventIngestor.test.ts
+index ebe5fba1e..5dc76985f 100644
+--- a/apps/server/src/orchestration-v2/ProviderEventIngestor.test.ts
++++ b/apps/server/src/orchestration-v2/ProviderEventIngestor.test.ts
+@@ -53,7 +53,10 @@ import { UsageLimitResetFallback } from "../usage/UsageLimitSources.ts";
+ import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+ import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
+ import type { ServerProvider } from "@t3tools/contracts";
+-import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
++import {
++  makeProviderFailure,
++  makeProviderFailureTurnItem,
++} from "@t3tools/provider-core/server/failure";
+ import {
+   makeProviderEventRoutingState,
+   type ProviderEventRouteIdentity,
+@@ -348,6 +351,128 @@ it.effect("takes a hub's reset for an unreset usage_limit, then refreshes the sn
+   }),
+ );
+ 
++it.effect("a later adapter reset update does not replace a hub's usage_limit reset", () =>
++  Effect.gen(function* () {
++    const adapter = yield* ProviderAdapter.ProviderAdapterV2.pipe(
++      Effect.provide(
++        Layer.mock(ProviderAdapter.ProviderAdapterV2)({
++          instanceId: ProviderInstanceId.make("codex-hub"),
++          driver: CODEX_DRIVER,
++        }),
++      ),
++    );
++    const instance: ProviderInstance = {
++      instanceId: ProviderInstanceId.make("codex-hub"),
++      driverKind: CODEX_DRIVER,
++      continuationIdentity: { driverKind: CODEX_DRIVER, continuationKey: "hub" },
++      enabled: true,
++      displayName: undefined,
++      orchestrationAdapter: adapter,
++      textGeneration: {
++        generateBranchName: () => Effect.die("unused"),
++        generateCommitMessage: () => Effect.die("unused"),
++        generatePrContent: () => Effect.die("unused"),
++        generateThreadTitle: () => Effect.die("unused"),
++        generateReviewGuide: () => Effect.die("unused"),
++        generateTranscriptionPostProcessing: () => Effect.die("unused"),
++      },
++      snapshot: {
++        refreshUsage: Effect.void,
++        getSnapshot: Effect.succeed({
++          auth: { status: "authenticated", endpoint: "http://hub.test:8317" },
++        } as ServerProvider),
++        refresh: Effect.die("unused"),
++        resolveMaintenance: () => Effect.die("unused"),
++        applyUsageLimits: () => Effect.die("unused"),
++        streamChanges: Stream.empty,
++      },
++    };
++    const instances = Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
++      getInstance: (id) => Effect.succeed(id === instance.instanceId ? instance : undefined),
++    });
++    yield* Effect.gen(function* () {
++      const now = yield* DateTime.now;
++      const eventSink = yield* EventSink.EventSinkV2;
++      const projections = yield* ProjectionStore.ProjectionStoreV2;
++      const ingestor = yield* ProviderEventIngestor.ProviderEventIngestorV2;
++      const idAllocator = yield* IdAllocator.IdAllocatorV2;
++      const threadEvent = yield* threadCreatedEvent(now);
++      yield* eventSink.write({ events: [threadEvent] });
++      const input = {
++        providerSessionId: yield* idAllocator.allocate.providerSession({
++          providerInstanceId: instance.instanceId,
++          threadId: threadEvent.threadId,
++        }),
++        providerInstanceId: instance.instanceId,
++        threadId: threadEvent.threadId,
++      };
++      const providerThreadId = idAllocator.derive.providerThread({
++        driver: CODEX_DRIVER,
++        nativeThreadId: "limited",
++      });
++      const providerTurnId = idAllocator.derive.providerTurn({
++        driver: CODEX_DRIVER,
++        nativeTurnId: "limited-turn",
++      });
++      // The adapter publishes the terminal with no reset and keeps this copy in limitedTurnItems.
++      const failure = makeProviderFailure({
++        class: "usage_limit",
++        message: "Provider rejected turn.",
++      });
++      yield* ingestor.ingestNormalized({
++        ...input,
++        event: {
++          type: "turn.terminal",
++          driver: CODEX_DRIVER,
++          providerThreadId,
++          providerTurnId,
++          runOrdinal: 1,
++          failureItemOrdinal: 1,
++          status: "failed",
++          failure,
++          threadDisposition: "reusable",
++        },
++      });
++      const staleItem = makeProviderFailureTurnItem({
++        driver: CODEX_DRIVER,
++        threadId: threadEvent.threadId,
++        runId: null,
++        nodeId: null,
++        providerThreadId,
++        providerTurnId,
++        itemOrdinal: 1,
++        failure,
++        occurredAt: now,
++      });
++      // account/rateLimits/updated then fills the stale copy from the native snapshot.
++      yield* ingestor.ingestNormalized({
++        ...input,
++        event: {
++          type: "turn_item.updated",
++          driver: CODEX_DRIVER,
++          turnItem: {
++            ...staleItem,
++            failure: { ...staleItem.failure, resetAt: "2026-11-13T15:30:00.000Z" },
++          },
++        },
++      });
++      const stored = yield* projections.getTurnItem({
++        threadId: threadEvent.threadId,
++        itemId: staleItem.id,
++      });
++      assert.equal(
++        stored?.type === "error" ? stored.failure.resetAt : undefined,
++        "2026-11-13T18:00:00.000Z",
++      );
++    }).pipe(
++      Effect.provide(makeLayerTest(layerTestEventSink, instances)),
++      Effect.provideService(UsageLimitResetFallback, {
++        resetAt: () => Effect.succeed("2026-11-13T18:00:00.000Z"),
++      }),
++    );
++  }),
++);
++
+ it.effect("records accepted billed turn usage once without billing the context window", () => {
+   const recorded: Array<ProviderUsageAnalytics.ProviderTurnReport> = [];
+   const layerAnalytics = Layer.succeed(ProviderUsageAnalytics.ProviderTurnAnalytics, {

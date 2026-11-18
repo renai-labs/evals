@@ -1,0 +1,41 @@
+diff --git a/apps/mobile/src/features/threads/pending-thread-feed.test.ts b/apps/mobile/src/features/threads/pending-thread-feed.test.ts
+index b16fab3a2..51902b68c 100644
+--- a/apps/mobile/src/features/threads/pending-thread-feed.test.ts
++++ b/apps/mobile/src/features/threads/pending-thread-feed.test.ts
+@@ -5,8 +5,10 @@ import {
+   EnvironmentId,
+   MessageId,
+   ProjectId,
++  RunId,
+   ThreadId,
+ } from "@t3tools/contracts";
++import { deriveThreadFeedPresentation } from "../../lib/threadActivity";
+ import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
+ import {
+   appendPendingThreadMessages,
+@@ -172,6 +174,25 @@ describe("pending timeline messages", () => {
+     expect(entries[1]?.pendingMessage?.text).toBe("first");
+   });
+ 
++  it("keeps the live Working row after its prompt while that prompt is still in the outbox", () => {
++    const startedAt = "2026-09-06T10:00:01.000Z";
++    const runId = RunId.make("run-1");
++    const entries = appendPendingThreadMessages(
++      deriveThreadFeedPresentation(
++        [],
++        { runId, status: "running", startedAt, completedAt: null },
++        new Set(),
++        new Set(),
++        startedAt,
++      ),
++      [],
++      [pending("prompt")],
++    );
++    const ids = entries.map((entry) => entry.id);
++    expect(ids).toContain(`run-fold:${runId}`);
++    expect(ids.indexOf("prompt")).toBeLessThan(ids.indexOf(`run-fold:${runId}`));
++  });
++
+   it("reuses the message id and suppresses the pending copy when delivery appears", () => {
+     const queued = pending("sent");
+     const optimistic = appendPendingThreadMessages([], [], [queued])[0]!;

@@ -1,21 +1,24 @@
 # Results: 45 t3code pull requests
 
-opencode was tuned on 7 other pull requests. The bots get credit for comments on every push; opencode reviews only the first reviewed commit. The judge is GPT-6 Astra (high). How the pull requests were drawn: [README.md](README.md#the-pull-requests). Reviews left out for a leak: 0.
+opencode was tuned on 7 other pull requests. The bots get credit for comments on every push; opencode reviews only the first reviewed commit. The judge is gateway-codex/openai/gpt-6-astra#high. How the pull requests were drawn: [README.md](README.md#the-pull-requests). Reviews left out for a leak: 0.
 
 ## Totals
 
 | | opencode | CodeRabbit | Macroscope |
 | --- | --- | --- | --- |
-| **Points** (real bugs − wrong claims) | **129** | 26 | 30 |
+| **Points** (real bugs − wrong claims) | **132** | 43 | 36 |
 | Real bugs | 157 | 61 | 43 |
-| Wrong claims | 28 | 35 | 13 |
+| Wrong claims | 25 | 18 | 7 |
+| Suggestions, not counted | 3 | 17 | 6 |
 | Real bugs shared with opencode | | 38 | 24 |
 | Median time to first review | 9.7 min | 8.0 min | **2.1 min** |
 
+A suggestion is a finding that asks for a change to code that works, such as a test, a convention or better performance, and that the judge found is not a real bug. It counts 0, not as a wrong claim.
+
 | opencode against | Better | Equal | Worse |
 | --- | --- | --- | --- |
-| CodeRabbit | 31 | 11 | 3 |
-| Macroscope | 28 | 15 | 2 |
+| CodeRabbit | 28 | 14 | 3 |
+| Macroscope | 28 | 14 | 3 |
 
 ## Bugs per pull request
 
@@ -30,30 +33,30 @@ Each cell: points (real bugs − wrong claims). A bug is one root cause; each re
 | 27904 | -1 (0 − 1) | -1 (0 − 1) | -1 (0 − 1) | 0 | 0 |
 | 27996 | 14 (15 − 1) | 3 (3 − 0) | 10 (10 − 0) | 1 | 6 |
 | 28275 | 0 (1 − 1) | 1 (1 − 0) | 0 (0 − 0) | 1 | 0 |
-| 28592 | 0 (0 − 0) | -1 (0 − 1) | 0 (0 − 0) | 0 | 0 |
+| 28592 | 0 (0 − 0) | 0 (0 − 0) | 0 (0 − 0) | 0 | 0 |
 | 29115 | 0 (0 − 0) | -1 (0 − 1) | 0 (0 − 0) | 0 | 0 |
 | 29914 | 0 (0 − 0) | 0 (0 − 0) | 0 (0 − 0) | 0 | 0 |
-| 29971 | 0 (0 − 0) | -1 (0 − 1) | 0 (0 − 0) | 0 | 0 |
+| 29971 | 0 (0 − 0) | 0 (0 − 0) | 0 (0 − 0) | 0 | 0 |
 | 30383 | -1 (0 − 1) | 0 (0 − 0) | 0 (0 − 0) | 0 | 0 |
 | 30423 | 2 (2 − 0) | 2 (2 − 0) | 0 (0 − 0) | 2 | 0 |
-| 30480 | 0 (0 − 0) | -1 (0 − 1) | 0 (0 − 0) | 0 | 0 |
-| 31012 | 0 (0 − 0) | -1 (0 − 1) | 0 (0 − 0) | 0 | 0 |
+| 30480 | 0 (0 − 0) | 0 (0 − 0) | 0 (0 − 0) | 0 | 0 |
+| 31012 | 0 (0 − 0) | 0 (0 − 0) | 0 (0 − 0) | 0 | 0 |
 | 31653 | 1 (1 − 0) | 0 (0 − 0) | 0 (0 − 0) | 0 | 0 |
 | 31801 | 2 (3 − 1) | 0 (0 − 0) | 0 (0 − 0) | 0 | 0 |
 | 31998 | 2 (2 − 0) | 0 (0 − 0) | 0 (0 − 0) | 0 | 0 |
 | 33133 | 1 (1 − 0) | 0 (0 − 0) | 0 (0 − 0) | 0 | 0 |
 | 33141 | 0 (0 − 0) | 0 (0 − 0) | 0 (0 − 0) | 0 | 0 |
-| 35037 | 0 (0 − 0) | -2 (0 − 2) | 0 (0 − 0) | 0 | 0 |
-| 35135 | 2 (2 − 0) | -1 (1 − 2) | 0 (0 − 0) | 1 | 0 |
-| 35247 | 10 (10 − 0) | 2 (7 − 5) | 10 (15 − 5) | 4 | 5 |
-| 35295 | 1 (3 − 2) | 1 (2 − 1) | 0 (1 − 1) | 2 | 1 |
+| 35037 | 0 (0 − 0) | -1 (0 − 1) | 0 (0 − 0) | 0 | 0 |
+| 35135 | 2 (2 − 0) | 0 (1 − 1) | 0 (0 − 0) | 1 | 0 |
+| 35247 | 10 (10 − 0) | 7 (7 − 0) | 15 (15 − 0) | 4 | 5 |
+| 35295 | 2 (3 − 1) | 2 (2 − 0) | 1 (1 − 0) | 2 | 1 |
 | 35548 | 8 (8 − 0) | 8 (8 − 0) | 1 (1 − 0) | 3 | 1 |
-| 35710 | 2 (2 − 0) | -4 (0 − 4) | -3 (0 − 3) | 0 | 0 |
+| 35710 | 2 (2 − 0) | -2 (0 − 2) | -3 (0 − 3) | 0 | 0 |
 | 36237 | 6 (6 − 0) | 1 (1 − 0) | 1 (1 − 0) | 1 | 1 |
 | 36238 | 6 (8 − 2) | 1 (1 − 0) | 2 (2 − 0) | 1 | 2 |
-| 36343 | 3 (4 − 1) | -2 (1 − 3) | 0 (0 − 0) | 1 | 0 |
+| 36343 | 3 (4 − 1) | 0 (1 − 1) | 0 (0 − 0) | 1 | 0 |
 | 36360 | 1 (1 − 0) | 1 (1 − 0) | 0 (0 − 0) | 1 | 0 |
-| 36368 | -3 (1 − 4) | -3 (0 − 3) | -1 (0 − 1) | 0 | 0 |
+| 36368 | -2 (1 − 3) | -3 (0 − 3) | -1 (0 − 1) | 0 | 0 |
 | 36411 | 2 (2 − 0) | 0 (1 − 1) | 0 (0 − 0) | 1 | 0 |
 | 36465 | 3 (3 − 0) | 2 (2 − 0) | 0 (0 − 0) | 2 | 0 |
 | 36466 | 3 (3 − 0) | 2 (2 − 0) | 3 (3 − 0) | 2 | 2 |
@@ -65,9 +68,9 @@ Each cell: points (real bugs − wrong claims). A bug is one root cause; each re
 | 37325 | 0 (3 − 3) | -1 (1 − 2) | 0 (0 − 0) | 0 | 0 |
 | 37508 | 5 (6 − 1) | 0 (1 − 1) | 0 (0 − 0) | 1 | 0 |
 | 37755 | 4 (5 − 1) | 2 (2 − 0) | 1 (1 − 0) | 2 | 1 |
-| 37771 | 5 (5 − 0) | 2 (3 − 1) | 1 (1 − 0) | 1 | 0 |
+| 37771 | 5 (5 − 0) | 3 (3 − 0) | 1 (1 − 0) | 1 | 0 |
 | 37793 | 1 (2 − 1) | 2 (2 − 0) | 0 (0 − 0) | 0 | 0 |
-| 37814 | 17 (20 − 3) | 3 (3 − 0) | 1 (1 − 0) | 1 | 1 |
+| 37814 | 18 (20 − 2) | 3 (3 − 0) | 1 (1 − 0) | 1 | 1 |
 
 ## Review time per pull request, minutes
 

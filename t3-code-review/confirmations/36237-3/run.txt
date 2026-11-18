@@ -1,0 +1,7 @@
+Re-run without a model at 4d4eb7122f32a2cc60c3a09f467afdbdea9d228d:
+Test Files  1 failed (1) | Tests  1 failed | 57 skipped (58) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:23:57.913] ERROR (#1): Error [AssertionError]: expected 7 to equal 1007
+× reads a newly visible Cursor team's whole history after the first scan 118ms
+FAIL   t3  src/usage/UsageService.test.ts > UsageService > reads a newly visible Cursor team's whole history after the first scan
+AssertionError: expected 7 to equal 1007

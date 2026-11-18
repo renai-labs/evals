@@ -1,0 +1,65 @@
+diff --git a/packages/issue-tracker-linear/src/server/LinearIssueTracker.test.ts b/packages/issue-tracker-linear/src/server/LinearIssueTracker.test.ts
+index 5856bf9c21..d33bcd05fe 100644
+--- a/packages/issue-tracker-linear/src/server/LinearIssueTracker.test.ts
++++ b/packages/issue-tracker-linear/src/server/LinearIssueTracker.test.ts
+@@ -336,6 +336,60 @@ describe("LinearIssueTracker", () => {
+     }),
+   );
+ 
++  it.effect("refuses to react to a comment that is not on the team-verified issue", () =>
++    Effect.gen(function* () {
++      // cmt_ops sits on OPS-5; ENG-1 has no comments. Linear comment ids are workspace-wide.
++      const opsComment = {
++        id: "cmt_ops",
++        body: "ops",
++        createdAt: "2026-07-02T01:00:00.000Z",
++        url: "https://linear.app/acme/issue/OPS-5#comment-cmt_ops",
++        user: THEO,
++        issue: { id: "iss_OPS-5", identifier: "OPS-5", team: { key: "OPS" } },
++        reactions: [{ id: "r_own", emoji: "👍", user: JULIUS }],
++      };
++      const { tracker, requests } = fakeLinear({
++        T3Viewer: () => ({ viewer: JULIUS, teams: { nodes: [] } }),
++        T3Issue: (variables) => ({ issue: bareDetail(String(variables.id)) }),
++        T3Comments: () => ({
++          issue: {
++            comments: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } },
++          },
++        }),
++        T3CommentReactions: (variables) =>
++          variables.id === "cmt_ops" ? { comment: opsComment } : { comment: null },
++        T3ReactionCreate: () => ({ reactionCreate: { success: true } }),
++        T3ReactionDelete: () => ({ reactionDelete: { success: true } }),
++      });
++      const api = yield* tracker;
++
++      yield* Effect.exit(
++        api.setReaction({
++          ...target,
++          key: "ENG-1",
++          subjectId: "cmt_ops",
++          content: "thumbs-up",
++          reacted: true,
++        }),
++      );
++      yield* Effect.exit(
++        api.setReaction({
++          ...target,
++          key: "ENG-1",
++          subjectId: "cmt_ops",
++          content: "thumbs-up",
++          reacted: false,
++        }),
++      );
++      const writes = requests
++        .map((request) => request.operation)
++        .filter(
++          (operation) => operation === "T3ReactionCreate" || operation === "T3ReactionDelete",
++        );
++      expect(writes).toEqual([]);
++    }),
++  );
++
+   it("offers plain templates as drafts and form or rich ones as links into Linear", () => {
+     const labels = new Map([["lbl_bug", "Bug"]]);
+     const plain = LinearIssueTracker.toTemplate(

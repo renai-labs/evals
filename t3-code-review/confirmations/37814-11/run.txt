@@ -1,0 +1,7 @@
+Re-run without a model at 0e0e5ed19691d94b0b1685ed5f6dd95d2aa42e67:
+Test Files  1 failed (1) | Tests  1 failed | 7 skipped (8) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:54:51.602] ERROR (#1): Error [AssertionError]: expected [ 'project:tracker-bound', …(1) ] to deeply equal [ 'project:tracker-bound-live' ]
+× unbinds a deleted project from its issue tracker 215ms
+FAIL   t3  src/project/ProjectService.deletion.test.ts > unbinds a deleted project from its issue tracker
+AssertionError: expected [ 'project:tracker-bound', …(1) ] to deeply equal [ 'project:tracker-bound-live' ]

@@ -1,0 +1,31 @@
+diff --git a/packages/issue-tracker-linear/src/server/LinearIssueTracker.test.ts b/packages/issue-tracker-linear/src/server/LinearIssueTracker.test.ts
+index 5856bf9c21..fd7114f75f 100644
+--- a/packages/issue-tracker-linear/src/server/LinearIssueTracker.test.ts
++++ b/packages/issue-tracker-linear/src/server/LinearIssueTracker.test.ts
+@@ -1,5 +1,6 @@
+ import { describe, expect, it } from "@effect/vitest";
+ import * as Effect from "effect/Effect";
++import * as Exit from "effect/Exit";
+ import * as Layer from "effect/Layer";
+ import * as Option from "effect/Option";
+ import { HttpClient, HttpClientResponse } from "effect/http";
+@@ -248,6 +249,19 @@ describe("LinearIssueTracker", () => {
+     }),
+   );
+ 
++  it.effect("does not read another team's issue under the bound team", () =>
++    Effect.gen(function* () {
++      const { tracker } = fakeLinear({
++        T3Viewer: () => ({ viewer: JULIUS, teams: { nodes: [] } }),
++        T3Issue: (variables) => ({ issue: bareDetail(String(variables.id)) }),
++      });
++      const api = yield* tracker;
++      // A key is "the issue's native id within the scope"; OPS-3 is not within team ENG.
++      const foreign = yield* Effect.exit(api.getIssue({ ...target, key: "OPS-3" }));
++      expect(Exit.isFailure(foreign)).toBe(true);
++    }),
++  );
++
+   it.effect("closes through the team's completed state, without a key or outside the team", () =>
+     Effect.gen(function* () {
+       const updates: Array<Record<string, unknown>> = [];

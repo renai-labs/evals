@@ -1,0 +1,9 @@
+Re-run without a model at 7834c7b1321411f8de2d746be2283e0fd39f3b19:
+Test Files  1 failed (1) | Tests  1 failed | 73 skipped (74) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:14:00.708] ERROR (#1): Error [AssertionError]: expected 'Cause([Fail(PreviewAutomationControlI…' to be 'ok' // Object.is equality
+actual: 'Cause([Fail(PreviewAutomationControlInterruptedError: This browser tab is closed. Call preview_open. (cause: {"_tag":"PreviewAutomationControlInterruptedError","message":"This browser tab is closed.","detail":"closed"}))])',
+× an interrupted client close does not leave a listed tab that refuses every operation 36ms
+FAIL   t3  src/preview/ServerBrowser.test.ts > an interrupted client close does not leave a listed tab that refuses every operation
+AssertionError: expected 'Cause([Fail(PreviewAutomationControlI…' to be 'ok' // Object.is equality
+Received: "Cause([Fail(PreviewAutomationControlInterruptedError: This browser tab is closed. Call preview_open. (cause: {"_tag":"PreviewAutomationControlInterruptedError","message":"This browser tab is closed.","detail":"closed"}))])"

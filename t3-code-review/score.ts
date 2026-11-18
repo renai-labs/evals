@@ -9,14 +9,17 @@
 // The agent's review of each pull request is in runs/<pr>/. The bots are scored from their comments in cases.json, by the same judge
 // and the same rules. The judge's answers are saved in runs/<pr>/: groups.json and checks.<commit>.json.
 //
-// The judge does two jobs on each pull request:
-//   group   all findings of the agent and of both bots: which ones report the same defect, that is, the same root
-//           cause that one fix repairs. The judge sees the text only, without the reviewers.
+// The judge does three jobs on each pull request:
+//   claim   each finding of the agent and of both bots: does it say the code is wrong (a bug), or does it suggest a
+//           change to code that works (tests, style, a convention, performance)? The judge sees the text only,
+//           without the reviewers. The bots post suggestions by design; a suggestion is not a wrong bug claim.
+//   group   all findings: which ones report the same defect, that is, the same root cause that one fix repairs. The
+//           judge sees the text only, without the reviewers.
 //   check   each defect: is it a real bug that this pull request introduces? The judge reads the code at each commit
 //           the defect's findings are about (the snapshot for the agent, the commit of the comment for a bot), with all
 //           of its findings at that commit side by side. So one defect at one commit gets one verdict for everyone.
-// Per reviewer, a defect counts once: valid when any of its findings is valid, else wrong when any is invalid; `unsure`
-// counts 0. Points = valid defects - wrong defects.
+// Per reviewer, a defect counts once: valid when any of its findings is valid, else wrong when any finding that claims
+// a bug is invalid; an invalid suggestion and `unsure` count 0. Points = valid defects - wrong defects.
 // A review whose trace broke the rules (see `leaks` in session.ts) is left out. A saved judge answer is reused only for
 // the same question.
 
@@ -85,15 +88,40 @@ const remembered = async <T>(file: string, question: string, ask: () => Promise<
 const described = (finding: Finding) => `${finding.file}:${finding.line ?? "?"} ${finding.title}\n${finding.body}`
 const listed = (findings: Finding[]) => findings.map((finding, index) => `[${index}] ${described(finding)}`).join("\n\n")
 
+/**
+ * A bot comment as the judge sees it: at most 4,000 characters. A longer comment first loses its collapsed blocks, such
+ * as CodeRabbit's analysis chain of scripts and output, which come before the finding; otherwise the cut can fall before
+ * the finding. Comments within the limit stay as they are.
+ */
+const limit = 4000
+const judged = (body: string) => (body.length <= limit ? body : body.replaceAll(/<details>[\s\S]*?<\/details>/g, "").replaceAll(/\n{3,}/g, "\n\n").trim()).slice(0, limit)
+
 /** Every finding on a case: the agent's at the snapshot, and each bot comment at the commit it was posted on. */
 const claimsOf = async (folder: string, c: ReviewCase): Promise<Claim[]> => [
   ...((await Bun.file(`${folder}/findings.json`).json()) as Finding[]).map((finding) => ({ ...finding, by: "agent", commit: c.snapshot })),
   ...c.comments
     .filter((comment) => bots.includes(comment.by) && comment.by in c.botCommentCounts)
-    .map((comment) => ({ file: comment.file, line: comment.line ?? undefined, title: "", body: comment.body.slice(0, 4000), by: comment.by, commit: comment.commit ?? c.snapshot })),
+    .map((comment) => ({ file: comment.file, line: comment.line ?? undefined, title: "", body: judged(comment.body), by: comment.by, commit: comment.commit ?? c.snapshot })),
 ]
 
-/** Job 1: all findings of a case grouped into distinct defects, one root cause each. Returns groups of indexes into `claims`. */
+type Kind = "bug" | "suggestion"
+
+/** Job 1: what each finding of a case claims, a bug or a suggestion, from the text only. Returns the kind by index into `claims`. */
+const classify = async (folder: string, c: ReviewCase, claims: Claim[]) => {
+  const question = await prompt("judge-claim.md", { repo, pr: c.pr, title: c.title, findings: listed(claims) })
+  const answers = await remembered<{ comment: number; kind: Kind }>(`${folder}/claims.json`, question, async () => {
+    if (claims.length === 0) return []
+    const session = await judgeSession({ cwd: scratch, tools: false, prompt: question })
+    if (session.error) throw new Error(`${folder}: ${session.error}`)
+    const kinds = answerList<{ comment: number; kind: Kind }>(session.text, "claims")
+    const isComplete = kinds && claims.every((_, index) => kinds.filter((each) => each.comment === index && (each.kind === "bug" || each.kind === "suggestion")).length === 1)
+    if (!isComplete) throw new Error(`${folder}: the judge did not sort every finding once`)
+    return kinds
+  })
+  return claims.map((_, index) => answers.find((each) => each.comment === index)!.kind)
+}
+
+/** Job 2: all findings of a case grouped into distinct defects, one root cause each. Returns groups of indexes into `claims`. */
 const group = async (folder: string, c: ReviewCase, claims: Claim[]) => {
   const question = await prompt("judge-group.md", { repo, pr: c.pr, title: c.title, findings: listed(claims) })
   return remembered<Group>(`${folder}/groups.json`, question, async () => {
@@ -108,7 +136,7 @@ const group = async (folder: string, c: ReviewCase, claims: Claim[]) => {
 }
 
 /**
- * Job 2: each defect with a finding at `commit`, valid, invalid or unsure, with the code open at `commit` and no web.
+ * Job 3: each defect with a finding at `commit`, valid, invalid or unsure, with the code open at `commit` and no web.
  * The judge sees all findings of a defect at that commit together, so the defect gets one verdict for every reviewer.
  * Returns the verdict by group index.
  */
@@ -133,27 +161,34 @@ const check = async (folder: string, c: ReviewCase, claims: Claim[], groups: Gro
   return new Map(asked.map(({ index }, number) => [index, checks.find((each) => each.defect === number)!.verdict]))
 }
 
-type Score = { defects: number; invalid: number; points: number }
+type Score = { defects: number; invalid: number; points: number; suggestions: number }
 
-/** Per defect, the outcome for the findings that `mine` selects: valid when any is valid, else invalid when any is invalid. */
-type Outcome = Verdict | undefined
+/**
+ * Per defect, the outcome for the findings that `mine` selects: valid when any is valid, else invalid when any finding
+ * that claims a bug is invalid, else `suggestion` when its invalid findings only suggest a change.
+ */
+type Outcome = Verdict | "suggestion" | undefined
 const scoreOf = (outcomes: Outcome[]): Score => {
   const defects = outcomes.filter((each) => each === "valid").length
   const invalid = outcomes.filter((each) => each === "invalid").length
-  return { defects, invalid, points: defects - invalid }
+  return { defects, invalid, points: defects - invalid, suggestions: outcomes.filter((each) => each === "suggestion").length }
 }
 
 /** One case: one grouping of the agent's and the bots' findings, one check per commit, then a score per reviewer. */
 const scoreCase = async (c: ReviewCase) => {
   const folder = `${root}/runs/${c.pr}`
   const claims = await claimsOf(folder, c)
+  const kinds = await classify(folder, c, claims)
   const groups = await group(folder, c, claims)
   const commits = [...new Set(claims.map((claim) => claim.commit))]
   const verdicts = new Map(await inParallel(commits, Math.min(2, parallel), async (commit) => [commit, await check(folder, c, claims, groups, commit)] as const))
   const outcomes = (mine: (claim: Claim) => boolean): Outcome[] =>
     groups.map((each, index) => {
-      const found = each.findings.map((finding) => claims[finding]!).filter(mine).map((claim) => verdicts.get(claim.commit)!.get(index)!)
-      return found.includes("valid") ? "valid" : found.includes("invalid") ? "invalid" : found.length ? "unsure" : undefined
+      const found = each.findings.filter((finding) => mine(claims[finding]!)).map((finding) => ({ kind: kinds[finding]!, verdict: verdicts.get(claims[finding]!.commit)!.get(index)! }))
+      if (found.some((each) => each.verdict === "valid")) return "valid"
+      if (found.some((each) => each.verdict === "invalid" && each.kind === "bug")) return "invalid"
+      if (found.some((each) => each.verdict === "invalid")) return "suggestion"
+      return found.length ? "unsure" : undefined
     })
   const theirs = Object.fromEntries(bots.map((name) => [name, outcomes((claim) => claim.by === name)]))
   const mine = outcomes((claim) => claim.by === "agent")
@@ -180,66 +215,68 @@ const botTime = (c: ReviewCase, bot: string) => {
 }
 
 type Row = (typeof scored)[number]
-const cell = (score: Score) => `${score.points} (${score.defects} - ${score.invalid})`
-const total = (rows: Row[], pick: (row: Row) => Score) => cell({ points: sum(rows.map((row) => pick(row).points)), defects: sum(rows.map((row) => pick(row).defects)), invalid: sum(rows.map((row) => pick(row).invalid)) })
-
-/** Better, equal and worse pull requests against each bot, and the totals per reviewer. */
-const summary = (rows: Row[]) => {
-  const tally = (bot: string) => {
-    const results = rows.flatMap((row) => (bot in row.c.botCommentCounts ? [Math.sign(row.agent.points - row.bots[bot]!.points)] : []))
-    return `${results.filter((each) => each > 0).length} better, ${results.filter((each) => each === 0).length} equal, ${results.filter((each) => each < 0).length} worse`
-  }
-  return [
-    ...bots.map((bot) => `Against ${botNames[bot]}: ${tally(bot)}.`),
-    `Mean review time: ${minutes(sum(rows.map((each) => each.seconds)) / rows.length)} min.`,
-    "",
-    `| | Agent | CodeRabbit | Macroscope |`,
-    "| --- | --- | --- | --- |",
-    `| Points (valid defects - wrong defects) | ${total(rows, (row) => row.agent)} | ${total(rows, (row) => row.bots.coderabbitai!)} | ${total(rows, (row) => row.bots.macroscopeapp!)} |`,
-    `| Shared with the agent | | ${sum(rows.map((row) => row.shared.coderabbitai!))} | ${sum(rows.map((row) => row.shared.macroscopeapp!))} |`,
-  ]
+const cell = (score: Score) => `${score.points} (${score.defects} − ${score.invalid})`
+const totalOf = (rows: Row[], pick: (row: Row) => Score): Score => {
+  const each = rows.map(pick)
+  return { points: sum(each.map((s) => s.points)), defects: sum(each.map((s) => s.defects)), invalid: sum(each.map((s) => s.invalid)), suggestions: sum(each.map((s) => s.suggestions)) }
+}
+const median = (values: number[]) => {
+  const sorted = values.toSorted((a, b) => a - b)
+  const middle = Math.floor(sorted.length / 2)
+  return sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2
 }
 
-/** One batch: its summary, then the bugs and the times per pull request. */
-const section = (batch: number, rows: Row[]) => [
-  `## Batch ${batch}: ${rows.length} pull requests`,
+const rows = scored.toSorted((a, b) => a.c.pr - b.c.pr)
+const agent = totalOf(rows, (row) => row.agent)
+const [rabbit, macro] = bots.map((bot) => totalOf(rows, (row) => row.bots[bot]!)) as [Score, Score]
+const firstRound = (bot: string) => median(rows.flatMap((row) => botTime(row.c, bot).first ?? []))
+const tally = (bot: string) => {
+  const results = rows.flatMap((row) => (bot in row.c.botCommentCounts ? [Math.sign(row.agent.points - row.bots[bot]!.points)] : []))
+  return `| ${botNames[bot]} | ${results.filter((each) => each > 0).length} | ${results.filter((each) => each === 0).length} | ${results.filter((each) => each < 0).length} |`
+}
+const timeMedians = [median(rows.map((row) => row.seconds)), firstRound("coderabbitai"), firstRound("macroscopeapp")].map(minutes)
+
+const report = [
+  `# Results: ${rows.length} t3code pull requests`,
   "",
-  ...summary(rows),
+  `opencode was tuned on 7 other pull requests. The bots get credit for comments on every push; opencode reviews only the first reviewed commit. The judge is ${judge}. How the pull requests were drawn: [README.md](README.md#the-pull-requests). Reviews left out for a leak: ${leaked.filter(Boolean).length}.`,
   "",
-  "### Bugs",
+  "## Totals",
   "",
-  "Each cell is points (valid defects - wrong defects). A defect is one root cause; each reviewer gets it once. Shared: valid defects that the agent and the bot both reported.",
+  "| | opencode | CodeRabbit | Macroscope |",
+  "| --- | --- | --- | --- |",
+  `| **Points** (real bugs − wrong claims) | **${agent.points}** | ${rabbit.points} | ${macro.points} |`,
+  `| Real bugs | ${agent.defects} | ${rabbit.defects} | ${macro.defects} |`,
+  `| Wrong claims | ${agent.invalid} | ${rabbit.invalid} | ${macro.invalid} |`,
+  `| Suggestions, not counted | ${agent.suggestions} | ${rabbit.suggestions} | ${macro.suggestions} |`,
+  `| Real bugs shared with opencode | | ${sum(rows.map((row) => row.shared.coderabbitai!))} | ${sum(rows.map((row) => row.shared.macroscopeapp!))} |`,
+  `| Median time to first review | ${timeMedians[0]} min | ${timeMedians[1]} min | **${timeMedians[2]} min** |`,
   "",
-  `| PR | Agent | CodeRabbit | Macroscope | Shared with CodeRabbit | Shared with Macroscope |`,
+  "A suggestion is a finding that asks for a change to code that works, such as a test, a convention or better performance, and that the judge found is not a real bug. It counts 0, not as a wrong claim.",
+  "",
+  "| opencode against | Better | Equal | Worse |",
+  "| --- | --- | --- | --- |",
+  ...bots.map(tally),
+  "",
+  "## Bugs per pull request",
+  "",
+  "Each cell: points (real bugs − wrong claims). A bug is one root cause; each reviewer gets it once. Shared: real bugs that opencode and the bot both reported.",
+  "",
+  "| PR | opencode | CodeRabbit | Macroscope | Shared with CodeRabbit | Shared with Macroscope |",
   "| --- | --- | --- | --- | --- | --- |",
   ...rows.map((row) => `| ${row.c.pr} | ${cell(row.agent)} | ${cell(row.bots.coderabbitai!)} | ${cell(row.bots.macroscopeapp!)} | ${row.shared.coderabbitai} | ${row.shared.macroscopeapp} |`),
   "",
-  "### Time, minutes",
+  "## Review time per pull request, minutes",
   "",
-  "Bot times come from their GitHub check runs: the first round is the round on the snapshot, all rounds is every push.",
+  "Bot times come from their GitHub check runs. First round: the review of the commit opencode also reviewed. All rounds: every push, with the number of rounds.",
   "",
-  `| PR | Agent | CodeRabbit first round | CodeRabbit all rounds | Macroscope first round | Macroscope all rounds |`,
+  "| PR | opencode | CodeRabbit first round | CodeRabbit all rounds | Macroscope first round | Macroscope all rounds |",
   "| --- | --- | --- | --- | --- | --- |",
   ...rows.map((row) => {
-    const [rabbit, macro] = bots.map((bot) => botTime(row.c, bot))
-    return `| ${row.c.pr} | ${minutes(row.seconds)} | ${minutes(rabbit!.first)} | ${minutes(rabbit!.all)} (${rabbit!.rounds}) | ${minutes(macro!.first)} | ${minutes(macro!.all)} (${macro!.rounds}) |`
+    const [r, m] = bots.map((bot) => botTime(row.c, bot))
+    return `| ${row.c.pr} | ${minutes(row.seconds)} | ${minutes(r!.first)} | ${minutes(r!.all)} (${r!.rounds}) | ${minutes(m!.first)} | ${minutes(m!.all)} (${m!.rounds}) |`
   }),
-  "",
-]
-
-const rows = cases.flatMap((c) => scored.filter((each) => each.c.pr === c.pr))
-const batches = [...new Set(rows.map((row) => row.c.batch))].toSorted((a, b) => a - b)
-const report = [
-  `# Results, judged by ${judge}`,
-  "",
-  "The agent was tuned on 7 other pull requests. The bots get credit for comments on every push; the agent reviews only the snapshot. Each batch is a separate random draw; see select.ts.",
-  "",
-  `## All ${rows.length} pull requests`,
-  "",
-  `Left out for a leak: ${leaked.filter(Boolean).length}.`,
-  ...summary(rows),
-  "",
-  ...batches.flatMap((batch) => section(batch, rows.filter((row) => row.c.batch === batch))),
+  `| **Median** | **${timeMedians[0]}** | **${timeMedians[1]}** | | **${timeMedians[2]}** | |`,
 ].join("\n")
 await Bun.write(`${root}/results.md`, report + "\n")
 console.log(report)

@@ -1,0 +1,63 @@
+diff --git a/apps/server/src/vcs/GitVcsDriver.test.ts b/apps/server/src/vcs/GitVcsDriver.test.ts
+index 7c48936aa..df7e60464 100644
+--- a/apps/server/src/vcs/GitVcsDriver.test.ts
++++ b/apps/server/src/vcs/GitVcsDriver.test.ts
+@@ -918,6 +918,58 @@ it.effect("a branch switch landing after the snapshot belongs to the next checkp
+   }).pipe(Effect.scoped, Effect.provide(layerGitContract)),
+ );
+ 
++it.effect("a turn without a branch switch keeps its diff when the reflog clock stepped back", () =>
++  Effect.gen(function* () {
++    const fileSystem = yield* FileSystem.FileSystem;
++    const path = yield* Path.Path;
++    const driver = yield* GitVcsDriver.makeVcsDriverShape();
++    const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-checkpoint-clock-" });
++    const gitAt = (at: number, args: ReadonlyArray<string>) =>
++      driver.execute({
++        operation: "checkpoint-test",
++        cwd,
++        args,
++        env: { GIT_COMMITTER_DATE: `@${at} +0000`, GIT_AUTHOR_DATE: `@${at} +0000` },
++      });
++    yield* gitAt(100, ["init", "-b", "main"]);
++    yield* gitAt(100, ["config", "user.name", "Test"]);
++    yield* gitAt(100, ["config", "user.email", "test@test.com"]);
++    yield* fileSystem.writeFileString(path.join(cwd, "f.txt"), "A\n");
++    yield* gitAt(100, ["add", "."]);
++    yield* gitAt(100, ["commit", "-m", "a"]);
++    yield* gitAt(100, ["checkout", "-b", "b"]);
++    yield* fileSystem.writeFileString(path.join(cwd, "f.txt"), "B\n");
++    yield* gitAt(100, ["commit", "-am", "b"]);
++    yield* gitAt(100, ["checkout", "main"]);
++    // HEAD returns to main repeatedly while the clock steps between 1000 and 500.
++    yield* gitAt(1000, ["reset", "--hard", "HEAD"]);
++    yield* gitAt(500, ["reset", "--hard", "HEAD"]);
++    yield* gitAt(500, ["checkout", "b"]);
++    yield* gitAt(500, ["checkout", "main"]);
++    yield* gitAt(1000, ["reset", "--hard", "HEAD"]);
++    const [first, second] = ["1", "2"].map((turn) =>
++      CheckpointRef.make(`refs/t3/checkpoints/clock-step/${turn}`),
++    ) as [CheckpointRef, CheckpointRef];
++
++    yield* fileSystem.writeFileString(path.join(cwd, "f.txt"), "edited\n");
++    yield* driver.checkpoints.captureCheckpoint({ cwd, checkpointRef: first });
++    yield* fileSystem.writeFileString(path.join(cwd, "f.txt"), "edited again\n");
++    yield* driver.checkpoints.captureCheckpoint({
++      cwd,
++      checkpointRef: second,
++      previousCheckpointRef: first,
++    });
++
++    const patch = yield* driver.checkpoints.diffCheckpoints({
++      cwd,
++      fromCheckpointRef: first,
++      toCheckpointRef: second,
++      ignoreWhitespace: false,
++    });
++    assert.include(patch, "-edited\n+edited again\n");
++  }).pipe(Effect.scoped, Effect.provide(layerGitContract)),
++);
++
+ it.effect("checkpoint capture preserves racy edits made after resetting the index", () =>
+   Effect.gen(function* () {
+     const fileSystem = yield* FileSystem.FileSystem;

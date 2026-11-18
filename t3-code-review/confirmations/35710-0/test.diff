@@ -1,0 +1,54 @@
+diff --git a/apps/server/src/orchestration-v2/ProviderTurnStartService.test.ts b/apps/server/src/orchestration-v2/ProviderTurnStartService.test.ts
+index c7f37a7ca..a4b941faf 100644
+--- a/apps/server/src/orchestration-v2/ProviderTurnStartService.test.ts
++++ b/apps/server/src/orchestration-v2/ProviderTurnStartService.test.ts
+@@ -290,6 +290,7 @@ function makeLocalCommandHarness(input: {
+   readonly writeFailure?: unknown;
+   readonly failReadsAfterRunning?: boolean;
+   readonly recoveryReadFailure?: string;
++  readonly forkBaseline?: RunExecutionService.RunExecutionServiceV2Shape["forkBaseline"];
+   readonly previousTurn?: {
+     readonly runStatus: "failed" | "completed";
+     readonly turnStatus: "running" | "completed" | "interrupted";
+@@ -1026,7 +1027,7 @@ function makeLocalCommandHarness(input: {
+         Layer.mock(ProviderAuthService.ProviderAuthService)({ tryHandlePromptCommand }),
+         Layer.mock(RunExecutionService.RunExecutionServiceV2)({
+           startRootRun,
+-          forkBaseline: () => Effect.succeed(Effect.void),
++          forkBaseline: input.forkBaseline ?? (() => Effect.succeed(Effect.void)),
+         }),
+         Layer.succeed(ProviderUsageAnalytics.ProviderTurnAnalytics, {
+           runStarted: () => Effect.void,
+@@ -1272,6 +1273,32 @@ effectIt.effect(
+     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+ );
+ 
++effectIt.effect("captures the baseline after session startup hooks write to the workspace", () =>
++  Effect.gen(function* () {
++    const workspace = new Set<string>(["README.md"]);
++    let baselineFiles: ReadonlyArray<string> | undefined;
++    const harness = makeLocalCommandHarness({
++      text: "Continue",
++      failReadsAfterRunning: true,
++      // Like the real service: the capture starts at once on a child fiber.
++      forkBaseline: () =>
++        Effect.sync(() => {
++          baselineFiles = [...workspace];
++        }).pipe(Effect.forkChild({ startImmediately: true }), Effect.map(Fiber.join)),
++    });
++    const open = harness.open.getMockImplementation()!;
++    harness.open.mockImplementation(() =>
++      // An ACP `session_start` hook writes a project file while the session opens.
++      Effect.sync(() => workspace.add("hook-output.txt")).pipe(Effect.andThen(open())),
++    );
++
++    yield* harness.start;
++
++    expect(harness.startRootRun).toHaveBeenCalledOnce();
++    expect(baselineFiles).toEqual(["README.md", "hook-output.txt"]);
++  }),
++);
++
+ effectIt.effect("recovers an abandoned failed turn before continuing its native conversation", () =>
+   Effect.gen(function* () {
+     const harness = makeLocalCommandHarness({

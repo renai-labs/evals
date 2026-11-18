@@ -1,0 +1,8 @@
+$ cd apps/server && ./node_modules/.bin/vp test run src/cli/up.status.test.ts
+
+Re-run without a model at 88d0f569d1b5c222586f282c0660ea40f877b248:
+ Test Files  1 failed (1) |       Tests  1 failed (1) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[19:23:16.694] ERROR (#13): Error [AssertionError]: expected 'This machine\n  Background service  n…' not to match /Local network\s+on$/m
+ FAIL  src/cli/up.status.test.ts > t3 status > does not report the local network on when no service applies service.env
+AssertionError: expected 'This machine\n  Background service  n…' not to match /Local network\s+on$/m

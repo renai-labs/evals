@@ -1,0 +1,6 @@
+Re-run without a model at 020e9db18ec40aa74de664f32c1d58b580efe8f6:
+Test Files  1 failed (1) | Tests  1 failed | 18 skipped (19) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+× treats a copied snapshot and the uploaded draft image it came from as the same payload 6ms
+FAIL   unit  src/lib/composerContextRecords.test.ts > composerContextRecords > treats a copied snapshot and the uploaded draft image it came from as the same payload
+AssertionError: expected false to be true // Object.is equality

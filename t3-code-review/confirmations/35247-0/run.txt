@@ -1,0 +1,7 @@
+Re-run without a model at b851702b05a7ab019de61ee5f8b1c0a075e7e1d4:
+Test Files  1 failed (1) | Tests  1 failed | 6 skipped (7) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:12:44.948] ERROR (#10): Error [AssertionError]: expected 'published' to equal 'no-colors'
+× refuses to publish a theme whose colors name no color role 74ms
+FAIL   t3  src/environmentTheme.test.ts > environment theme > refuses to publish a theme whose colors name no color role
+AssertionError: expected 'published' to equal 'no-colors'

@@ -1,0 +1,7 @@
+Re-run without a model at ef86c2ed9033d84074b635ca6898441d4523084f:
+Test Files  1 failed (1) | Tests  1 failed | 61 skipped (62) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:29:06.657] ERROR (#524): Error [AssertionError]: the follow-up settled with a wake's reply before its own prompt ran: expected 'WAKE REPLY' to equal null
+× a wake does not settle a follow-up whose own run is still queue-held 129ms
+FAIL  src/orchestration-v2/DelegatedCompletionDelivery.test.ts > subagent follow-ups > a wake does not settle a follow-up whose own run is still queue-held
+AssertionError: the follow-up settled with a wake's reply before its own prompt ran: expected 'WAKE REPLY' to equal null

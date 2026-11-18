@@ -1,0 +1,7 @@
+Re-run without a model at 4d4eb7122f32a2cc60c3a09f467afdbdea9d228d:
+Test Files  1 failed (1) | Tests  1 failed | 15 skipped (16) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:23:54.613] ERROR (#1): Error [AssertionError]: expected 'Cursor account usage could not be rea…' to equal null
+× includes every team when each request answers within its own timeout 77ms
+FAIL   root  packages/provider-cursor/src/server/accountUsage.test.ts > Cursor account history > includes every team when each request answers within its own timeout
+AssertionError: expected 'Cursor account usage could not be rea…' to equal null

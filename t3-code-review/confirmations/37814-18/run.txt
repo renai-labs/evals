@@ -1,0 +1,7 @@
+Re-run without a model at 0e0e5ed19691d94b0b1685ed5f6dd95d2aa42e67:
+Test Files  1 failed (1) | Tests  1 failed | 4 skipped (5) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[16:01:53.298] ERROR (#1): Error [AssertionError]: expected [ …(250) ] to have a length of 251 but got 250
+× probes a credential for every team it reaches, past Linear's first page 251ms
+FAIL   root  packages/issue-tracker-linear/src/server/LinearIssueTracker.test.ts > LinearIssueTracker > probes a credential for every team it reaches, past Linear's first page
+AssertionError: expected [ …(250) ] to have a length of 251 but got 250

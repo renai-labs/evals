@@ -1,0 +1,7 @@
+Re-run without a model at 2ed00b7e76c5159d94a1dc8162ae02fcefe3a319:
+Test Files  1 failed (1) | Tests  1 failed | 100 skipped (101) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[19:30:43.939] ERROR (#3064): Error [AssertionError]: stop cancels the pending retry: expected true to be false
+× restarts a continuation that failed before its prompt, unless stopped (true) 59ms
+FAIL  src/orchestration-v2/runtimeLayer.test.ts > OrchestrationV2LayerLive lifecycle > restarts a continuation that failed before its prompt, unless stopped (true)
+AssertionError: stop cancels the pending retry: expected true to be false

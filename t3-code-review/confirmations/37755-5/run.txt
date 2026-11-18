@@ -1,0 +1,7 @@
+Re-run without a model at 209f7842acc670b6fcdd858d726b42cb45dc0834:
+Test Files  1 failed (1) | Tests  1 failed (1) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:38:44.696] ERROR (#10): Error [AssertionError]: Failed prerelease builds are retried manually, not on every merge: expected 'ios_build=true\nios_profile=testfligh…' to not include 'ios_build=true'
+× does not rebuild a failed local iOS testflight build on the next merge 893ms
+FAIL   root  scripts/mobile-eas-production-workflow.test.ts > mobile production reconcile > does not rebuild a failed local iOS testflight build on the next merge
+AssertionError: Failed prerelease builds are retried manually, not on every merge: expected 'ios_build=true\nios_profile=testfligh…' to not include 'ios_build=true'

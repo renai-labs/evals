@@ -1,0 +1,7 @@
+Re-run without a model at 2ed00b7e76c5159d94a1dc8162ae02fcefe3a319:
+Test Files  1 failed (1) | Tests  1 failed | 35 skipped (36) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[19:32:52.606] ERROR (#1): Error [AssertionError]: expected 60000 to be undefined
+× does not back off to retry a restart continuation that needs sign-in 17ms
+FAIL   t3  src/orchestration-v2/ProviderTurnStartService.test.ts > does not back off to retry a restart continuation that needs sign-in
+AssertionError: expected 60000 to be undefined

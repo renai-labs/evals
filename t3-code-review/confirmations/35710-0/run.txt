@@ -1,0 +1,7 @@
+Re-run without a model at 929ef55d84d87faf99174a397384b0678c485a5c:
+Test Files  1 failed (1) | Tests  1 failed | 50 skipped (51) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:20:33.285] ERROR (#1): Error [AssertionError]: expected [ 'README.md' ] to deeply equal [ 'README.md', 'hook-output.txt' ]
+× captures the baseline after session startup hooks write to the workspace 22ms
+FAIL   t3  src/orchestration-v2/ProviderTurnStartService.test.ts > captures the baseline after session startup hooks write to the workspace
+AssertionError: expected [ 'README.md' ] to deeply equal [ 'README.md', 'hook-output.txt' ]

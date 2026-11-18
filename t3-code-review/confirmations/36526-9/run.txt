@@ -1,0 +1,7 @@
+Re-run without a model at 481b333c28fa8c3ccc29344b111609d3045ad1bb:
+Test Files  1 failed (1) | Tests  1 failed | 164 skipped (165) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:37:57.806] ERROR (#547): Error [AssertionError]: expected [] to deeply equal [ [ 'gpt-5.4', 'gpt-5.5' ] ]
+× shows the model switch a manual resume brings 187ms
+FAIL   t3  src/orchestration-v2/runtimeLayer.test.ts > usage-limit recovery > shows the model switch a manual resume brings
+AssertionError: expected [] to deeply equal [ [ 'gpt-5.4', 'gpt-5.5' ] ]

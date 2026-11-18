@@ -1,0 +1,118 @@
+diff --git a/apps/server/src/orchestration-v2/ProviderTurnStartService.test.ts b/apps/server/src/orchestration-v2/ProviderTurnStartService.test.ts
+index ad6e45690..86a3953df 100644
+--- a/apps/server/src/orchestration-v2/ProviderTurnStartService.test.ts
++++ b/apps/server/src/orchestration-v2/ProviderTurnStartService.test.ts
+@@ -20,7 +20,9 @@ import {
+   ThreadId,
+   ProjectId,
+   type OrchestrationV2ThreadProjection,
++  type OrchestrationV2TurnItem,
+   OrchestrationV2DomainEvent,
++  TurnItemId,
+ } from "@t3tools/contracts";
+ import * as Cause from "effect/Cause";
+ import * as DateTime from "effect/DateTime";
+@@ -273,6 +275,8 @@ function makeLocalCommandHarness(input: {
+   readonly text: string;
+   readonly manualContinuation?: boolean;
+   readonly nativeResumeUnsupported?: boolean;
++  /** Turn-start history, delivered through the real handoff service. */
++  readonly turnStartHistory?: ReadonlyArray<OrchestrationV2TurnItem>;
+   readonly nativeGoals?: boolean;
+   readonly goalDriver?: "opencode" | "antigravity";
+   readonly worktreePath?: string;
+@@ -982,20 +986,22 @@ function makeLocalCommandHarness(input: {
+   const layer = ProviderTurnStart.layer.pipe(
+     Layer.provide(
+       Layer.mergeAll(
+-        Layer.mock(ContextHandoffService.ContextHandoffServiceV2)({
+-          prepareProviderHandoff: (handoff) =>
+-            input.sideChat?.nativeForkFrom === undefined
+-              ? Effect.die("history read must fail first")
+-              : Effect.succeed({
+-                  ...handoff,
+-                  id: ContextHandoffId.make("side-chat-fork-context"),
+-                  createdByProviderInstanceId: handoff.toProviderInstanceId,
+-                  status: "ready",
+-                  summaryMessageId: null,
+-                  summaryText: "PARENT_HISTORY",
+-                  updatedAt: handoff.createdAt,
+-                }),
+-        }),
++        input.turnStartHistory !== undefined
++          ? ContextHandoffService.layer.pipe(Layer.provide(IdAllocator.layer))
++          : Layer.mock(ContextHandoffService.ContextHandoffServiceV2)({
++              prepareProviderHandoff: (handoff) =>
++                input.sideChat?.nativeForkFrom === undefined
++                  ? Effect.die("history read must fail first")
++                  : Effect.succeed({
++                      ...handoff,
++                      id: ContextHandoffId.make("side-chat-fork-context"),
++                      createdByProviderInstanceId: handoff.toProviderInstanceId,
++                      status: "ready",
++                      summaryMessageId: null,
++                      summaryText: "PARENT_HISTORY",
++                      updatedAt: handoff.createdAt,
++                    }),
++            }),
+         Layer.mock(EventSink.EventSinkV2)({
+           writeIfRunCurrent,
+           write: ({ events: incoming }) =>
+@@ -1037,7 +1043,7 @@ function makeLocalCommandHarness(input: {
+             ),
+           getTurnStartHistory: () =>
+             input.sideChat !== undefined
+-              ? Effect.succeed([])
++              ? Effect.succeed(input.turnStartHistory ?? [])
+               : Effect.fail(
+                   new ProjectionStore.ProjectionStoreReadError({
+                     threadId,
+@@ -1362,6 +1368,48 @@ effectIt.effect("refuses unsupported resume instead of manufacturing a user prom
+   }),
+ );
+ 
++effectIt.effect("resends an unsent resumed request once, not also as retry history", () =>
++  Effect.gen(function* () {
++    const now = DateTime.makeUnsafe("2026-09-04T12:00:00Z");
++    const harness = makeLocalCommandHarness({
++      text: "",
++      manualContinuation: true,
++      sideChat: { contextRun: "delivered", unsentResume: true },
++      turnStartHistory: [
++        {
++          id: TurnItemId.make("original-unsent-item"),
++          threadId: ThreadId.make("thread-native-account-command"),
++          runId: RunId.make("stopped-run"),
++          nodeId: null,
++          providerThreadId: ProviderThreadId.make("new-provider-thread"),
++          providerTurnId: null,
++          nativeItemRef: null,
++          parentItemId: null,
++          ordinal: 1,
++          status: "completed",
++          title: null,
++          startedAt: now,
++          completedAt: now,
++          updatedAt: now,
++          messageId: MessageId.make("original-unsent-message"),
++          text: "Original request",
++          createdBy: "user",
++          creationSource: "web",
++          type: "user_message",
++          inputIntent: "turn_start",
++          attachments: [],
++        },
++      ],
++    });
++
++    yield* harness.start;
++
++    expect(harness.startTurn.mock.calls.map(([turn]) => turn.message.text)).toEqual([
++      "Original request",
++    ]);
++  }),
++);
++
+ effectIt.effect.each([
+   { contextRun: "current", runtimeMode: "full-access", context: "SIDE_CHAT_CONTEXT" },
+   { contextRun: "failed", runtimeMode: "full-access", context: "SIDE_CHAT_CONTEXT" },

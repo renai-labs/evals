@@ -1,0 +1,8 @@
+$ cd apps/server && node_modules/.bin/vp test run src/cli/upHost.test.ts
+
+Re-run without a model at 88d0f569d1b5c222586f282c0660ea40f877b248:
+ Test Files  1 failed (1) |       Tests  1 failed (1) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[19:23:37.113] ERROR (#13): Error [AssertionError]: expected '\nThis machine\n  Background service …' not to contain 'No other device can reach this machin…'
+ FAIL  src/cli/upHost.test.ts > t3 up > does not claim no device can reach a machine that T3CODE_HOST opens
+AssertionError: expected '\nThis machine\n  Background service …' not to contain 'No other device can reach this machin…'

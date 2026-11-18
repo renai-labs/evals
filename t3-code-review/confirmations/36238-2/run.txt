@@ -1,0 +1,7 @@
+Re-run without a model at e42fc7e05932775d9ed8ac82cb20657dd40d33db:
+Test Files  1 failed (1) | Tests  1 failed | 79 skipped (80) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:26:01.374] ERROR (#25): Error [AssertionError]: expected undefined to equal 'https://hub.example.ts.net:8317'
+× reports the custom endpoint when the capabilities probe times out 13ms
+FAIL  src/provider/ProviderRegistry.test.ts > ProviderRegistry > checkClaudeProviderStatus > reports the custom endpoint when the capabilities probe times out
+AssertionError: expected undefined to equal 'https://hub.example.ts.net:8317'

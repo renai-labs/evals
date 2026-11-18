@@ -1,0 +1,28 @@
+diff --git a/apps/server/src/environmentTheme.test.ts b/apps/server/src/environmentTheme.test.ts
+index 0814339ae..1b33426d9 100644
+--- a/apps/server/src/environmentTheme.test.ts
++++ b/apps/server/src/environmentTheme.test.ts
+@@ -185,6 +185,23 @@ it.layer(NodeServices.layer)("environment theme", (it) => {
+     ),
+   );
+ 
++  it.effect("refuses to publish a theme whose colors name no color role", () =>
++    withEnvironmentThemes(
++      {},
++      Effect.gen(function* () {
++        const themes = yield* EnvironmentTheme.EnvironmentThemeService;
++        const outcome = yield* themes
++          .publish("typo", { name: "Typo", appearance: "dark", colors: { typo: "red" } })
++          .pipe(
++            Effect.as("published"),
++            Effect.catch((error) => Effect.succeed(error.reason)),
++          );
++        assert.strictEqual(outcome, "no-colors");
++        assert.deepEqual(yield* themes.current, []);
++      }),
++    ),
++  );
++
+   it.effect("does not charge skipped files against the total size limit", () =>
+     withEnvironmentThemes(
+       {

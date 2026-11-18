@@ -1,0 +1,7 @@
+Re-run without a model at 2e798e565ccda1e3f5e4f6a77cbaed4cb1ac7441:
+Test Files  1 failed (1) | Tests  1 failed | 13 skipped (14) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:35:03.603] ERROR (#35): Error [AssertionError]: expected 'diff --git a/notes.txt b/notes.txt\nn…' to contain '-# test\n+# feature\n'
+× keeps a turn's own commit when it switches away from its branch and back 3967ms
+FAIL  src/checkpointing/CheckpointStore.test.ts > CheckpointStore.layer > listAuthoredPaths > keeps a turn's own commit when it switches away from its branch and back
+AssertionError: expected 'diff --git a/notes.txt b/notes.txt\nn…' to contain '-# test\n+# feature\n'

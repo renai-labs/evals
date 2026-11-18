@@ -1,0 +1,36 @@
+diff --git a/apps/server/src/mcp/toolkits/issues/handlers.test.ts b/apps/server/src/mcp/toolkits/issues/handlers.test.ts
+index ac77c2411a..6371b37df1 100644
+--- a/apps/server/src/mcp/toolkits/issues/handlers.test.ts
++++ b/apps/server/src/mcp/toolkits/issues/handlers.test.ts
+@@ -274,4 +274,31 @@ describe("issue toolkit handlers", () => {
+       expect(unlinked.wasLinked).toBe(true);
+     }),
+   );
++
++  it.effect(
++    "unlinks a Linear link by its listed key after the project fell back to its git host",
++    () =>
++      Effect.gen(function* () {
++        const harness = yield* makeHarness([
++          {
++            tracker: IssueTrackerKind.make("linear"),
++            host: "linear.app",
++            scope: "eng",
++            key: "ENG-7",
++            projectId: PROJECT_ID,
++            url: "https://linear.app/t3/issue/ENG-7/seven",
++            source: "agent",
++            linkedAt: "2026-08-10T00:00:00.000Z",
++            displayKey: "ENG-7",
++            title: "Seven",
++          },
++        ]);
++        const [listed] = (yield* harness.call("list_thread_issues", {})).issues;
++        const unlinked = yield* harness.call("unlink_issue", {
++          key: listed!.key,
++          projectId: listed!.projectId,
++        });
++        expect(unlinked).toMatchObject({ tracker: "linear", key: "ENG-7", wasLinked: true });
++      }),
++  );
+ });

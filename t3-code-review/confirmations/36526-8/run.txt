@@ -1,0 +1,7 @@
+Re-run without a model at 481b333c28fa8c3ccc29344b111609d3045ad1bb:
+Test Files  1 failed (1) | Tests  1 failed | 52 skipped (53) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:35:49.558] ERROR (#1): Error [AssertionError]: expected [ Array(1) ] to deeply equal [ 'Original request' ]
+× resends an unsent resumed request once, not also as retry history 114ms
+FAIL   t3  src/orchestration-v2/ProviderTurnStartService.test.ts > resends an unsent resumed request once, not also as retry history
+AssertionError: expected [ Array(1) ] to deeply equal [ 'Original request' ]

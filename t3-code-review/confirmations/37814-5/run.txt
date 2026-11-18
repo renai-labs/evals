@@ -1,0 +1,6 @@
+Re-run without a model at 0e0e5ed19691d94b0b1685ed5f6dd95d2aa42e67:
+Test Files  1 failed (1) | Tests  1 failed (1) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+× locks the offer switch when a managed policy locks offeredSourceControlProviders 19ms
+FAIL   @t3tools/mobile (react)  src/features/settings/components/SourceControlProvidersSection.test.tsx > SourceControlProvidersSection > locks the offer switch when a managed policy locks offeredSourceControlProviders
+AssertionError: expected false to be true // Object.is equality

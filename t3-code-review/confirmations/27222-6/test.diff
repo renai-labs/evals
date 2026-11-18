@@ -1,0 +1,48 @@
+diff --git a/apps/server/src/orchestration-v2/ProviderTurnStartService.test.ts b/apps/server/src/orchestration-v2/ProviderTurnStartService.test.ts
+index beaf7961e..5886a5054 100644
+--- a/apps/server/src/orchestration-v2/ProviderTurnStartService.test.ts
++++ b/apps/server/src/orchestration-v2/ProviderTurnStartService.test.ts
+@@ -47,6 +47,7 @@ import * as ProjectionStore from "./ProjectionStore.ts";
+ import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+ import * as ProviderSessionManager from "./ProviderSessionManager.ts";
+ import * as ProviderTurnStart from "./ProviderTurnStartService.ts";
++import { continuationStartRetryDelayMs } from "./RestartBackgroundNote.ts";
+ import * as RunExecutionService from "./RunExecutionService.ts";
+ import * as RuntimePolicy from "./RuntimePolicy.ts";
+ 
+@@ -1332,6 +1333,35 @@ effectIt.effect("fails the run without a retry when the provider needs sign-in",
+   }),
+ );
+ 
++effectIt.effect("does not back off to retry a restart continuation that needs sign-in", () =>
++  Effect.gen(function* () {
++    const harness = makeLocalCommandHarness({
++      text: "Continue where you left off.",
++      openFailure: new ProviderAdapter.ProviderAdapterOpenSessionError({
++        driver: ProviderDriverKind.make("antigravity"),
++        providerSessionId: ProviderSessionId.make("new-provider-session"),
++        requiresSignIn: true,
++      }),
++    });
++
++    yield* harness.startWithRetry;
++
++    const projection = harness.projection();
++    const continuation = {
++      ...projection.runs.at(-1)!,
++      restartContinuationOfRunId: RunId.make("run-cut-by-restart"),
++    };
++    expect(continuation.status).toBe("failed");
++    // Sign-in fails the same way however often the continuation starts.
++    expect(
++      continuationStartRetryDelayMs(continuation, {
++        ...projection,
++        runs: [...projection.runs.slice(0, -1), continuation],
++      }),
++    ).toBeUndefined();
++  }),
++);
++
+ effectIt.effect("does not terminalize a provider-session open interruption", () =>
+   Effect.gen(function* () {
+     const harness = makeLocalCommandHarness({ text: "Continue", interruptOpen: true });

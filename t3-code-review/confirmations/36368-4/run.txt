@@ -1,0 +1,6 @@
+Re-run without a model at 239043403bbffd2300428521e73505ca8454e4e1:
+Test Files  1 failed (1) | Tests  1 failed | 2 skipped (3) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+× keeps the sequence started by the ESC that ends a cut sequence 5ms
+FAIL   root  packages/contracts/src/terminal.test.ts > retainedTerminalHistory > keeps the sequence started by the ESC that ends a cut sequence
+AssertionError: expected 'RED' to be '\u001b[31mRED' // Object.is equality

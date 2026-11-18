@@ -1,0 +1,8 @@
+$ cd apps/server && ./node_modules/.bin/vp test run src/orchestration-v2/RestartContinuationRetryChain.test.ts
+
+Re-run without a model at 2ed00b7e76c5159d94a1dc8162ae02fcefe3a319:
+ Test Files  1 failed (1) |       Tests  1 failed (1) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[19:22:18.110] ERROR (#1): Error [AssertionError]: expected [] to deeply equal [ 'run:c2' ]
+ FAIL  src/orchestration-v2/RestartContinuationRetryChain.test.ts > retries a continuation a second time when the cut run was itself a continuation
+AssertionError: expected [] to deeply equal [ 'run:c2' ]

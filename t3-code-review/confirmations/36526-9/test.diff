@@ -1,0 +1,91 @@
+diff --git a/apps/server/src/orchestration-v2/runtimeLayer.test.ts b/apps/server/src/orchestration-v2/runtimeLayer.test.ts
+index 62198255e..10d5ef4e2 100644
+--- a/apps/server/src/orchestration-v2/runtimeLayer.test.ts
++++ b/apps/server/src/orchestration-v2/runtimeLayer.test.ts
+@@ -10492,6 +10492,86 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
+       }),
+   );
+ 
++  it.effect("shows the model switch a manual resume brings", () =>
++    Effect.gen(function* () {
++      const orchestrator = yield* Orchestrator.OrchestratorV2;
++      const events = yield* EventSink.EventSinkV2;
++      const threadId = ThreadId.make("manual-resume-switch");
++      const projectId = ProjectId.make("manual-resume-switch:project");
++      const now = yield* DateTime.now;
++      yield* seedProject({
++        projectId,
++        title: "Resume project",
++        workspaceRoot: process.cwd(),
++        defaultModelSelection: modelSelection,
++        createdAt: DateTime.formatIso(now),
++      });
++      yield* orchestrator.dispatch({
++        type: "thread.create",
++        commandId: CommandId.make("manual-resume-switch:create"),
++        threadId,
++        projectId,
++        title: "Interrupted thread",
++        modelSelection,
++        runtimeMode: "full-access",
++        interactionMode: "default",
++        branch: null,
++        worktreePath: null,
++        createdBy: "user",
++        creationSource: "web",
++      });
++      yield* orchestrator.dispatch({
++        type: "message.dispatch",
++        commandId: CommandId.make("manual-resume-switch:start"),
++        threadId,
++        messageId: MessageId.make("manual-resume-switch:start"),
++        text: "Start work.",
++        attachments: [],
++        dispatchMode: { type: "defer_start" },
++        createdBy: "user",
++        creationSource: "web",
++      });
++      const [source] = (yield* orchestrator.getThreadProjection(threadId)).runs as [
++        OrchestrationV2Run,
++      ];
++      yield* events.write({
++        events: [
++          {
++            id: EventId.make("manual-resume-switch:stop"),
++            type: "run.updated",
++            threadId,
++            occurredAt: now,
++            payload: { ...source, status: "interrupted", completedAt: now },
++          },
++        ],
++      });
++      const switched = { ...modelSelection, model: "gpt-5.5" };
++      yield* orchestrator.dispatch({
++        type: "message.dispatch",
++        commandId: CommandId.make("manual-resume-switch:resume"),
++        threadId,
++        messageId: MessageId.make("manual-resume-switch:resume"),
++        manualContinuationOfRunId: source.id,
++        modelSelection: switched,
++        text: "",
++        attachments: [],
++        dispatchMode: { type: "start_immediately" },
++        createdBy: "user",
++        creationSource: "web",
++      });
++      const after = yield* orchestrator.getThreadProjection(threadId);
++      assert.equal(after.runs[1]?.modelSelection.model, "gpt-5.5");
++      assert.deepEqual(
++        after.turnItems.flatMap((item) =>
++          item.type === "user_message" && item.modelSwitch !== undefined
++            ? [[item.modelSwitch.from.model, item.modelSwitch.to.model]]
++            : [],
++        ),
++        [["gpt-5.4", "gpt-5.5"]],
++      );
++    }),
++  );
++
+   it.effect.each([
+     "resume",
+     "resume-started",

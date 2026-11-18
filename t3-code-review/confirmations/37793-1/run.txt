@@ -1,0 +1,7 @@
+Re-run without a model at 2b5223d0331df46fb20bdef816febc162ae49a67:
+Test Files  1 failed (1) | Tests  1 failed | 65 skipped (66) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:48:43.374] ERROR (#537): Error [AssertionError]: follow-up B settled with its interim reply while its own wakeup was still pending: expected 'completed' to equal 'running'
+× keeps a follow-up running when it re-arms a scheduled wakeup 72ms
+FAIL  src/orchestration-v2/DelegatedCompletionDelivery.test.ts > subagent follow-ups > keeps a follow-up running when it re-arms a scheduled wakeup
+AssertionError: follow-up B settled with its interim reply while its own wakeup was still pending: expected 'completed' to equal 'running'

@@ -1,0 +1,7 @@
+Re-run without a model at 929ef55d84d87faf99174a397384b0678c485a5c:
+Test Files  1 failed (1) | Tests  1 failed | 50 skipped (51) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:25:24.076] ERROR (#1): Error [AssertionError]: expected [ 'before the first try' ] to deeply equal [ Array(1) ]
+× a retried session open captures a fresh baseline of the workspace 42ms
+FAIL   t3  src/orchestration-v2/ProviderTurnStartService.test.ts > a retried session open captures a fresh baseline of the workspace
+AssertionError: expected [ 'before the first try' ] to deeply equal [ Array(1) ]

@@ -1,0 +1,123 @@
+diff --git a/apps/server/src/orchestration-v2/ProviderEventIngestor.test.ts b/apps/server/src/orchestration-v2/ProviderEventIngestor.test.ts
+index ebe5fba1e..5bfba432f 100644
+--- a/apps/server/src/orchestration-v2/ProviderEventIngestor.test.ts
++++ b/apps/server/src/orchestration-v2/ProviderEventIngestor.test.ts
+@@ -348,6 +348,118 @@ it.effect("takes a hub's reset for an unreset usage_limit, then refreshes the sn
+   }),
+ );
+ 
++it.effect("takes the reset from the hub the failing run was routed to, not the instance default", () =>
++  Effect.gen(function* () {
++    const fs = yield* FileSystem.FileSystem;
++    const workspace = yield* fs.makeTempDirectoryScoped({ prefix: "ingestor-claude-hub-" });
++    // Claude runs load project settings, so this project's runs go to hub B.
++    yield* fs.makeDirectory(`${workspace}/.claude`);
++    yield* fs.writeFileString(
++      `${workspace}/.claude/settings.json`,
++      JSON.stringify({ env: { ANTHROPIC_BASE_URL: "http://hub-b.test:8317" } }),
++    );
++    const driverKind = ProviderDriverKind.make("claudeAgent");
++    const instanceId = ProviderInstanceId.make("claude-hub");
++    const adapter = yield* ProviderAdapter.ProviderAdapterV2.pipe(
++      Effect.provide(
++        Layer.mock(ProviderAdapter.ProviderAdapterV2)({ instanceId, driver: driverKind }),
++      ),
++    );
++    const instance: ProviderInstance = {
++      instanceId,
++      driverKind,
++      continuationIdentity: { driverKind, continuationKey: "hub" },
++      enabled: true,
++      displayName: undefined,
++      orchestrationAdapter: adapter,
++      textGeneration: {
++        generateBranchName: () => Effect.die("unused"),
++        generateCommitMessage: () => Effect.die("unused"),
++        generatePrContent: () => Effect.die("unused"),
++        generateThreadTitle: () => Effect.die("unused"),
++        generateReviewGuide: () => Effect.die("unused"),
++        generateTranscriptionPostProcessing: () => Effect.die("unused"),
++      },
++      snapshot: {
++        refreshUsage: Effect.void,
++        // The instance-wide status probe reads only user settings: hub A.
++        getSnapshot: Effect.succeed({
++          auth: { status: "authenticated", endpoint: "http://hub-a.test:8317" },
++        } as ServerProvider),
++        refresh: Effect.die("unused"),
++        resolveMaintenance: () => Effect.die("unused"),
++        applyUsageLimits: () => Effect.die("unused"),
++        streamChanges: Stream.empty,
++      },
++    };
++    const instances = Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
++      getInstance: (id) => Effect.succeed(id === instanceId ? instance : undefined),
++    });
++    const hubResets: Record<string, string> = {
++      "http://hub-a.test:8317": "2026-11-13T18:00:00.000Z",
++      "http://hub-b.test:8317": "2026-11-13T20:00:00.000Z",
++    };
++    yield* Effect.gen(function* () {
++      const now = yield* DateTime.now;
++      const eventSink = yield* EventSink.EventSinkV2;
++      const ingestor = yield* ProviderEventIngestor.ProviderEventIngestorV2;
++      const idAllocator = yield* IdAllocator.IdAllocatorV2;
++      const created = yield* threadCreatedEvent(now);
++      if (created.type !== "thread.created") return assert.fail("expected thread.created");
++      const threadEvent = {
++        ...created,
++        payload: {
++          ...created.payload,
++          providerInstanceId: instanceId,
++          modelSelection: { instanceId, model: "claude-haiku-5-5" },
++          worktreePath: workspace,
++        },
++      };
++      yield* eventSink.write({ events: [threadEvent] });
++      const stored = yield* ingestor.ingestNormalized({
++        providerSessionId: yield* idAllocator.allocate.providerSession({
++          providerInstanceId: instanceId,
++          threadId: threadEvent.threadId,
++        }),
++        providerInstanceId: instanceId,
++        threadId: threadEvent.threadId,
++        event: {
++          type: "turn.terminal",
++          driver: driverKind,
++          providerThreadId: idAllocator.derive.providerThread({
++            driver: driverKind,
++            nativeThreadId: "limited",
++          }),
++          providerTurnId: idAllocator.derive.providerTurn({
++            driver: driverKind,
++            nativeTurnId: "limited",
++          }),
++          runOrdinal: 1,
++          failureItemOrdinal: 1,
++          status: "failed",
++          failure: makeProviderFailure({
++            class: "usage_limit",
++            message: "Claude API rate limit reached. Try again later.",
++          }),
++          threadDisposition: "reusable",
++        },
++      });
++      const event = stored[0]?.event;
++      assert.equal(
++        event?.type === "turn-item.updated" && event.payload.type === "error"
++          ? event.payload.failure.resetAt
++          : undefined,
++        hubResets["http://hub-b.test:8317"],
++      );
++    }).pipe(
++      Effect.provide(makeLayerTest(layerTestEventSink, instances)),
++      Effect.provideService(UsageLimitResetFallback, {
++        resetAt: (_driver, endpoint) => Effect.succeed(hubResets[endpoint] ?? null),
++      }),
++    );
++  }).pipe(Effect.provide(NodeServices.layer)),
++);
++
+ it.effect("records accepted billed turn usage once without billing the context window", () => {
+   const recorded: Array<ProviderUsageAnalytics.ProviderTurnReport> = [];
+   const layerAnalytics = Layer.succeed(ProviderUsageAnalytics.ProviderTurnAnalytics, {

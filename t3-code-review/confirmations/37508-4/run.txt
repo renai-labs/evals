@@ -1,0 +1,6 @@
+Re-run without a model at 9e92d8e0008d0b4615bd7b04b423876d6d459819:
+Test Files  1 failed (1) | Tests  1 failed | 9 skipped (10) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+× keeps the live Working row after its prompt while that prompt is still in the outbox 16ms
+FAIL   @t3tools/mobile (unit)  src/features/threads/pending-thread-feed.test.ts > pending timeline messages > keeps the live Working row after its prompt while that prompt is still in the outbox
+AssertionError: expected 2 to be less than 0

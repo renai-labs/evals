@@ -1,0 +1,7 @@
+Re-run without a model at 0e0e5ed19691d94b0b1685ed5f6dd95d2aa42e67:
+Test Files  1 failed (1) | Tests  1 failed | 4 skipped (5) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:54:17.177] ERROR (#1): Error [AssertionError]: expected { projectId: 'project-1', …(6) } to match object { tracker: 'linear', …(2) }
+× unlinks a Linear link by its listed key after the project fell back to its git host 32ms
+FAIL   t3  src/mcp/toolkits/issues/handlers.test.ts > issue toolkit handlers > unlinks a Linear link by its listed key after the project fell back to its git host
+AssertionError: expected { projectId: 'project-1', …(6) } to match object { tracker: 'linear', …(2) }

@@ -1,0 +1,58 @@
+diff --git a/apps/server/src/cloud/RelayClientLedger.test.ts b/apps/server/src/cloud/RelayClientLedger.test.ts
+index deee9ddc4..550c5b286 100644
+--- a/apps/server/src/cloud/RelayClientLedger.test.ts
++++ b/apps/server/src/cloud/RelayClientLedger.test.ts
+@@ -49,6 +49,53 @@ const hostPlatform = HostProcess.Platform.defaultValue();
+ const observedPlatforms: ReadonlyArray<NodeJS.Platform> =
+   hostPlatform === "linux" ? ["linux", "darwin"] : hostPlatform === "darwin" ? ["darwin"] : [];
+ 
++describe("RelayClientLedger observing /proc", () => {
++  it.live("stops an orphan that was tracked before its /usr/bin/env trampoline exec'd it", () =>
++    Effect.gen(function* () {
++      const realFs = yield* FileSystem.FileSystem;
++      const stateDir = yield* realFs.makeTempDirectoryScoped({ prefix: "t3-relay-ledger-" });
++      const owner = yield* spawnSleep;
++      const client = yield* spawnSleep;
++      // Linux /proc for the real processes; exec keeps the pid and start time, not the cmdline.
++      const cmdlines = new Map([
++        [owner.pid, "/opt/t3/server\0"],
++        [client.pid, "/usr/bin/env\0--\0/opt/cloudflared\0tunnel\0run\0"],
++      ]);
++      const proc = /^\/proc\/(\d+)\/(stat|cmdline)$/;
++      const fs: FileSystem.FileSystem = {
++        ...realFs,
++        readFileString: (file, encoding) => {
++          const match = proc.exec(file);
++          const pid = Number(match?.[1]);
++          const cmdline = cmdlines.get(pid);
++          if (match === null || cmdline === undefined || !isAlive(pid))
++            return realFs.readFileString(match === null ? file : "/nonexistent/proc", encoding);
++          return Effect.succeed(
++            match[2] === "cmdline"
++              ? cmdline
++              : `${pid} (x) S ${Array.from({ length: 18 }, () => "0").join(" ")} ${pid}00 0`,
++          );
++        },
++      };
++      const make = (ownerPid?: number) =>
++        RelayClientLedger.make({ stateDir, ...(ownerPid === undefined ? {} : { ownerPid }) }).pipe(
++          Effect.provideService(FileSystem.FileSystem, fs),
++          Effect.provideService(HostProcess.Platform, "linux"),
++        );
++
++      const crashed = yield* make(owner.pid);
++      yield* Effect.asVoid(crashed.track(client.pid));
++      cmdlines.set(client.pid, "/opt/cloudflared\0tunnel\0run\0");
++      yield* owner.kill;
++
++      const restarted = yield* make();
++      yield* restarted.reapOrphans;
++
++      expect(isAlive(client.pid)).toBe(false);
++    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
++  );
++});
++
+ describe.each(observedPlatforms)("RelayClientLedger observing as %s", (platform) => {
+   const run = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+     effect.pipe(

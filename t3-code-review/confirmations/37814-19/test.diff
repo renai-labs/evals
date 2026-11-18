@@ -1,0 +1,42 @@
+diff --git a/packages/issue-tracker-linear/src/server/LinearIssueTracker.test.ts b/packages/issue-tracker-linear/src/server/LinearIssueTracker.test.ts
+index 5856bf9c21..42a3ed070d 100644
+--- a/packages/issue-tracker-linear/src/server/LinearIssueTracker.test.ts
++++ b/packages/issue-tracker-linear/src/server/LinearIssueTracker.test.ts
+@@ -168,6 +168,37 @@ describe("LinearIssueTracker", () => {
+     }),
+   );
+ 
++  it.effect("does not match another team's identifier by number alone", () =>
++    Effect.gen(function* () {
++      const eng12 = issue("ENG-12");
++      const { tracker } = fakeLinear({
++        T3Issues: (variables) => {
++          // Answer as Linear would: ENG-12's title and body do not contain "OPS-12",
++          // so only a bare number filter would match it.
++          const or = (variables.filter as { or?: ReadonlyArray<Record<string, unknown>> }).or;
++          const matches = (or ?? []).some(
++            (clause) => (clause.number as { eq?: number } | undefined)?.eq === 12,
++          );
++          return {
++            issues: {
++              nodes: matches ? [eng12] : [],
++              pageInfo: { hasNextPage: false, endCursor: null },
++            },
++          };
++        },
++      });
++      const api = yield* tracker;
++      const page = yield* api.listIssues({
++        ...target,
++        query: "OPS-12",
++        state: "all",
++        sort: "updated",
++        limit: 50,
++      });
++      expect(page.items.map((item) => item.key)).toEqual([]);
++    }),
++  );
++
+   it.effect("reads an issue with its comments, reactions, history and linked pull requests", () =>
+     Effect.gen(function* () {
+       const { tracker } = fakeLinear({

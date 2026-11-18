@@ -1,0 +1,7 @@
+$ cd packages/client-runtime && ./node_modules/.bin/vp test run src/voice-input/controller.punctuation.test.ts
+
+Re-run without a model at 1ea9d0312e61518ec9ba36ecc740d6f330c3166c:
+ Test Files  1 failed (1) |       Tests  1 failed (1) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/voice-input/controller.punctuation.test.ts > resolveTranscriptCommit > does not space a dictated closing punctuation mark away from the previous word
+AssertionError: expected { kind: 'commit', …(2) } to match object { kind: 'commit', text: 'Bonjour.' }

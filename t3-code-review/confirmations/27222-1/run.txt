@@ -1,0 +1,25 @@
+$ cd apps/server && ./node_modules/.bin/vp test run src/orchestration-v2/runtimeLayer.test.ts -t "during a continuation retry"
+
+Re-run by hand from the saved test: it failed with its assertion. The automatic re-run had a setup error ("it is not defined").
+
+Agent run output:
+stdout | src/orchestration-v2/runtimeLayer.test.ts > OrchestrationV2LayerLive lifecycle > starts a user's message sent during a continuation retry's backoff
+[19:02:17.573] ERROR (#3064): Error [AssertionError]: the user's turn starts without waiting out the continuation retry's backoff: expected +0 to be above +0
+    at .../apps/server/src/orchestration-v2/runtimeLayer.test.ts:5700:14
+
+ ❯ src/orchestration-v2/runtimeLayer.test.ts (102 tests | 1 failed | 101 skipped) 155ms
+   ❯ OrchestrationV2LayerLive lifecycle (54)
+     × starts a user's message sent during a continuation retry's backoff 65ms
+
+ FAIL  src/orchestration-v2/runtimeLayer.test.ts > OrchestrationV2LayerLive lifecycle > starts a user's message sent during a continuation retry's backoff
+AssertionError: the user's turn starts without waiting out the continuation retry's backoff: expected +0 to be above +0
+ ❯ src/orchestration-v2/runtimeLayer.test.ts:5700:14
+    5699|       assert.isDefined(turnStart);
+    5700|       assert.isAbove(
+    5701|         turnStart.attemptCount,
+    5702|         0,
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 101 skipped (102)
+
+Control: with `yield* TestClock.adjust("61 seconds")` inserted before the final drain, the same test passes (Tests 1 passed | 101 skipped), so only the retry row's future available_at holds the turn start back.

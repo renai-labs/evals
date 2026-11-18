@@ -6,19 +6,20 @@ Stock [opencode](https://opencode.ai) with a 4-stage review setup (351 lines of 
 
 | | opencode | CodeRabbit | Macroscope |
 | --- | --- | --- | --- |
-| **Points** (real bugs − wrong claims) | **129** | 26 | 30 |
+| **Points** (real bugs − wrong claims) | **132** | 43 | 36 |
 | Real bugs | 157 | 61 | 43 |
-| Wrong claims | 28 | 35 | 13 |
+| Wrong claims | 25 | 18 | 7 |
+| Suggestions, not counted | 3 | 17 | 6 |
 | Median time to first review | 9.7 min | 8.0 min | **2.1 min** |
 
 | opencode against | Better | Equal | Worse |
 | --- | --- | --- | --- |
-| CodeRabbit | 31 | 11 | 3 |
-| Macroscope | 28 | 15 | 2 |
+| CodeRabbit | 28 | 14 | 3 |
+| Macroscope | 28 | 14 | 3 |
 
-Each row counts pull requests by points. Details per pull request: [results.md](results.md).
+Each row counts pull requests by points. A suggestion asks for a change to code that works, such as a test, a convention or better performance; it counts 0, not as a wrong claim. Details per pull request: [results.md](results.md).
 
-opencode and CodeRabbit found 38 of the same real bugs; opencode and Macroscope, 24. Without the two pull requests where opencode scored most (#37814, #27996), the points are opencode 98, Macroscope 19, CodeRabbit 20.
+opencode and CodeRabbit found 38 of the same real bugs; opencode and Macroscope, 24. Without the two pull requests where opencode scored most (#37814, #27996), the points are opencode 100, CodeRabbit 37, Macroscope 25.
 
 **Macroscope is the fastest by far:** about 4.5 times faster than opencode at the median. Its mean is 5.4 minutes only because of one 138-minute review (#36526); without it, 2.4.
 
@@ -44,7 +45,7 @@ The judge counted 109 real bugs that only opencode found. The t3code authors lat
 - **#37814**: issue filters ignore standalone trackers. Fixed before merge in [6f3dca4](https://github.com/pingdotgg/t3code/commit/6f3dca40fc42da4d7544e948f916b7a12feee14a).
 - **#37814**: standalone tracker issue URLs do not resolve. Fixed after merge in [d35ec21](https://github.com/pingdotgg/t3code/commit/d35ec21cdd029ce6f97fa963e9a3263662fb1320).
 
-69 more are shown by a test that fails on the reviewed code, and no later commit, up to 2026-11-18, fixes them. 22 could not be checked.
+69 more are shown by a test that fails on the reviewed code when it is run again without a model, and no later commit, up to 2026-11-18, fixes them. 22 could not be confirmed. The evidence for each bug, with the tests and their output, is in [confirmations/](confirmations/).
 
 ## The review setup
 
@@ -134,6 +135,8 @@ Every stage gets the diff and reads the code at the reviewed commit. Find also r
 
 The judge is GPT-6 Astra (high), without web access. A bug counts when the pull request introduces it or makes it newly reachable.
 
+Before it groups, the judge sorts each finding from its text only: a bug claim, or a suggestion for code that works (a test, a convention, a refactor, performance). A suggestion that the judge finds is not a real bug counts 0, not as a wrong claim. The bots post suggestions by design; opencode posts few.
+
 ## The pull requests
 
 [select.ts](select.ts) drew the 45 pull requests at random, with a fixed seed, from t3code pull requests that both bots reviewed, in two draws. The 7 pull requests used to tune the setup are excluded. All three reviewers review the same commit: the one the first bot reviewed.
@@ -145,17 +148,19 @@ The judge is GPT-6 Astra (high), without web access. A bug counts when the pull 
 
 ## Notes
 
-1. **Sample.** 45 pull requests. #37814 and #27996 give 31 of opencode's 129 points. On 12 of 45, no reviewer found a real bug.
+1. **Sample.** 45 pull requests. #37814 and #27996 give 32 of opencode's 132 points. On 12 of 45, no reviewer found a real bug.
 2. **Severity.** Points count bugs, not how serious they are.
 3. **Tries.** The bots get credit for comments on every push (101 from CodeRabbit, 56 from Macroscope). opencode reviews only the first reviewed commit.
 4. **History notes.** opencode reads notes on each changed file from main before a cutoff (draw 1: 2026-10-27, draw 2: 2026-11-09): past fixes, their tests, and past bot comments, including CodeRabbit's and Macroscope's.
 5. **No leaks.** Each session runs in a sandbox with only the reviewed commit and its base, and GitHub blocked. In all 45 reviews: 16 web searches returned nothing, no request went to GitHub, the other web reads were third-party docs and source code, and no reported bug depends on content from after the reviewed commit.
+6. **Grouping.** A manual pass over every group found 3 places where the judge split one root cause: in #35548, two opencode findings that one change fixes ([b9ead1b](https://github.com/pingdotgg/t3code/commit/b9ead1b0c2b3ff0ffdcce9e1139bd41f817bfed6)), and one opencode finding that CodeRabbit also reported ([9221210](https://github.com/pingdotgg/t3code/commit/9221210d36ecf339d830d21f89405df897468219)); in #36526, one opencode finding that Macroscope also reported ([1dd5de4](https://github.com/pingdotgg/t3code/commit/1dd5de41a09d77aed9451c329499032673a381cc)). With these merged, opencode has 156 real bugs, 106 of them found only by opencode, and the authors later fixed 15 of those. 34 more pairs were borderline and stay split.
 
 ## Files
 
 ```text
 t3-code-review/
 ├── results.md          results per pull request
+├── confirmations/      evidence for each bug only opencode found
 ├── cases.json          the 45 pull requests and every bot comment
 ├── history/            history notes, one folder per pull request
 ├── prompts/            agent and judge prompts
@@ -165,7 +170,7 @@ t3-code-review/
 │   ├── stages/                               output of each stage
 │   ├── transcripts/                          every session, readable
 │   ├── traces.json.gz                        full record
-│   └── groups.json, checks.<commit>.json     judge answers
+│   └── claims.json, groups.json, checks.<commit>.json     judge answers
 │
 ├── select.ts           draw the pull requests
 ├── draft.ts            build cases.json from GitHub

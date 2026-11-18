@@ -1,0 +1,7 @@
+Re-run without a model at 2b5223d0331df46fb20bdef816febc162ae49a67:
+Test Files  1 failed (1) | Tests  1 failed | 65 skipped (66) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:47:08.130] ERROR (#537): Error [AssertionError]: expected 'completed' to equal 'running'
+× keeps a follow-up held on work its background subagent started 73ms
+FAIL  src/orchestration-v2/DelegatedCompletionDelivery.test.ts > subagent follow-ups > keeps a follow-up held on work its background subagent started
+AssertionError: expected 'completed' to equal 'running'

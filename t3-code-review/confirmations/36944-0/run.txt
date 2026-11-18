@@ -1,0 +1,7 @@
+Re-run without a model at 92d9624b930ea24282ba898f0408e99865bdc4ad:
+Test Files  1 failed (1) | Tests  1 failed | 39 skipped (40) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:47:22.191] ERROR (#1): Error [AssertionError]: expected [ 2, 1 ] to deeply equal [ 1, 2 ]
+× keeps a screenshot waiting on the client's draw ahead of the commands after it 16ms
+FAIL   unit  src/preview/DesktopBrowserHost.test.ts > DesktopBrowserHost > keeps a screenshot waiting on the client's draw ahead of the commands after it
+AssertionError: expected [ 2, 1 ] to deeply equal [ 1, 2 ]

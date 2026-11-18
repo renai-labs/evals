@@ -1,0 +1,9 @@
+Re-run without a model at d9c2d466991971dddfb91c2f6e0f90f97283cfcc:
+Test Files  1 failed (1) | Tests  1 failed | 23 skipped (24) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[cause]: [Error: timed out]
+cause: [Error: EACCES: permission denied, unlink '/var/folders/cj/cqbh8v8d00x_rkcsjs_tqn380000gn/T/evals/rerun-env-wdEi58/tmp/t3-azure-blobs-09CQkK/held/blobs.zip'] {
+[cause]: [Error: EACCES: permission denied, unlink '/var/folders/cj/cqbh8v8d00x_rkcsjs_tqn380000gn/T/evals/rerun-env-wdEi58/tmp/t3-azure-blobs-09CQkK/held/blobs.zip'] {
+× falls back to per-file reads when the blobs temp directory cannot be removed 14ms
+FAIL   root  packages/source-control-azure-devops/src/server/AzureDevOpsPullRequestCli.test.ts > AzureDevOpsPullRequestCli.layer > falls back to per-file reads when the blobs temp directory cannot be removed
+AzureDevOpsCommandFailedError: Azure DevOps CLI failed in execute: Azure DevOps CLI command failed.

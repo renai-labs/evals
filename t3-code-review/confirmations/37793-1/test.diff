@@ -1,0 +1,139 @@
+diff --git a/apps/server/src/orchestration-v2/DelegatedCompletionDelivery.test.ts b/apps/server/src/orchestration-v2/DelegatedCompletionDelivery.test.ts
+index 72ea19a442..10d9c365cf 100644
+--- a/apps/server/src/orchestration-v2/DelegatedCompletionDelivery.test.ts
++++ b/apps/server/src/orchestration-v2/DelegatedCompletionDelivery.test.ts
+@@ -3756,6 +3756,134 @@ it.layer(Layer.merge(layerTest, ProviderContinuationRequests.layer))(
+       }),
+     );
+ 
++    it.effect("keeps a follow-up running when it re-arms a scheduled wakeup", () =>
++      Effect.gen(function* () {
++        const orchestrator = yield* Orchestrator.OrchestratorV2;
++        const eventSink = yield* EventSink.EventSinkV2;
++        const now = yield* DateTime.now;
++        const parentThreadId = ThreadId.make("thread:followup-rearm-wakeup-parent");
++        const projectId = ProjectId.make("project:followup-rearm-wakeup");
++        const parentRunId = RunId.make("run:followup-rearm-wakeup-parent");
++        const rootNodeId = NodeId.make("node:followup-rearm-wakeup-parent");
++        yield* seedParentWithTerminalTask({
++          threadId: parentThreadId,
++          projectId,
++          runId: parentRunId,
++          rootNodeId,
++          taskId: NodeId.make("node:followup-rearm-wakeup-seed"),
++          deliveryState: "acknowledged",
++          now,
++        });
++        const child = yield* seedRestartCancelledChild({
++          parentThreadId,
++          projectId,
++          parentRunId,
++          rootNodeId,
++          name: "followup-rearm-wakeup-child",
++          completionWake: "always",
++          continuationPending: false,
++          runStatus: "completed",
++          now,
++        });
++        yield* orchestrator.recoverDelegatedTasks;
++        const parent = yield* orchestrator.getThreadProjection(parentThreadId);
++        const childProviderThread = {
++          ...parent.providerThreads[0]!,
++          id: ProviderThreadId.make("provider-thread:followup-rearm-wakeup-child"),
++          appThreadId: child.childThreadId,
++        };
++        // ClaudeAdapterV2 lists every pending ScheduleWakeup under this one task id.
++        const wakeup = {
++          taskId: "claude-scheduled-wakeup",
++          kind: "background_task" as const,
++          description: "Scheduled wakeup",
++        };
++        const send = (name: string) =>
++          Effect.gen(function* () {
++            const messageId = MessageId.make(`message:followup-rearm-wakeup-send-${name}`);
++            yield* orchestrator.dispatch({
++              type: "message.dispatch",
++              createdBy: "agent",
++              creationSource: "mcp",
++              commandId: CommandId.make(`command:followup-rearm-wakeup-send-${name}`),
++              threadId: child.childThreadId,
++              senderThreadId: parentThreadId,
++              messageId,
++              text: `Schedule a wakeup and report when it fires (${name}).`,
++              attachments: [],
++              dispatchMode: { type: "queue_after_active" },
++            });
++            return (yield* orchestrator.getThreadProjection(child.childThreadId)).runs.find(
++              (run) => run.userMessageId === messageId,
++            )!;
++          });
++        const armAndEnd = (name: string, run: OrchestrationV2Run) =>
++          eventSink.write({
++            commandId: reconcileCommandId(`followup-rearm-wakeup-${name}-ended`),
++            events: [
++              {
++                id: EventId.make(`event:followup-rearm-wakeup-${name}-roster`),
++                type: "provider-thread.updated",
++                threadId: child.childThreadId,
++                runId: run.id,
++                driver,
++                providerInstanceId: modelSelection.instanceId,
++                occurredAt: now,
++                payload: { ...childProviderThread, pendingBackgroundTasks: [wakeup] },
++              },
++              {
++                id: EventId.make(`event:followup-rearm-wakeup-${name}-answer`),
++                type: "message.updated",
++                threadId: child.childThreadId,
++                runId: run.id,
++                occurredAt: now,
++                payload: {
++                  id: MessageId.make(`message:followup-rearm-wakeup-${name}-answer`),
++                  threadId: child.childThreadId,
++                  runId: run.id,
++                  nodeId: null,
++                  role: "assistant",
++                  text: `${name.toUpperCase()}-SCHEDULED`,
++                  attachments: [],
++                  streaming: false,
++                  createdBy: "agent",
++                  creationSource: "server",
++                  createdAt: now,
++                  updatedAt: now,
++                },
++              },
++              {
++                id: EventId.make(`event:followup-rearm-wakeup-${name}-completed`),
++                type: "run.updated",
++                threadId: child.childThreadId,
++                runId: run.id,
++                occurredAt: now,
++                payload: { ...run, status: "completed", startedAt: now, completedAt: now },
++              },
++            ],
++          });
++
++        // Follow-up A schedules a wakeup and ends its turn.
++        const runA = yield* send("a");
++        yield* armAndEnd("a", runA);
++        yield* orchestrator.recoverDelegatedTasks;
++
++        // Follow-up B schedules a new wakeup, replacing A's, and ends its turn.
++        const runB = yield* send("b");
++        yield* armAndEnd("b", runB);
++        yield* orchestrator.recoverDelegatedTasks;
++
++        const followupB = (yield* orchestrator.getThreadProjection(parentThreadId)).subagents.find(
++          (task) => task.id === runB.delegatedTaskId,
++        );
++        assert.equal(
++          followupB?.status,
++          "running",
++          "follow-up B settled with its interim reply while its own wakeup was still pending",
++        );
++      }),
++    );
++
+     it.effect("waits for a run the follow-up's child queued on its own thread", () =>
+       Effect.gen(function* () {
+         const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;

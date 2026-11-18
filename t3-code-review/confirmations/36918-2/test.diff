@@ -1,0 +1,107 @@
+diff --git a/packages/provider-cursor/src/server/CursorAgentSdk.test.ts b/packages/provider-cursor/src/server/CursorAgentSdk.test.ts
+index 8809849c5..12db079a2 100644
+--- a/packages/provider-cursor/src/server/CursorAgentSdk.test.ts
++++ b/packages/provider-cursor/src/server/CursorAgentSdk.test.ts
+@@ -205,6 +205,102 @@ describe("CursorAgentSdkRunner", () => {
+     }).pipe(Effect.provide(NodeServices.layer)),
+   );
+ 
++  it.effect("reports a stopped run as checkpointed once it saved a checkpoint before Stop", () =>
++    Effect.gen(function* () {
++      const fileSystem = yield* FileSystem.FileSystem;
++      const workspace = yield* fileSystem.makeTempDirectoryScoped({ prefix: "cursor-stop-" });
++      const loaders = yield* Effect.promise(() =>
++        vi.importActual<typeof import("./sdk.ts")>("./sdk.ts"),
++      );
++      const sdk = loaders.loadCursorSdk();
++      const jsonl = new sdk.JsonlLocalAgentStore(workspace);
++      // Persisting the checkpoint the run emitted before Stop resumes only once Stop lands.
++      let releaseCheckpoint!: () => void;
++      const checkpointGate = new Promise<void>((resolve) => {
++        releaseCheckpoint = resolve;
++      });
++      let checkpointPersisted!: () => void;
++      const persisted = new Promise<void>((resolve) => {
++        checkpointPersisted = resolve;
++      });
++      const store = {
++        ...jsonl,
++        checkpoints: Object.assign(Object.create(jsonl.checkpoints), {
++          create: async (input: Parameters<typeof jsonl.checkpoints.create>[0]) => {
++            await checkpointGate;
++            return jsonl.checkpoints.create(input);
++          },
++        }),
++        runs: Object.assign(Object.create(jsonl.runs), {
++          update: async (input: Parameters<typeof jsonl.runs.update>[0]) => {
++            const updated = await jsonl.runs.update(input);
++            if (input.run.status === "cancelled") releaseCheckpoint();
++            if (input.run.latestCheckpointRef) checkpointPersisted();
++            return updated;
++          },
++        }),
++      } as typeof jsonl;
++      yield* Effect.acquireRelease(
++        Effect.sync(() =>
++          vi
++            .spyOn(sdk.CursorAgentPlatform.prototype, "resolveLocalModelSelection")
++            .mockImplementation(async (model) => model),
++        ),
++        (spy) => Effect.sync(() => spy.mockRestore()),
++      );
++      yield* Effect.acquireRelease(
++        Effect.sync(() =>
++          vi.spyOn(sdk.CursorAgentPlatform.prototype, "acquireLocalExecutor").mockImplementation(
++            async () =>
++              ({
++                cacheMiss: false,
++                release: async () => {},
++                handle: {
++                  run: async (
++                    _message: unknown,
++                    options: { readonly onCheckpoint: (state: unknown) => Promise<void> },
++                  ) => {
++                    let finish!: () => void;
++                    const done = new Promise<void>((resolve) => {
++                      finish = resolve;
++                    });
++                    void options.onCheckpoint({ toBinary: () => new Uint8Array([1, 2, 3]) });
++                    return { done, abort: () => finish() };
++                  },
++                },
++              }) as never,
++          ),
++        ),
++        (spy) => Effect.sync(() => spy.mockRestore()),
++      );
++      const runner = yield* CursorAgentSdk.makeCursorAgentSdkRunner(() => undefined).pipe(
++        Effect.provideService(CursorSdk.CursorSdk, {
++          load: loaders.loadCursorSdk,
++          loadSqlite: loaders.loadCursorSqlite,
++        }),
++      );
++      const session = yield* runner.open({
++        operation: "create",
++        options: { local: { cwd: workspace, store } },
++        threadId: ThreadId.make("stopped-during-checkpoint"),
++        providerSessionId: ProviderSessionId.make("stopped-during-checkpoint"),
++      });
++      const run = yield* session.send({
++        message: "Fix the bug.",
++        options: { model: { id: "composer-2.5" } },
++      });
++      yield* run.cancel;
++      const result = yield* run.wait;
++      assert.equal(result.status, "cancelled");
++
++      const checkpointedAfterStop = yield* session.runCheckpointed!(run.runId);
++      yield* Effect.promise(() => persisted);
++      // The stopped run saved a checkpoint, so Resume must continue it natively, not replay it.
++      assert.isTrue(checkpointedAfterStop);
++      yield* session.close;
++    }).pipe(Effect.provide(NodeServices.layer)),
++  );
++
+   it.effect("constructs without loading and reports first-use load failures as runner errors", () =>
+     Effect.gen(function* () {
+       const failure = new Error("missing SDK chunk");

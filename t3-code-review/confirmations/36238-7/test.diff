@@ -1,0 +1,35 @@
+diff --git a/apps/server/src/usage/UsageLimitSources.test.ts b/apps/server/src/usage/UsageLimitSources.test.ts
+index d7e73a1da..976d4c0fd 100644
+--- a/apps/server/src/usage/UsageLimitSources.test.ts
++++ b/apps/server/src/usage/UsageLimitSources.test.ts
+@@ -305,3 +305,30 @@ it.effect("the reset fallback refreshes its hub, and a stalled hub cannot hold t
+     expect(yield* Fiber.join(stalled)).toBeNull();
+   }),
+ );
++
++it.effect("the reset fallback loads a configured hub whose first read has not landed yet", () =>
++  Effect.gen(function* () {
++    yield* TestClock.setTime(NOW);
++    const spentPool = { ...hub([{ windows: [spent("five_hour", 2)] }]), origin: "http://hub.test" };
++    // The first background load is still in flight, so the cache is empty.
++    let current: ReadonlyArray<UsageLimitSourceSnapshot> = [];
++    const resetAt = yield* UsageLimitSources.UsageLimitResetFallback.pipe(
++      Effect.flatMap((fallback) =>
++        fallback.resetAt(ProviderDriverKind.make("claudeAgent"), "http://hub.test", null),
++      ),
++      Effect.provide(
++        UsageLimitSources.layerResetFallback.pipe(
++          Layer.provide(
++            Layer.mock(UsageLimitSources.UsageLimitSources)({
++              current: Effect.sync(() => current),
++              refresh: Effect.sync(() => {
++                current = [spentPool];
++              }),
++            }),
++          ),
++        ),
++      ),
++    );
++    expect(resetAt).toBe(at(2));
++  }),
++);

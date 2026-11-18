@@ -1,0 +1,7 @@
+Re-run without a model at e42fc7e05932775d9ed8ac82cb20657dd40d33db:
+Test Files  1 failed (1) | Tests  1 failed | 79 skipped (80) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:27:10.212] ERROR (#25): Error [AssertionError]: expected undefined to equal 'http://hub.example:8317'
+× publishes the hub endpoint a Codex instance reaches through OPENAI_BASE_URL 18ms
+FAIL  src/provider/ProviderRegistry.test.ts > ProviderRegistry > checkCodexProviderStatus > publishes the hub endpoint a Codex instance reaches through OPENAI_BASE_URL
+AssertionError: expected undefined to equal 'http://hub.example:8317'

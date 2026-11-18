@@ -1,0 +1,7 @@
+Re-run without a model at 0e0e5ed19691d94b0b1685ed5f6dd95d2aa42e67:
+Test Files  1 failed (1) | Tests  1 failed | 4 skipped (5) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[16:03:33.335] ERROR (#1): Error [AssertionError]: expected [ 'T3ReactionCreate', …(1) ] to deeply equal []
+× refuses to react to a comment that is not on the team-verified issue 43ms
+FAIL   root  packages/issue-tracker-linear/src/server/LinearIssueTracker.test.ts > LinearIssueTracker > refuses to react to a comment that is not on the team-verified issue
+AssertionError: expected [ 'T3ReactionCreate', …(1) ] to deeply equal []

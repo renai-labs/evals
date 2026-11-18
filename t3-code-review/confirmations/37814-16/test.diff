@@ -1,0 +1,22 @@
+diff --git a/packages/client-runtime/src/state/issues.test.ts b/packages/client-runtime/src/state/issues.test.ts
+index 700ced1973..e208fbad25 100644
+--- a/packages/client-runtime/src/state/issues.test.ts
++++ b/packages/client-runtime/src/state/issues.test.ts
+@@ -44,6 +44,17 @@ describe("mergeIssueListErrors", () => {
+       "rate limited",
+     ]);
+   });
++
++  it("keeps a failure from a scope the continuation did not read on the same project", () => {
++    const app = "app" as ProjectId;
++    // GitHub failed on the first page and kept no cursor; Load more only continued Linear.
++    const held = [{ projectId: app, projectTitle: "app", message: "GitHub request failed" }];
++    const page = [{ projectId: app, projectTitle: "app", message: "Linear rate limited" }];
++    expect(mergeIssueListErrors(held, page).map((error) => error.message)).toEqual([
++      "GitHub request failed",
++      "Linear rate limited",
++    ]);
++  });
+ });
+ 
+ describe("mergeIssueListPage", () => {

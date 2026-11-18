@@ -1,0 +1,7 @@
+Re-run without a model at 481b333c28fa8c3ccc29344b111609d3045ad1bb:
+Test Files  1 failed (1) | Tests  1 failed | 414 skipped (415) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:29:25.927] ERROR (#1): Error [AssertionError]: expected ClaudeBackgroundWorkBlocksQueryReplacementError: … { _tag: '…' } to not be an instance of ClaudeBackgroundWorkBlocksQueryReplacementError
+× resumes a stopped query whose process still runs a background shell 49ms
+FAIL   t3  src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts > ClaudeAdapterV2 background wake turns > resumes a stopped query whose process still runs a background shell
+AssertionError: expected ClaudeBackgroundWorkBlocksQueryReplacementError: … { _tag: '…' } to not be an instance of ClaudeBackgroundWorkBlocksQueryReplacementError

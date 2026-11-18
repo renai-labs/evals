@@ -1,0 +1,7 @@
+Re-run without a model at 505f066b009fbbcf3abc034b13a5462a65d72eae:
+Test Files  1 failed (1) | Tests  1 failed | 2 skipped (3) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:29:27.472] ERROR (#1): Error [AssertionError]: expected true to be false // Object.is equality
+× stops an orphan that was tracked before its /usr/bin/env trampoline exec'd it 31ms
+FAIL   t3  src/cloud/RelayClientLedger.test.ts > RelayClientLedger observing /proc > stops an orphan that was tracked before its /usr/bin/env trampoline exec'd it
+AssertionError: expected true to be false // Object.is equality

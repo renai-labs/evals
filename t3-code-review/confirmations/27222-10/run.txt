@@ -1,0 +1,7 @@
+Re-run without a model at 2ed00b7e76c5159d94a1dc8162ae02fcefe3a319:
+Test Files  1 failed (1) | Tests  1 failed | 32 skipped (33) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[19:31:15.944] ERROR (#3058): Error [AssertionError]: expected 'cancelled' to not equal 'cancelled'
+× continues a restart-cancelled child whose parent run was only interrupted 44ms
+FAIL   t3  src/orchestration-v2/DelegatedCompletionDelivery.test.ts > delegated tasks across a server restart > continues a restart-cancelled child whose parent run was only interrupted
+AssertionError: expected 'cancelled' to not equal 'cancelled'

@@ -1,0 +1,85 @@
+diff --git a/apps/server/src/usage/UsageService.test.ts b/apps/server/src/usage/UsageService.test.ts
+index 81f3d1ec2..b112038ca 100644
+--- a/apps/server/src/usage/UsageService.test.ts
++++ b/apps/server/src/usage/UsageService.test.ts
+@@ -1734,6 +1734,80 @@ describe("UsageService", () => {
+     }),
+   );
+ 
++  it.effect("reads a newly visible Cursor team's whole history after the first scan", () =>
++    Effect.gen(function* () {
++      const { settings, home } = yield* setup;
++      yield* TestClock.setTime(CURSOR_NOW);
++      const accessToken = `header.${Buffer.from(encodeUnknownJsonString({ sub: "auth|team" })).toString("base64url")}.signature`;
++      let teamIds: number[] = [];
++      const events = {
++        personal: [{ timestampMs: CURSOR_NOW - 3 * HOUR_MS, outputTokens: 7 }],
++        team: [{ timestampMs: CURSOR_NOW - 30 * HOUR_MS, outputTokens: 1_000 }],
++      };
++      const ratesResponse = (request: HttpClientRequest.HttpClientRequest) =>
++        Effect.sync(() => {
++          const path = new URL(request.url).pathname;
++          if (path === "/auth/exchange_user_api_key") return Response.json({ accessToken });
++          if (path.endsWith("/GetMe")) return Response.json({ userId: 42 });
++          if (path.endsWith("/GetTeams"))
++            return Response.json({ teams: teamIds.map((id) => ({ id })) });
++          if (!path.endsWith("/GetFilteredUsageEvents")) return Response.json({});
++          const body = decodeUnknownJsonString(
++            request.body._tag === "Uint8Array" ? new TextDecoder().decode(request.body.body) : "",
++          ) as { startDate: string; endDate: string; teamId?: number };
++          const rows = (body.teamId === 7 ? events.team : events.personal).filter(
++            ({ timestampMs }) =>
++              timestampMs >= Number(body.startDate) && timestampMs <= Number(body.endDate),
++          );
++          return Response.json({
++            totalUsageEventsCount: rows.length,
++            usageEventsDisplay: rows.map(({ timestampMs, outputTokens }) => ({
++              timestamp: String(timestampMs),
++              model: "gpt-5",
++              conversationId: "conversation-1",
++              tokenUsage: { outputTokens },
++            })),
++          });
++        });
++      yield* Effect.gen(function* () {
++        const accounts = yield* CursorUsageAccounts.CursorUsageAccounts;
++        const scanOutputTokens = Effect.gen(function* () {
++          const sources = yield* accounts.scan({
++            instances: [
++              {
++                instanceId: ProviderInstanceId.make("cursor"),
++                environment: { CURSOR_API_KEY: "team-key" },
++              },
++            ],
++            windowStartMs: CURSOR_NOW - 90 * 24 * HOUR_MS,
++            retentionCutoffMs: CURSOR_NOW - 90 * 24 * HOUR_MS,
++            awaitRefresh: true,
++          });
++          assert.strictEqual(sources[0]?.status, "ok");
++          return (sources[0]?.files ?? [])
++            .flatMap((file) => file.records)
++            .reduce((sum, record) => sum + record.totals.outputTokens, 0);
++        });
++        assert.strictEqual(yield* scanOutputTokens, 7);
++
++        // The team becomes visible in GetTeams after the first scan was cached.
++        teamIds = [7];
++        yield* TestClock.adjust(Duration.minutes(10));
++        assert.strictEqual(yield* scanOutputTokens, 1_007);
++      }).pipe(
++        Effect.provide(
++          layerService({
++            prefix: "usage-service-cursor-new-team",
++            home,
++            settings,
++            environment: { CURSOR_API_KEY: "team-key" },
++            ratesResponse,
++          }),
++        ),
++      );
++    }),
++  );
++
+   it.effect("reads the Cursor account of an API key or T3 sign-in instead of a CLI login", () =>
+     Effect.gen(function* () {
+       const { settings, home } = yield* setup;

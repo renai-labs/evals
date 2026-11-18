@@ -1,0 +1,6 @@
+Re-run without a model at 0e0e5ed19691d94b0b1685ed5f6dd95d2aa42e67:
+Test Files  1 failed (1) | Tests  1 failed | 4 skipped (5) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+× inserts a thread link pasted into an issue comment 20ms
+FAIL   @t3tools/mobile (react)  src/components/ComposerEditor.ios.test.tsx > inserts a thread link pasted into an issue comment
+AssertionError: expected 'See ' to be 'See https://app.t3.codes/environment/…' // Object.is equality

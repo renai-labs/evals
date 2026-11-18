@@ -1,0 +1,52 @@
+diff --git a/apps/server/src/project/ProjectService.deletion.test.ts b/apps/server/src/project/ProjectService.deletion.test.ts
+index 25e5ee54a2..fecd3008a3 100644
+--- a/apps/server/src/project/ProjectService.deletion.test.ts
++++ b/apps/server/src/project/ProjectService.deletion.test.ts
+@@ -3,6 +3,7 @@ import { assert, it } from "@effect/vitest";
+ import {
+   CommandId,
+   EventId,
++  IssueTrackerKind,
+   type OrchestrationV2AppThread,
+   ProjectId,
+   ProviderInstanceId,
+@@ -27,6 +28,7 @@ import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+ import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
+ import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecutor.ts";
+ import { planThreadDeletion } from "../orchestration-v2/ThreadDeletion.ts";
++import * as IssueTrackerBindings from "../persistence/IssueTrackerBindings.ts";
+ import * as SqlitePersistence from "../persistence/Sqlite.ts";
+ import * as ProjectSettingsOverrideSweep from "../provider/ProjectSettingsOverrideSweep.ts";
+ import * as ServerSettings from "../serverSettings.ts";
+@@ -502,6 +504,31 @@ it.effect("deletes a project without force once its imported threads were delete
+   }).pipe(Effect.provide(layerDatabase)),
+ );
+ 
++it.effect("unbinds a deleted project from its issue tracker", () =>
++  Effect.gen(function* () {
++    const projectId = ProjectId.make("project:tracker-bound");
++    const liveProjectId = ProjectId.make("project:tracker-bound-live");
++    yield* seedProject(projectId);
++    yield* seedProject(liveProjectId);
++
++    yield* Effect.gen(function* () {
++      const bindings = yield* IssueTrackerBindings.IssueTrackerBindingsRepository;
++      const service = yield* ProjectService.make;
++      const binding = { tracker: IssueTrackerKind.make("linear"), scope: "team-1" };
++      for (const id of [projectId, liveProjectId]) {
++        yield* bindings.set({ projectId: id, binding, updatedAt: "2026-01-01T00:00:00.000Z" });
++      }
++
++      yield* service.delete({
++        commandId: CommandId.make("command:tracker-bound:project-delete"),
++        projectId,
++      });
++
++      assert.deepStrictEqual([...(yield* bindings.list).keys()], [liveProjectId]);
++    }).pipe(Effect.provide(Layer.merge(layerServices, IssueTrackerBindings.layer)));
++  }).pipe(Effect.provide(layerDatabase)),
++);
++
+ it.effect.each([
+   { policy: "no", worktreeCleanup: undefined },
+   { policy: "its off", worktreeCleanup: { mode: "off" } as const },

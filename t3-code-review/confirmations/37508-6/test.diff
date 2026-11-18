@@ -1,0 +1,32 @@
+diff --git a/apps/mobile/src/lib/threadActivity.test.ts b/apps/mobile/src/lib/threadActivity.test.ts
+index 0c77a77c1..3a5e6c4ba 100644
+--- a/apps/mobile/src/lib/threadActivity.test.ts
++++ b/apps/mobile/src/lib/threadActivity.test.ts
+@@ -1825,6 +1825,27 @@ describe("subagent continued by a later turn", () => {
+     expect(live[4]).toMatchObject({ workingSince: at(30) });
+     expect(live.filter((entry) => entry.type === "run-fold")).toHaveLength(2);
+   });
++
++  it("keeps the live fold under its prompt ahead of a runless follow-up", () => {
++    const feed = buildThreadFeed(
++      [
++        user("prompt-2", run2, 2_000_001, 30),
++        { ...user("follow-up", run2, 2_000_002, 35), runId: null },
++      ].map((entry, index) => projected(entry, index)),
++    );
++    const live = deriveThreadFeedPresentation(
++      feed,
++      { runId: run2, status: "running", startedAt: at(30), completedAt: null },
++      new Set(),
++      new Set(),
++      at(30),
++    );
++    expect(live.slice(0, 3).map((entry) => entry.id)).toEqual([
++      "prompt-2",
++      `run-fold:${run2}`,
++      "follow-up",
++    ]);
++  });
+ });
+ 
+ it("stops stranded thinking after a steer and follows the next thought or tool", () => {

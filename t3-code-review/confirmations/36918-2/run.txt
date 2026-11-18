@@ -1,0 +1,7 @@
+Re-run without a model at 0ece6fc5d242adf8d676381f8b36da4b1ca75432:
+Test Files  1 failed (1) | Tests  1 failed | 5 skipped (6) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:46:48.615] ERROR (#1): Error [AssertionError]: expected false to be true
+× reports a stopped run as checkpointed once it saved a checkpoint before Stop 363ms
+FAIL  src/server/CursorAgentSdk.test.ts > CursorAgentSdkRunner > reports a stopped run as checkpointed once it saved a checkpoint before Stop
+AssertionError: expected false to be true

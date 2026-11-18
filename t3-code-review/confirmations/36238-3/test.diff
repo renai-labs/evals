@@ -1,0 +1,65 @@
+diff --git a/apps/server/src/provider/ProviderRegistry.test.ts b/apps/server/src/provider/ProviderRegistry.test.ts
+index 564a90f40..d96146e7a 100644
+--- a/apps/server/src/provider/ProviderRegistry.test.ts
++++ b/apps/server/src/provider/ProviderRegistry.test.ts
+@@ -869,6 +869,60 @@ it.layer(
+       }),
+     );
+ 
++    it.effect("publishes the hub endpoint a Codex instance reaches through OPENAI_BASE_URL", () =>
++      Effect.gen(function* () {
++        const spawner = ChildProcessSpawner.make(() =>
++          Effect.gen(function* () {
++            const output = yield* Queue.unbounded<Uint8Array>();
++            // config/read reports config.toml; the env override does not appear in it.
++            const results: Record<string, unknown> = {
++              initialize: {
++                userAgent: "codex_cli_rs/0.167.0",
++                codexHome: "/nonexistent-codex-home",
++                platformFamily: "unix",
++                platformOs: "linux",
++              },
++              "account/read": { account: { type: "apiKey" }, requiresOpenaiAuth: true },
++              "config/read": { config: {}, origins: {} },
++              "skills/list": { data: [] },
++              "model/list": { data: [] },
++            };
++            const decoder = new TextDecoder();
++            let buffered = "";
++            return ChildProcessSpawner.makeHandle({
++              ...mockHandle({ stdout: "", stderr: "", code: 0 }),
++              exitCode: Effect.never,
++              isRunning: Effect.succeed(true),
++              stdin: Sink.forEach((chunk: Uint8Array) => {
++                buffered += decoder.decode(chunk, { stream: true });
++                const lines = buffered.split("\n");
++                buffered = lines.pop() ?? "";
++                return Effect.forEach(
++                  lines.filter(Boolean),
++                  (line) => {
++                    const { id, method } = JSON.parse(line) as { id?: number; method?: string };
++                    if (id === undefined || method === undefined) return Effect.void;
++                    return Queue.offer(
++                      output,
++                      encoder.encode(`${JSON.stringify({ id, result: results[method] ?? {} })}\n`),
++                    );
++                  },
++                  { discard: true },
++                );
++              }),
++              stdout: Stream.fromQueue(output),
++            });
++          }),
++        );
++        const status = yield* checkCodexProviderStatus(defaultCodexSettings, undefined, {
++          OPENAI_BASE_URL: "http://hub.example:8317/v1",
++        }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
++
++        assert.strictEqual(status.auth.status, "authenticated");
++        assert.strictEqual(status.auth.endpoint, "http://hub.example:8317");
++      }),
++    );
++
+     it.effect("does not run --version when the Codex executable cannot start", () =>
+       Effect.gen(function* () {
+         if ((yield* HostProcess.Platform) === "win32") return;

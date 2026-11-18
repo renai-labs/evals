@@ -1,0 +1,7 @@
+Re-run without a model at 481b333c28fa8c3ccc29344b111609d3045ad1bb:
+Test Files  1 failed (1) | Tests  1 failed | 69 skipped (70) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:33:53.569] ERROR (#1): Error [AssertionError]: expected false to be true
+× ProviderSessionManagerV2 keeps a session busy during a natively resumed turn 298ms
+FAIL   t3  src/orchestration-v2/ProviderSessionManager.test.ts > ProviderSessionManagerV2 keeps a session busy during a natively resumed turn
+AssertionError: expected false to be true

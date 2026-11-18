@@ -1,0 +1,7 @@
+Re-run without a model at 003c3b9f356dc3ae2a58a0553a4b1f3ff148df25:
+Test Files  1 failed (1) | Tests  1 failed | 79 skipped (80) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:58:06.458] ERROR (#1): Error [AssertionError]: expected [ 'run.updated:waiting' ] to deeply equal [ 'run.updated:waiting', …(2) ]
+× ends an outlived subagent whose stored rows are read back as equal copies 30ms
+FAIL   t3  src/orchestration-v2/RunExecutionService.test.ts > ends an outlived subagent whose stored rows are read back as equal copies
+AssertionError: expected [ 'run.updated:waiting' ] to deeply equal [ 'run.updated:waiting', …(2) ]

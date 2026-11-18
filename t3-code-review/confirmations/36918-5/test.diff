@@ -1,0 +1,59 @@
+diff --git a/packages/provider-pi/src/server/adapter.test.ts b/packages/provider-pi/src/server/adapter.test.ts
+index 709dc4d8e..aae3c7048 100644
+--- a/packages/provider-pi/src/server/adapter.test.ts
++++ b/packages/provider-pi/src/server/adapter.test.ts
+@@ -2531,6 +2531,54 @@ describe("PiAdapterV2", () => {
+     }).pipe(Effect.scoped, Effect.provide(layerTest)),
+   );
+ 
++  it.effect("fails a resume that T3's extension command refuses", () =>
++    Effect.gen(function* () {
++      const fake = yield* makeFakePi;
++      const { runtime, takeEvent } = yield* openRuntime(fake);
++      const providerThread = yield* runtime.ensureThread({
++        threadId: THREAD_ID,
++        modelSelection: modelSelection("default"),
++        runtimePolicy,
++      });
++      const appThread = yield* makeAppThread("default", THREAD_ID);
++      const runId = RunId.make(`run:${THREAD_ID}:1`);
++      fake.deferNextLifecycle("prompt");
++      yield* runtime.resumeTurn!({
++        appThread,
++        threadId: THREAD_ID,
++        runId,
++        runOrdinal: 1,
++        providerTurnOrdinal: 1,
++        attemptId: RunAttemptId.make(`run-attempt:${runId}:1`),
++        rootNodeId: NodeId.make(`node:${runId}:root`),
++        providerThread,
++        messageId: `message:${THREAD_ID}:1` as never,
++        modelSelection: modelSelection("default"),
++        runtimePolicy,
++      });
++      const prompt = yield* fake.takeRequest("prompt");
++      assert.equal(prompt["message"], `/${PI_T3_RESUME_COMMAND}`);
++      // Pi catches a throwing command handler, reports it, and still acks the prompt as handled.
++      yield* fake.emit({
++        type: "extension_error",
++        extensionPath: `command:${PI_T3_RESUME_COMMAND}`,
++        event: "command",
++        error: "Pi has no stopped turn to resume.",
++      });
++      yield* fake.emit({
++        type: "response",
++        id: prompt["id"],
++        command: "prompt",
++        success: true,
++        data: { disposition: "handled" },
++      });
++      const terminal = yield* takeEvent((event) => event.type === "turn.terminal");
++      assert(terminal.type === "turn.terminal");
++      assert.notEqual(terminal.status, "completed");
++      assert.equal(terminal.status, "failed");
++    }).pipe(Effect.scoped, Effect.provide(layerTest)),
++  );
++
+   it.effect.each([false, true, "previous"] as const)(
+     "resets applied thinking when returning to Pi default (failed first restore: %s)",
+     (failFirstRestore) =>

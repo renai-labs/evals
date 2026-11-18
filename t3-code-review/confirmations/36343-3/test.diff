@@ -1,0 +1,45 @@
+diff --git a/apps/server/src/checkpointing/CheckpointStore.test.ts b/apps/server/src/checkpointing/CheckpointStore.test.ts
+index 235052e6b..586e7bf32 100644
+--- a/apps/server/src/checkpointing/CheckpointStore.test.ts
++++ b/apps/server/src/checkpointing/CheckpointStore.test.ts
+@@ -612,6 +612,40 @@ it.layer(layerTest)("CheckpointStore.layer", (it) => {
+         }),
+     );
+ 
++    it.effect("shows an uncommitted edit that a forced branch switch discarded", () =>
++      Effect.gen(function* () {
++        const tmp = yield* makeTmpDir();
++        yield* initRepoWithCommit(tmp);
++        const checkpointStore = yield* CheckpointStore.CheckpointStore;
++        const threadId = ThreadId.make("checkpoint-branch-switch-discard");
++        const [first, second] = [0, 1].map((turn) =>
++          checkpointRefForThreadTurn(threadId, turn),
++        ) as [CheckpointRef, CheckpointRef];
++
++        yield* git(tmp, ["branch", "b"]);
++        yield* git(tmp, ["checkout", "-b", "a"]);
++        yield* writeTextFile(NodePath.join(tmp, "README.md"), "# on a\n");
++        yield* git(tmp, ["commit", "-am", "work on a"]);
++        yield* writeTextFile(NodePath.join(tmp, "README.md"), "# edited\n");
++        yield* checkpointStore.captureCheckpoint({ cwd: tmp, checkpointRef: first });
++
++        yield* git(tmp, ["checkout", "-f", "b"]);
++        yield* checkpointStore.captureCheckpoint({
++          cwd: tmp,
++          checkpointRef: second,
++          previousCheckpointRef: first,
++        });
++
++        const patch = yield* checkpointStore.diffCheckpoints({
++          cwd: tmp,
++          fromCheckpointRef: first,
++          toCheckpointRef: second,
++          ignoreWhitespace: false,
++        });
++        expect(patch).toContain("-# edited\n+# test\n");
++      }),
++    );
++
+     it.effect("keeps paths from signed commits under log.showSignature", () =>
+       Effect.gen(function* () {
+         const tmp = yield* makeTmpDir();

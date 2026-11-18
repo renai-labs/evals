@@ -1,0 +1,8 @@
+$ cd apps/server && ./node_modules/.bin/vp test run src/cli/up.hostRestart.test.ts
+
+Re-run without a model at 88d0f569d1b5c222586f282c0660ea40f877b248:
+ Test Files  1 failed (1) |       Tests  1 failed (1) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[19:23:12.305] ERROR (#13): Error [AssertionError]: expected 1 to be +0 // Object.is equality
+ FAIL  src/cli/up.hostRestart.test.ts > t3 up > does not restart when T3CODE_HOST decides where the service listens
+AssertionError: expected 1 to be +0 // Object.is equality

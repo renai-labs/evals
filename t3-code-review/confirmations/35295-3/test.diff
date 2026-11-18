@@ -1,0 +1,68 @@
+diff --git a/packages/source-control-azure-devops/src/server/AzureDevOpsPullRequestCli.test.ts b/packages/source-control-azure-devops/src/server/AzureDevOpsPullRequestCli.test.ts
+index 75c754e05..7820344f3 100644
+--- a/packages/source-control-azure-devops/src/server/AzureDevOpsPullRequestCli.test.ts
++++ b/packages/source-control-azure-devops/src/server/AzureDevOpsPullRequestCli.test.ts
+@@ -950,6 +950,63 @@ layer("AzureDevOpsPullRequestCli.layer", (it) => {
+       }),
+   );
+ 
++  it.effect("falls back to per-file reads when the blobs temp directory cannot be removed", () =>
++    Effect.gen(function* () {
++      let locked = "";
++      // Stands in for a file az left held open: the batch's temp directory can't be removed.
++      yield* Effect.addFinalizer(() =>
++        Effect.sync(() => {
++          if (locked === "" || !NodeFS.existsSync(locked)) return;
++          NodeFS.chmodSync(locked, 0o700);
++          NodeFS.rmSync(locked.slice(0, locked.lastIndexOf("/")), { recursive: true, force: true });
++        }),
++      );
++      mockedExecute
++        .mockReturnValueOnce(Effect.succeed(output(json(pullRequestRow))))
++        .mockReturnValueOnce(Effect.succeed(output(json(oneIteration))))
++        .mockReturnValueOnce(
++          Effect.succeed(
++            output(
++              json({
++                changeEntries: [
++                  { changeType: "add", item: { path: "/DEMO.md", objectId: "c".repeat(40) } },
++                ],
++              }),
++            ),
++          ),
++        )
++        .mockImplementationOnce((input) =>
++          Effect.suspend(() => {
++            const outFile = input.args[input.args.indexOf("--out-file") + 1] ?? "";
++            locked = `${outFile.slice(0, outFile.lastIndexOf("/"))}/held`;
++            NodeFS.mkdirSync(locked);
++            NodeFS.writeFileSync(`${locked}/blobs.zip`, "partial");
++            NodeFS.chmodSync(locked, 0o500);
++            return Effect.fail(
++              new AzureDevOpsCli.AzureDevOpsCommandFailedError({
++                operation: "execute",
++                command: "az",
++                cwd: "/w",
++                argumentCount: 1,
++                cause: "timed out",
++              }),
++            );
++          }),
++        )
++        .mockReturnValueOnce(Effect.succeed(output(json({ content: "hello\n" }))));
++      const provider = yield* AzureDevOpsPullRequestProvider.make;
++
++      const slice = yield* provider.getDiff({
++        cwd: "/w",
++        repository: "web",
++        host: "dev.azure.com",
++        number: 42,
++      });
++
++      expect(slice.patch).toContain("+hello");
++    }),
++  );
++
+   it.effect("escapes characters in a file path that would cut the query string", () =>
+     Effect.gen(function* () {
+       mockedExecute.mockReturnValueOnce(Effect.succeed(output(json({ content: "x" }))));

@@ -1,0 +1,7 @@
+Re-run without a model at 003c3b9f356dc3ae2a58a0553a4b1f3ff148df25:
+Test Files  1 failed (1) | Tests  1 failed | 79 skipped (80) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:56:19.711] ERROR (#1): Error [AssertionError]: expected [] to deeply equal [ 'failed' ]
+× ends the child provider turn of a subagent that outlived its root on runtime loss 259ms
+FAIL  src/orchestration-v2/RunExecutionService.test.ts > ends the child provider turn of a subagent that outlived its root on runtime loss
+AssertionError: expected [] to deeply equal [ 'failed' ]

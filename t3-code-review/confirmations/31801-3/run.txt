@@ -1,0 +1,9 @@
+$ cd packages/client-runtime && node_modules/.bin/vp test run src/voice-input/controller.cjkSpacing.test.ts
+
+Re-run without a model at 1ea9d0312e61518ec9ba36ecc740d6f330c3166c:
+ Test Files  1 failed (1) |       Tests  2 failed (2) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/voice-input/controller.cjkSpacing.test.ts > resolveTranscriptCommit > preserves CJK–Latin script boundaries with a known locale: 你好 + 2
+AssertionError: expected { kind: 'commit', …(2) } to match object { kind: 'commit', text: '你好world' }
+ FAIL  src/voice-input/controller.cjkSpacing.test.ts > resolveTranscriptCommit > preserves CJK–Latin script boundaries with a known locale: 世界 + 0
+AssertionError: expected { kind: 'commit', …(2) } to match object { kind: 'commit', text: 'Hello世界' }

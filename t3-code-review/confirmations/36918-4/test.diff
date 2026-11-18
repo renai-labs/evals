@@ -1,0 +1,180 @@
+diff --git a/packages/provider-cursor/src/server/adapter.test.ts b/packages/provider-cursor/src/server/adapter.test.ts
+index 17e999e18..cbc8795cf 100644
+--- a/packages/provider-cursor/src/server/adapter.test.ts
++++ b/packages/provider-cursor/src/server/adapter.test.ts
+@@ -1114,6 +1114,175 @@ describe("CursorAdapterV2", () => {
+     ),
+   );
+ 
++  it.effect("does not natively resume a compaction stopped before its checkpoint", () =>
++    Effect.gen(function* () {
++      const fileSystem = yield* FileSystem.FileSystem;
++      const workspace = yield* fileSystem.makeTempDirectoryScoped({ prefix: "cursor-v2-compact-" });
++      const sentMessages: Array<string> = [];
++      const resumedRuns: Array<number> = [];
++      const checkpointedRuns = new Set<string>();
++      const runEnds: Array<Deferred.Deferred<"finished" | "cancelled">> = [];
++      const instanceId = ProviderInstanceId.make("cursor");
++      const threadId = ThreadId.make("cursor-compact-resume-thread");
++      const modelSelection = { instanceId, model: "composer-2.5" };
++      const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
++        runtimeMode: "full-access",
++        interactionMode: "default",
++        cwd: workspace,
++      });
++      const adapter = yield* makeCursorAdapterV2({
++        instanceId,
++        environment: { HOME: workspace },
++      }).pipe(
++        Effect.provideService(CursorAgentSdk.CursorAgentSdkRunner, {
++          assertComplete: Effect.void,
++          open: () =>
++            Effect.succeed({
++              agentId: "native-cursor-compact",
++              listMessages: Effect.succeed([]),
++              close: Effect.void,
++              runCheckpointed: (runId) =>
++                Effect.succeed(
++                  checkpointedRuns.has(runId ?? `native-cursor-run-${sentMessages.length}`),
++                ),
++              send: (input) =>
++                Effect.gen(function* () {
++                  if (input.resume === true) resumedRuns.push(sentMessages.length + 1);
++                  sentMessages.push(
++                    typeof input.message === "string" ? input.message : input.message.text,
++                  );
++                  const runId = `native-cursor-run-${sentMessages.length}`;
++                  const ended = yield* Deferred.make<"finished" | "cancelled">();
++                  runEnds.push(ended);
++                  return {
++                    agentId: "native-cursor-compact",
++                    runId,
++                    wait: Deferred.await(ended).pipe(
++                      Effect.map((status) => ({
++                        id: runId,
++                        requestId: `native-request-${sentMessages.length}`,
++                        status,
++                        model: { id: "composer-2.5" },
++                        durationMs: 1,
++                      })),
++                    ),
++                    cancel: Deferred.succeed(ended, "cancelled"),
++                  };
++                }),
++            }),
++        }),
++        Effect.provide(TestProviderHost.layer({ cwd: workspace })),
++      );
++      const runtime = yield* adapter.openSession({
++        threadId,
++        providerSessionId: ProviderSessionId.make("cursor-compact-resume-session"),
++        modelSelection,
++        runtimePolicy,
++      });
++      const providerThread = yield* runtime.ensureThread({
++        threadId,
++        modelSelection,
++        runtimePolicy,
++      });
++      const now = yield* DateTime.now;
++      const appThread = {
++        id: threadId,
++        projectId: ProjectId.make("cursor-compact-resume-project"),
++        createdBy: "user" as const,
++        creationSource: "web" as const,
++        title: "Cursor compact resume",
++        providerInstanceId: instanceId,
++        modelSelection,
++        runtimeMode: "full-access" as const,
++        interactionMode: "default" as const,
++        branch: null,
++        worktreePath: null,
++        activeProviderThreadId: providerThread.id,
++        lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
++        forkedFrom: null,
++        createdAt: now,
++        updatedAt: now,
++        archivedAt: null,
++        settledOverride: null,
++        settledAt: null,
++        lastVisitedAt: null,
++        deletedAt: null,
++      };
++      const turnInput = (runOrdinal: number, text: string) => ({
++        threadId,
++        providerThread,
++        modelSelection,
++        runtimePolicy,
++        runId: RunId.make(`cursor-compact-run-${runOrdinal}`),
++        runOrdinal,
++        providerTurnOrdinal: runOrdinal,
++        attemptId: RunAttemptId.make(`cursor-compact-attempt-${runOrdinal}`),
++        rootNodeId: NodeId.make(`cursor-compact-root-${runOrdinal}`),
++        appThread,
++        message: {
++          messageId: MessageId.make(`cursor-compact-message-${runOrdinal}`),
++          createdBy: "user" as const,
++          creationSource: "web" as const,
++          text,
++          attachments: [],
++        },
++      });
++      const resumeInput = (runOrdinal: number) => {
++        const { message: _message, ...base } = turnInput(runOrdinal, "");
++        return { ...base, messageId: MessageId.make(`cursor-compact-message-${runOrdinal}`) };
++      };
++      const interruptRunning = Effect.gen(function* () {
++        const running = Option.getOrThrow(
++          yield* runtime.events.pipe(
++            Stream.filter(
++              (event) =>
++                event.type === "provider_turn.updated" && event.providerTurn.status === "running",
++            ),
++            Stream.runHead,
++          ),
++        );
++        assert(running.type === "provider_turn.updated");
++        yield* runtime.interruptTurn({ providerThread, providerTurnId: running.providerTurn.id });
++      });
++
++      // Request A is stopped after Cursor checkpointed it, then resumed natively to completion.
++      yield* runtime.startTurn(turnInput(1, "Write me a story about a dog."));
++      checkpointedRuns.add("native-cursor-run-1");
++      yield* interruptRunning;
++      yield* runtime.resumeTurn!(resumeInput(2));
++      assert.deepEqual(resumedRuns, [2]);
++      yield* Deferred.succeed(runEnds[1]!, "finished");
++      yield* runtime.events.pipe(
++        Stream.filter((event) => event.type === "turn.terminal" && event.status === "completed"),
++        Stream.runHead,
++      );
++
++      // A compaction is stopped before Cursor checkpointed it.
++      yield* runtime.compactThread!(turnInput(3, ""));
++      assert.strictEqual(sentMessages[2], "/compress");
++      yield* interruptRunning;
++
++      const resumed = yield* Effect.exit(runtime.resumeTurn!(resumeInput(4)));
++      assert.deepEqual(
++        resumedRuns,
++        [2],
++        "the stopped compaction never checkpointed, so Cursor's ResumeAction must not continue the old request",
++      );
++      assert(resumed._tag === "Failure");
++      const error = Cause.squash(resumed.cause) as {
++        readonly _tag?: string;
++        readonly cause?: { readonly _tag?: string };
++      };
++      assert.strictEqual(error._tag, "ProviderAdapterTurnStartError");
++      assert.strictEqual(error.cause?._tag, "ProviderResumeUnsupportedError");
++    }).pipe(
++      Effect.scoped,
++      Effect.provide(
++        Layer.mergeAll(NodeServices.layer, IdAllocator.layer, McpProviderSessions.layer),
++      ),
++    ),
++  );
++
+   it.effect("projects Cursor directory trees and lint diagnostics as file search results", () =>
+     Effect.gen(function* () {
+       const fileSystem = yield* FileSystem.FileSystem;

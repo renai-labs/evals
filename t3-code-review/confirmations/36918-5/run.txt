@@ -1,0 +1,7 @@
+Re-run without a model at 0ece6fc5d242adf8d676381f8b36da4b1ca75432:
+Test Files  1 failed (1) | Tests  1 failed | 152 skipped (153) | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[15:45:48.911] ERROR (#1): Error [AssertionError]: expected 'completed' to not equal 'completed'
+× fails a resume that T3's extension command refuses 84ms
+FAIL   root  packages/provider-pi/src/server/adapter.test.ts > PiAdapterV2 > fails a resume that T3's extension command refuses
+AssertionError: expected 'completed' to not equal 'completed'

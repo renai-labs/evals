@@ -1,0 +1,100 @@
+diff --git a/apps/server/src/orchestration-v2/RunExecutionService.test.ts b/apps/server/src/orchestration-v2/RunExecutionService.test.ts
+index 9a35624ec..6546e85ba 100644
+--- a/apps/server/src/orchestration-v2/RunExecutionService.test.ts
++++ b/apps/server/src/orchestration-v2/RunExecutionService.test.ts
+@@ -3683,6 +3683,95 @@ it.effect.each([
+     }),
+ );
+ 
++it.effect("ends the child provider turn of a subagent that outlived its root on runtime loss", () =>
++  Effect.gen(function* () {
++    const providerInstanceId = ProviderInstanceId.make("codex");
++    const key = "stream-error-outlived-child-turn";
++    const ids = backgroundScenarioIds(key);
++    const childProviderThreadId = ProviderThreadId.make(`provider-thread:${key}:child`);
++    const childProviderTurnId = ProviderTurnId.make(`provider-turn:${key}:child`);
++    const now = DateTime.makeUnsafe("2026-07-21T12:00:00.000Z");
++    const childNode = {
++      ...makeRunOwnedSubagentChildNodeFixture({ ids, status: "running" }),
++      providerThreadId: childProviderThreadId,
++      providerTurnId: childProviderTurnId,
++    };
++    const { finalEvents } = yield* captureRootRunTermination({
++      key,
++      shouldFinalizeRun: () => Effect.succeed(true),
++      events: () =>
++        Stream.fromIterable<ProviderAdapter.ProviderAdapterV2Event>([
++          {
++            type: "subagent.updated",
++            driver,
++            subagent: makeRunOwnedSubagentFixture({
++              ids,
++              providerInstanceId,
++              childThreadId: ids.childThreadId,
++              driver,
++              status: "running",
++            }),
++          },
++          {
++            type: "turn_item.updated",
++            driver,
++            turnItem: makeRunOwnedSubagentTurnItemFixture({
++              ids,
++              providerInstanceId,
++              childThreadId: ids.childThreadId,
++              driver,
++              status: "running",
++            }),
++          },
++          { type: "node.updated", driver, node: childNode },
++          {
++            type: "provider_turn.updated",
++            driver,
++            threadId: ids.childThreadId,
++            providerTurn: {
++              id: childProviderTurnId,
++              providerThreadId: childProviderThreadId,
++              nodeId: childNode.id,
++              runAttemptId: null,
++              nativeTurnRef: null,
++              ordinal: 1,
++              status: "running",
++              startedAt: now,
++              completedAt: null,
++            },
++          } as ProviderAdapter.ProviderAdapterV2Event,
++          rootTerminalEvent(ids, "completed"),
++        ]).pipe(
++          Stream.concat(
++            Stream.fail(
++              new ProviderAdapter.ProviderAdapterEventStreamError({
++                driver,
++                providerSessionId: ProviderSessionId.make(`session:${key}`),
++                cause: "provider process exited",
++              }),
++            ),
++          ),
++        ),
++    });
++    // The cleanup did run: the child root_turn node is ended.
++    assert.include(
++      finalEvents.flatMap((event) =>
++        event.type === "node.updated" ? [`${event.payload.id}:${event.payload.status}`] : [],
++      ),
++      `${childNode.id}:failed`,
++    );
++    // Its provider turn must end with it, as endRunlessRootTurns does on the other paths.
++    assert.deepEqual(
++      finalEvents.flatMap((event) =>
++        event.type === "provider-turn.updated" && event.payload.id === childProviderTurnId
++          ? [event.payload.status]
++          : [],
++      ),
++      ["failed"],
++    );
++  }),
++);
++
+ it.effect("does not interrupt a provider when ingestion fails before the root turn is known", () =>
+   Effect.gen(function* () {
+     const interrupts = yield* Ref.make(0);

@@ -1,0 +1,44 @@
+diff --git a/apps/server/src/checkpointing/CheckpointStore.test.ts b/apps/server/src/checkpointing/CheckpointStore.test.ts
+index 235052e6b..fb3e301d5 100644
+--- a/apps/server/src/checkpointing/CheckpointStore.test.ts
++++ b/apps/server/src/checkpointing/CheckpointStore.test.ts
+@@ -612,6 +612,39 @@ it.layer(layerTest)("CheckpointStore.layer", (it) => {
+         }),
+     );
+ 
++    it.effect("keeps a turn's own commit when it switches away from its branch and back", () =>
++      Effect.gen(function* () {
++        const tmp = yield* makeTmpDir();
++        yield* initRepoWithCommit(tmp);
++        const checkpointStore = yield* CheckpointStore.CheckpointStore;
++        const threadId = ThreadId.make("checkpoint-switch-away-and-back");
++        const [first, second] = [0, 1].map((turn) =>
++          checkpointRefForThreadTurn(threadId, turn),
++        ) as [CheckpointRef, CheckpointRef];
++        yield* checkpointStore.captureCheckpoint({ cwd: tmp, checkpointRef: first });
++
++        yield* git(tmp, ["checkout", "-b", "feature"]);
++        yield* writeTextFile(NodePath.join(tmp, "README.md"), "# feature\n");
++        yield* git(tmp, ["commit", "-am", "feature work"]);
++        yield* git(tmp, ["checkout", "-"]);
++        yield* git(tmp, ["checkout", "feature"]);
++        yield* writeTextFile(NodePath.join(tmp, "notes.txt"), "notes\n");
++        yield* checkpointStore.captureCheckpoint({
++          cwd: tmp,
++          checkpointRef: second,
++          previousCheckpointRef: first,
++        });
++
++        const refs = { cwd: tmp, fromCheckpointRef: first, toCheckpointRef: second };
++        const patch = yield* checkpointStore.diffCheckpoints({ ...refs, ignoreWhitespace: false });
++        expect(patch).toContain("-# test\n+# feature\n");
++        expect(patch).toContain("b/notes.txt");
++        expect(yield* checkpointStore.listAuthoredPaths(refs)).toEqual(
++          new Set(["README.md", "notes.txt"]),
++        );
++      }),
++    );
++
+     it.effect("keeps paths from signed commits under log.showSignature", () =>
+       Effect.gen(function* () {
+         const tmp = yield* makeTmpDir();
