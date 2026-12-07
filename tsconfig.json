@@ -9,5 +9,5 @@
     "types": ["bun"]
   },
   "include": ["**/*.ts"],
-  "exclude": ["node_modules", "**/.cache"]
+  "exclude": ["node_modules", "**/.cache", "brains-and-hands/do"]
 }

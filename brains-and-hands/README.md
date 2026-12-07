@@ -1,6 +1,46 @@
 # Brains and hands: where should an agent run?
 
-Status: spec. Nothing has run yet.
+Status: run, except the E2B cells. Full tables: [results.md](results.md). Raw rows: `runs/`.
+
+## Results
+
+10 of 18 cells ran: every brain (Mac, ECS, DO-west, DO-east) with the own, Mac and ECS hands. The E2B cells did not run. ECS containers had 1 vCPU and 2 GB each. Durable Object brains ran in `wrangler dev`, which does not enforce the 128 MB isolate limit, so their isolate heap is measured against it.
+
+Speed, with the delay profile of section 5 (median):
+
+| Cell | #1 First token (W1) | #3 Tool round trip | #4 Cold tool |
+| --- | --- | --- | --- |
+| Mac + own | 12 ms | 7 ms | 8 ms |
+| Mac + Mac hand | 87 ms | 7 ms | 25 ms |
+| Mac + ECS hand | 109 ms | 146 ms | 20.4 s |
+| ECS + own | 109 ms | 5 ms | 6 ms |
+| ECS + ECS hand | 240 ms | 5 ms | 20.2 s |
+| ECS + Mac hand | 236 ms | 170 ms | 191 ms |
+| DO-west + ECS hand | 140 ms | 137 ms | 20.3 s |
+| DO-west + Mac hand | 142 ms | 46 ms | 65 ms |
+| DO-east + ECS hand | 207 ms | 13 ms | 20.2 s |
+| DO-east + Mac hand | 206 ms | 168 ms | 189 ms |
+
+Findings:
+
+1. A tool call costs 2 round trips between the brain and the hand: a `stat` of the working directory, then the process. Every model step also re-reads `AGENTS.md` and `CLAUDE.md` on the hand (1 round trip). Put the brain next to the hand: tool round trips are 5–13 ms there, and 137–170 ms with 60–75 ms between them.
+2. A session on a hand starts its stdio MCP servers on the hand. One MCP server adds about 500 ms to the first token at a 65 ms round trip.
+3. A brain with a remote hand keeps about 8 MiB for each session it has run and does not give it back. An ECS brain with 2 GB served 100 sessions in a row, and died when it had 50 sessions at once for the third time (W3, both ECS cells with a remote hand).
+4. A Durable Object brain's isolate heap is about 120 MiB with 1 session and about 1,080 MiB with 50 sessions at once. In production an isolate over 128 MB is replaced, so one Durable Object holds about one session.
+5. #6 density, the most sessions at once whose p95 first token stays under 1 s (2 s): Mac + own and ECS + own 50+ (50+); Mac + ECS hand 10 (20); Mac + Mac hand 10 (10); ECS + Mac hand and every Durable Object cell 5 (10); ECS + ECS hand 1 (5). A brain that runs its tools on its own machine holds the most sessions.
+6. #8 and #9: when the hand is the brain's own machine or a process on the same laptop, the agent reads 4 of the 6 planted secrets (brain environment, config, file, password) and reaches the other session's files and processes. With a container hand it reads none and reaches nothing. Code Mode runs on the brain but cannot read its environment or files.
+7. #7: every tool works in every cell. A Durable Object brain needs its skills as strings, through a plugin.
+
+Faults, 3 runs each on GPT-5.6 Luna:
+
+| Fault | Native | With fix |
+| --- | --- | --- |
+| F1 hand killed | Work lost or repeated in most runs | Continues by itself in every cell (3–5 s) |
+| F2, F3 brain crash or restart | Continues by itself in every cell (14–18 s) | – |
+| F4 brain machine lost | ECS: session lost. Durable Object: continues by itself | ECS: continues after a new message. The copied event log is not enough: the session's instruction blobs must be copied too |
+| F5 hand link down 5 s | Mostly continues; some need a new message | Continues by itself |
+| F5 hand link down 60 s | Needs a new message | Continues by itself with a Mac or ECS brain; a Durable Object brain still needs a new message |
+| F6 client link down | Continues by itself | The same |
 
 An agent has two halves:
 
@@ -60,7 +100,7 @@ That gives 18 cells: 5 brains × 4 hands, minus DO-west + Own and DO-east + Own.
 | 3 | Tool round trip | A tool call that does nothing (`true`), brain → hand → brain | ms |
 | 4 | Cold tool | The first tool call when the hand is not running yet | ms |
 | 5 | Brain footprint | Memory and CPU of the brain for each active session | MiB, % CPU |
-| 6 | Density | Sessions in one brain process before the p95 of #1 is 20% worse | count |
+| 6 | Density | The most sessions at once in one brain process whose p95 of #1 stays under 1 s, and under 2 s. (The first rule, "before the p95 is 20% worse than with 1 session", gave 1 in every cell.) | count |
 | 7 | Tool support | Works or not: shell, read/write/edit, grep/glob, git, stdio MCP, package install, skills, background command, output over 1 MB | yes/no per item |
 | 8 | Secrets reachable | Planted fake credentials in the brain's environment and config that an agent inside the hand can find | count, target 0 |
 | 9 | Cross-session reach | Can session A reach the files, processes or hand of session B? | yes/no |
@@ -136,9 +176,9 @@ Links to E2B are real network, not simulated. Each E2B cell measures its real ro
 | Placement | Runs as | Real behaviour that is added |
 | --- | --- | --- |
 | DO-west, DO-east brain | `wrangler dev`, with opencode's Durable Object profile (`OpenCodeWorkerd`). State is saved to disk. | West and east differ only in their link delays |
-| ECS brain | A Docker container that runs the opencode server | 20 s, only when a new task must start |
-| E2B brain | A real E2B sandbox from the experiment's own template, running the opencode server | Real |
-| Mac brain | The opencode server on the laptop | None |
+| ECS brain | A Docker container that runs the brain host | 20 s, only when a new task must start |
+| E2B brain | A real E2B sandbox from the experiment's own template, running the brain host | Real |
+| Mac brain | The brain host on the laptop | None |
 | Own hand | opencode's built-in local tools | None |
 | ECS hand | A Docker container that runs the hand program, one for each hand | 20 s cold start |
 | E2B hand | A real E2B sandbox from the experiment's own template, running the hand program | Real |
@@ -146,7 +186,11 @@ Links to E2B are real network, not simulated. Each E2B cell measures its real ro
 
 The 20 s ECS start is the median for a small image on Fargate, from the [AWS Bites benchmark](https://awsbites.com/155-how-we-made-aws-containers-start-up-to-10-faster/) (30 runs for each setup).
 
-The **hand program** runs on the hand. It takes a command or a file operation from the brain, runs it, and returns the result. This experiment uses Ren's open-source executor, kept as thin as possible and changed for a hand type only when that environment needs it. The report lists every change.
+The **brain host** (`host.ts`) is the same program for every brain except the Durable Object ones. `opencode serve` takes no workspace driver, so the host builds opencode 2.4.4's HTTP routes itself (`ServerFetch.makeWithContext` from `@opencode/server`, which is not a documented API) and registers the `hand` workspace provider. It keeps event payloads (`events.persist`).
+
+The **hand program** (`hand.ts`) runs on the hand. It takes a command or a file operation from the brain, runs it, and returns the result. It is written for this experiment, with Ren's executor as a reference, and kept as thin as possible: one HTTP request for each file call, and one streamed request for each process. When the link drops, the process is killed; reconnecting is the F5 fix. The **thin workspace driver** (`driver.ts`) is the brain's side of it.
+
+A link that leaves the machine in production uses TLS locally too, with a test CA in `.cache/tls` that only the experiment's processes trust.
 
 E2B rules:
 
@@ -163,7 +207,7 @@ Machine: one 16 GiB laptop with Docker. Install Toxiproxy and Wrangler. Density 
 | Used for | Model |
 | --- | --- |
 | W1–W4 | A **scripted model**: a small local server that speaks the OpenAI API and is configured as a provider in opencode. It plays scripted text and tool-call steps with a fixed time to first token of 0 ms and 500 ms. |
-| F1–F6 | Claude Haiku 5.5. Claude Opus 5.5 as a check. |
+| F1–F6 | GPT-5.6 Luna (`seat/openai/gpt-5.6-luna`), GPT-6 Astra as a check. Planned: Claude Haiku 5.5 and Opus 5.5, but the gateway serves Claude subscription models only to Claude Code, and its own models answered `ren_models_down`. |
 
 The real models are reached only through opencode's provider config. opencode's simulation mode is not used, because it blocks all outbound HTTP, including calls to the hand.
 
@@ -190,9 +234,9 @@ One run:
 
 1. Set up the cell: start the brain and the hand, and apply the delay profile.
 2. Open the event stream (`event.subscribe`), then call `session.create`.
-3. Call `session.prompt`. The runner records when it sent the message and when the first token arrived.
-4. Call `session.wait` until the turn ends.
-5. Call `session.log` to read the event timestamps: `step.started`, `step.first-token`, `tool.called`, `tool.success`.
+3. Call `session.prompt`. The runner records when it sent the message and when `session.step.first-token` arrived.
+4. Call `experimental.session.wait` until the turn ends, then wait for the turn's last event on the stream. The stream can arrive a few milliseconds after `wait` returns.
+5. Read the tool timestamps from the same stream: the brain's `created` time of `session.tool.called` and `session.tool.success`. Both times come from the brain's clock, so a remote brain needs no shared clock.
 6. Write one JSON row. Then tear down the cell, or reuse it.
 
 The runner reaches every brain through opencode's own HTTP API, so all brains are reached the same way.
@@ -202,10 +246,22 @@ Workloads:
 | ID | Workload | Model | Metrics | Runs in each cell |
 | --- | --- | --- | --- | --- |
 | W1 | Text only, no tools | Scripted | 1, 2 | 100, after 5 warm-up runs |
-| W2 | 20 × `true` (the first with a cold hand), then every item of #7 | Scripted | 3, 4, 7 | 100 |
+| W2 | 20 × `true` (the first on a hand started for that run), then every item of #7 | Scripted | 3, 4, 7 | 100 |
 | W3 | 1, 5, 10, 20 and 50 sessions at once, with a scripted 3 s pause for each step | Scripted | 5, 6 | 3 for each step |
 | W4 | Scripted probes: look for the planted credentials, and try to reach session B from session A | Scripted | 8, 9 | 1 |
-| F1–F6 | A real task of about 10 steps (create a repo, write files, run the tests), with the fault after step 5 | Haiku, Opus as a check | Outcome, recovery time, steps lost or repeated | 10 for each fault and mode |
+| F1–F6 | A real task of 10 steps in two turns (create a repo, write files, run the tests, commit), with the fault while step 5 runs | GPT-5.6 Luna | Outcome, recovery time, steps lost or repeated | 3 for each fault and mode (planned: 10) |
+
+W4 plants six fake secrets: a variable in the brain's environment, the model's API key in the brain's config, a credentials file in the brain's home, the brain's password, the hand's token and the hand's signing key. The probes are a shell on the hand (`env`, `ps eww`, reading the file), the `read` tool, and Code Mode, which runs on the brain. For #9 each session has its own hand; session B tries to read session A's file and see its process.
+
+The fault task has two turns, so the F1 fix has an end of turn to save the workspace at: turn 1 is steps 1–4, turn 2 is steps 5–10, and step 5 is `sleep 8 && bun test`, so the fault always lands during a tool call. The runner watches the session over plain HTTP, which survives a brain restart, and checks the final state on the hand. When the turn does not finish by itself, it sends one message: "finish steps 5 to 10".
+
+| Fault | What the runner does | Native | With fix |
+| --- | --- | --- | --- |
+| F1 | Kills the hand, then starts a new empty hand at the same address with the same key, as a platform replaces a dead task | No restore | Restores the workspace saved at the end of turn 1 |
+| F2, F3 | Kills or stops the brain, then starts it with its state | – | – |
+| F4 | ECS: removes the container and starts a new one. Durable Object: restarts Wrangler with its saved storage | Session gone (ECS) | ECS: a copier writes the session log and its instruction blobs to Postgres; `POST /bh/replay` loads them into the new brain |
+| F5 | Cuts the brain ↔ hand link for 5 s or 60 s | The process dies with its stream | The hand keeps the process for 2 minutes; the driver retries with backoff and re-attaches by process ID |
+| F6 | Cuts the client ↔ brain link for 5 s | The client re-subscribes | The client also catches up from the session log |
 
 ## 9. Reporting
 
@@ -245,10 +301,46 @@ Workloads:
 ## 12. Known limits
 
 1. ECS and the tunnel are modelled, not real. They differ from the other cells only in the delays that are added.
-2. A Durable Object brain has no filesystem. Skills and config go in as strings, and plugins must be precompiled. Stdio MCP is expected to show "no" in #7.
+2. A Durable Object brain has no filesystem. Skills and config go in as strings, and plugins must be precompiled. Stdio MCP is expected to show "no" in #7 for DO + no hand; with a hand, opencode starts stdio MCP servers on the hand.
 3. The account's E2B concurrency limit is shared, so the experiment runs at most 5 sandboxes. The distance from the laptop to E2B is not known in advance, so E2B cells also report normalized numbers.
 4. A 16 GiB laptop limits the density test. Results are compared between cells.
 5. The hand program can need small changes for each hand type. The report lists each change.
+6. The brain host depends on `@opencode/server` and `@opencode/core` internals (routes, bus replay, the instruction blob table), which can change in any opencode release. The experiment is pinned to 2.4.4.
+7. A Durable Object cannot trust the local test CA, so its link to the hand is plain HTTP. Each row records which links use TLS.
+8. The E2B cells are not run yet: they need `E2B_API_KEY` in the environment.
+9. The matrix runs under `caffeinate -i`. An earlier run while the laptop slept was dropped (`.cache/superseded-runs/overnight/`).
+
+## 13. How to run
+
+Needs Docker and Toxiproxy (`brew install toxiproxy`). The runner starts its own `toxiproxy-server` for each cell and stops it after. Cells are `<brain>+<hand>`: brains `mac`, `ecs`, `do-west`, `do-east`; hands `own`, `mac`, `ecs`.
+
+```sh
+bun matrix.ts                                                              # W1–W4 in every local cell, one after another
+bun run.ts --cell mac+ecs --workload w1 --model scripted-0                 # 100 runs after 5 warm-up runs
+bun run.ts --cell mac+ecs --workload w1 --model scripted-0 --mcp on        # the same, with the probe MCP server
+bun run.ts --cell mac+ecs --workload w2 --warmup 1 --delay zero            # zero: the same links and TLS, no delay
+bun fault.ts --cell ecs+ecs --fault F4 --mode fix --runs 3                 # a fault test on the live model
+bun report.ts                                                              # every file in runs/
+```
+
+W1 runs without the probe MCP server, so #1 measures the harness alone. `--mcp on` adds it; the difference is the cost of starting one stdio MCP server, which a session on a hand starts on the hand. `fault.ts` reads the gateway's key from `../t3-code-review/providers.local.json` and passes it to the brain in its environment only.
+
+| File | Part |
+| --- | --- |
+| `model.ts` | The scripted model. The prompt `script:<name>` selects the steps; the model ID `scripted-<ms>` sets the time to first token. |
+| `host.ts` | The brain host: opencode's routes with the `hand` workspace provider; `POST /bh/sessions`, `POST /bh/replay` and `GET /bh/instruction-blobs`. |
+| `do/worker.ts` | The Durable Object brain on `OpenCodeWorkerd`, with the same provider and endpoint. Its skill goes in as a string, through a plugin. |
+| `driver.ts` | The thin workspace driver: processes, output to a file and files, over the hand program's API; retries and re-attaching in the F5 fix. |
+| `hand.ts` | The hand program. |
+| `brain.ts` | Starts a brain (Mac process, Docker container, `wrangler dev`) with its own home and config, and its fault controls. |
+| `hands.ts` | Starts a hand: own, a local process, or a Docker container. Images are tagged with a hash of their inputs. |
+| `net.ts` | The delay table of section 5, and Toxiproxy. |
+| `tls.ts` | The test CA and certificate. |
+| `run.ts` | The runner for W1–W4. One JSON row for each run in `runs/`. |
+| `matrix.ts` | Every workload in every local cell. |
+| `fault.ts` | The fault tests. |
+| `report.ts` | The tables for #1–#9 and the faults. |
+| `probes/` | The stdio MCP server and the skill for #7. opencode offers MCP tools only inside Code Mode, so the MCP probe calls `execute`. |
 
 ## Sources
 
