@@ -1,0 +1,6 @@
+3 steps
+[1/3] --cell ec2+own --workload w3: ec2+own: rtt {"clientMs":230,"modelMs":0} where {"host":"66a7796e99d0","pid":1,"uptimeS":5} | 15 of 15 runs ok in 287 s
+[2/3] --cell ec2+mac --workload w3: ec2+mac: rtt {"clientMs":217,"handMs":262,"modelMs":0} where {"host":"fff825e45860","pid":1,"uptimeS":73} | 14 of 15 runs ok in 487 s
+  errors: run 14: ClientError: UnsupportedContentType
+[3/3] --cell ec2+e2b --workload w3: ec2+e2b: rtt {"clientMs":284,"handMs":85,"modelMs":0} where {"host":"903d4e282257","pid":1,"uptimeS":10} | 14 of 15 runs ok in 410 s
+  errors: run 14: ClientError: UnsupportedContentType

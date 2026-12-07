@@ -1,0 +1,6 @@
+1 pairs, 2 runs each
+[1/1] e2b+e2b F1 native run 0: continues, but work was lost or repeated, recovery 6.6 s, repeated 1, lost 5
+[1/1] e2b+e2b F1 native run 1: session lost, recovery 12.6 s, repeated 0, lost 8
+1 pairs, 2 runs each
+[1/1] e2b+e2b F1 fix run 0: continues after a new message, recovery 11.6 s, repeated 0, lost 0
+[1/1] e2b+e2b F1 fix run 1: continues by itself, recovery 7.2 s, repeated 0, lost 0

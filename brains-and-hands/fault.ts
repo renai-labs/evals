@@ -1,44 +1,49 @@
-// The fault tests (README section 4B): a real two-turn task on a live model, with a fault while step 5 runs.
+// The fault tests on the cloud cells: a real two-turn task on Haiku, with a fault while step 5 runs.
 //
 //   turn 1   steps 1–4: git init, sum.ts, sum.test.ts, README.md          → end of turn: the F1 fix saves the workspace
 //   turn 2   step 5 `sleep 8 && bun test`  ← the fault, while this runs
 //            steps 6–10: mul.ts, a test for it, bun test, git commit, DONE
 //
-// The runner watches the session over plain HTTP (message list, active sessions), which survives a brain restart, and
-// checks the final state on the hand. Each run writes one JSON row to runs/.
+//   R1     the brain is lost; a new brain (same or other platform) replays the session log from the copier (Postgres
+//          on EC2) and re-attaches the hand (EC2 hand-1). Restore is the fix.
+//   F1     the hand is killed: EC2 docker rm + new container, same name; E2B new sandbox, brain re-pointed; Mac new
+//          process, same port. Fix: restore the end-of-turn-1 workspace.
+//   F5     brain ↔ hand link down 5 s / 60 s: hand.ts drops every connection (POST /bh/switch). Fix: the hand keeps
+//          processes 2 min, the driver retries and re-attaches.
+//   F6     user ↔ brain link down 5 s: Toxiproxy on the Mac. Fix: the client catches up from the session log.
+//   smoke  brain process crash, and brain machine removed: does the session match the state table (README, Faults)?
 //
-//   bun fault.ts --cell mac+ecs --fault F1 --mode native --runs 3 [--model seat/openai/gpt-5.6-luna]
-//   bun fault.ts --all --runs 3                       every fault and mode that applies, in every local cell
-//
-// Faults: F1 hand killed, F2 brain crash, F3 brain clean restart, F4 brain machine lost, F5-5s and F5-60s brain ↔ hand
-// link down, F6 client ↔ brain link down. Modes: native, fix.
+//   bun fault.ts --cell ec2+e2b --fault F1 --mode native --runs 3
+//   bun fault.ts --fault R1 --move ec2>do --runs 3
+//   bun fault.ts --all --runs 3                                  every fault and mode that applies, in every cell
 
 import { OpenCode } from "@opencode/client"
-import { SQL } from "bun"
-import { randomBytes } from "node:crypto"
 import { mkdir } from "node:fs/promises"
 import path from "node:path"
 import { parseArgs } from "node:util"
-import { opencodeVersion, root, type Brain, type LiveModel } from "./brain.js"
+import { freePort, opencodeVersion, root, startDoCloudBrain, startE2bBrain, startEc2Brain, type Brain } from "./brain.js"
+import { ec2Url, ec2, readState } from "./cloud.js"
 import type { Hand } from "./driver.js"
-import type { StartedHand } from "./hands.js"
+import { startEc2Hand, type StartedHand } from "./hands.js"
 import type { Replay } from "./host.js"
-import { startModel } from "./model.js"
-import { clientDelay, handDelay, startToxiproxy } from "./net.js"
-import { cells, createSession, type Cell, type Reached } from "./run.js"
-import { testTls, trustingFetch } from "./tls.js"
+import { startToxiproxy } from "./net.js"
+import { brainInput, cells, createSession, modelChoice, type Cell, type ModelChoice, type Reached } from "./run.js"
 
-export const faults = ["F1", "F2", "F3", "F4", "F5-5s", "F5-60s", "F6"] as const
+export const faults = ["R1", "F1", "F5-5s", "F5-60s", "F6", "smoke-crash", "smoke-lost"] as const
 export type Fault = (typeof faults)[number]
 export type Mode = "native" | "fix"
 
-/** Whether a fault applies to a cell, and whether it has a fix mode there (README section 4B). */
+/** R1's brain moves, old → new. The hand is EC2 hand-1. */
+export const r1Moves = ["ec2>ec2", "e2b>e2b", "do>do", "ec2>do", "do>e2b", "e2b>ec2"] as const
+
+/** Whether a fault applies to a cell, and whether it has a fix mode there. */
 export const applies = (cell: Cell, fault: Fault, mode: Mode) => {
-  const ownHand = cell.hand === "own"
-  if ((fault === "F1" || fault.startsWith("F5")) && ownHand) return false
-  // A laptop does not lose its disk; a Durable Object keeps its storage, so it has no F4 fix to add.
-  if (fault === "F4") return cell.brain === "ecs" || (cell.brain.startsWith("do-") && mode === "native")
-  if ((fault === "F2" || fault === "F3") && mode === "fix") return false
+  if (fault === "R1") return false
+  if ((fault === "F1" || fault.startsWith("F5")) && cell.hand === "own") return false
+  // The smoke run is once per brain, with that brain's colocated cell (the DO with the EC2 hand).
+  // A laptop's machine is not lost (README state table: n/a), so the Mac has no smoke-lost.
+  if (fault === "smoke-lost" && cell.brain === "mac") return false
+  if (fault.startsWith("smoke")) return mode === "native" && cell.name === (cell.brain === "do" ? "do+ec2" : `${cell.brain}+own`)
   return true
 }
 
@@ -83,25 +88,23 @@ export type FaultRow = {
   run: number
   ok: boolean
   error?: string
+  /** R1: the new brain's platform. */
+  movedTo?: string
   /** continues by itself / continues after a new message / continues, but work was lost or repeated / session lost */
   outcome?: string
   /** Fault → the first tool call after it that succeeded. */
   recoverySeconds?: number
-  /** Tool calls after the fault that redid a completed call made before it (same tool, same file name or command). */
   stepsRepeated?: number
-  /** Final checks that failed. */
   stepsLost?: number
   failedChecks?: string[]
   nudged?: boolean
   nudgeError?: string
   toolCallsAfterFault?: number
   endState?: string
-  /** F6: durable events the client never saw, out of all of the session's events. */
   clientMissedEvents?: number
   clientEvents?: number
-  /** F4 fix: the events in Postgres when the machine went, and the fix's parts. */
+  /** R1: events in the copier when the brain went. */
   copiedEvents?: number
-  fixParts?: string
   totalSeconds?: number
 }
 
@@ -110,14 +113,13 @@ type ToolPart = { id: string; name: string; state: { status: string; input: Reco
 /** The key of a tool call that makes a step: its tool and its path or command. */
 const stepKey = (part: ToolPart) => {
   const target = part.state.input.path ?? part.state.input.filePath
-  // A path counts by its file name: the model may write `sum.ts` once relative and once absolute.
   if (typeof target === "string") return `${part.name}:${path.basename(target)}`
   return `${part.name}:${String(part.state.input.command ?? JSON.stringify(part.state.input)).trim()}`
 }
 
 /** Runs a shell command on a hand through its own API, with its token. */
-const handExec = async (hand: Hand, fetcher: typeof fetch, command: string, cwd: string) => {
-  const response = await fetcher(`${hand.url}/process`, {
+const handExec = async (hand: Hand, command: string, cwd: string) => {
+  const response = await fetch(`${hand.url}/process`, {
     method: "POST",
     headers: { authorization: `Bearer ${hand.token}`, "content-type": "application/json" },
     body: JSON.stringify({ command: "sh", args: ["-c", command], cwd }),
@@ -133,91 +135,78 @@ const handExec = async (hand: Hand, fetcher: typeof fetch, command: string, cwd:
 }
 
 /**
- * The live model's provider entry from the providers file, with the model added and its key replaced by
- * {env:GATEWAY_API_KEY}. The gateway serves Claude subscription models only to Claude Code and its own models were
- * down, so the fault tests use the OpenAI models it serves: GPT-5.6 Luna in place of Haiku, GPT-6 Astra as the check.
+ * A plain-HTTP forwarder on the Mac to a cloud brain, so Toxiproxy (TCP) can sit between the runner and the brain's
+ * HTTPS name. Cutting the Toxiproxy link drops the runner's connections; the forwarder then aborts the upstream ones.
  */
-const liveModel = async (providers: string, providerID: string, model: string): Promise<{ live: LiveModel; key: string }> => {
-  const config = (await Bun.file(providers).json()) as { provider: Record<string, { options: { apiKey: string } & Record<string, unknown>; models?: Record<string, unknown> } & Record<string, unknown>> }
-  const entry = config.provider[providerID]
-  if (!entry) throw new Error(`${providers} has no "${providerID}" provider`)
-  const models = { ...entry.models, [model]: { name: model, tool_call: true, limit: { context: 200_000, output: 32_000 } } }
-  return { live: { providerID, provider: { ...entry, models, options: { ...entry.options, apiKey: "{env:GATEWAY_API_KEY}" } } }, key: entry.options.apiKey }
-}
-
-/** A local Postgres for the F4 fix, in a labelled container. */
-const startPostgres = async () => {
-  const password = randomBytes(16).toString("hex")
-  const run = await Bun.$`docker run --detach --rm --label experiment=brains-hands --env POSTGRES_PASSWORD=${password} --publish 127.0.0.1::5432 postgres:17-alpine`.text()
-  const container = run.trim()
-  const port = (await Bun.$`docker port ${container} 5432/tcp`.text()).trim().split("\n")[0]!.split(":").at(-1)
-  const sql = new SQL(`postgres://postgres:${password}@127.0.0.1:${port}/postgres`)
-  for (let attempt = 0; ; attempt++) {
-    try {
-      await sql`select 1`
-      break
-    } catch (error) {
-      if (attempt > 100) throw error
-      await Bun.sleep(300)
-    }
-  }
-  await sql`create table if not exists event (aggregate_id text not null, seq integer not null, payload jsonb not null, primary key (aggregate_id, seq))`
-  await sql`create table if not exists instruction_blob (hash text primary key, value jsonb not null)`
-  return { sql, stop: async () => (await sql.close(), void (await Bun.$`docker rm --force ${container}`.quiet().nothrow())) }
+export const forwarder = (upstream: string) => {
+  const server = Bun.serve({
+    port: freePort(),
+    hostname: "127.0.0.1",
+    idleTimeout: 0,
+    fetch: async (request) => {
+      const url = new URL(request.url)
+      const target = `${upstream}${url.pathname}${url.search}`
+      const headers = new Headers(request.headers)
+      headers.delete("host")
+      // Bun's fetch decompresses the answer; ask for none, and drop the encoding headers, so the client does not
+      // decompress twice.
+      headers.set("accept-encoding", "identity")
+      const answer = await fetch(target, { method: request.method, headers, body: request.body, signal: request.signal, redirect: "manual" } as RequestInit)
+      const out = new Headers(answer.headers)
+      out.delete("content-encoding")
+      out.delete("content-length")
+      return new Response(answer.body, { status: answer.status, statusText: answer.statusText, headers: out })
+    },
+  })
+  return { url: `http://127.0.0.1:${server.port}`, stop: () => server.stop(true) }
 }
 
 const sleep = (ms: number) => Bun.sleep(ms)
 
-export const runFault = async (input: { cell: Cell; fault: Fault; mode: Mode; model: string; providerID: string; run: number; providers: string }): Promise<FaultRow> => {
+const r1Brains: Record<string, (input: Parameters<typeof startEc2Brain>[0]) => Promise<Brain>> = {
+  ec2: startEc2Brain,
+  e2b: startE2bBrain,
+  do: startDoCloudBrain,
+}
+
+export const runFault = async (input: { cell: Cell; fault: Fault; mode: Mode; model: ModelChoice; run: number; move?: string }): Promise<FaultRow> => {
   const started = Date.now()
-  const base = { at: new Date().toISOString(), opencode: opencodeVersion, cell: input.cell.name, brain: input.cell.brain, hand: input.cell.hand, fault: input.fault, mode: input.mode, model: input.model, run: input.run }
+  const [from, to] = (input.move ?? "").split(">")
+  const base = { at: new Date().toISOString(), opencode: opencodeVersion, cell: input.cell.name, brain: input.cell.brain, hand: input.cell.hand, fault: input.fault, mode: input.mode, model: input.model.id, run: input.run, ...(to && { movedTo: to }) }
   const cleanup: Array<() => unknown> = []
   const fix = input.mode === "fix"
   try {
-    const clientLink = clientDelay[input.cell.brain]!
-    const handLink = input.cell.hand === "own" ? undefined : handDelay[input.cell.name]!
-    const tlsUse = { client: clientLink.kind !== "same machine", hand: !!handLink && handLink.kind !== "same machine" && !input.cell.brain.startsWith("do-") }
-    const tls = await testTls()
-    const { live, key } = await liveModel(input.providers, input.providerID, input.model)
-    const model = startModel()
-    cleanup.unshift(() => model.stop())
-    const toxiproxy = await startToxiproxy()
-    cleanup.unshift(() => toxiproxy.stop())
-    const brain: Brain = await input.cell.start({ modelUrl: model.url, mcp: false, live, extraEnv: { GATEWAY_API_KEY: key }, ...(tlsUse.client && { tls }) })
+    const state = await readState()
+    const brainSettings = await brainInput(input.cell, input.model)
+    const brain: Brain = input.fault === "R1" ? await r1Brains[from!]!(brainSettings) : await input.cell.start(brainSettings)
     cleanup.unshift(() => brain.stop())
-    const hand: StartedHand = await input.cell.startHand(brain, tlsUse.hand ? tls : undefined, fix && input.fault.startsWith("F5") ? { keepOrphansMs: 120_000 } : {})
+    const keepOrphans = fix && input.fault.startsWith("F5")
+    const hand: StartedHand = input.fault === "R1" ? await startEc2Hand(brain) : await input.cell.startHand(brain, keepOrphans ? { keepOrphansMs: 120_000 } : {})
     cleanup.unshift(() => hand.stop())
-    const brainLink = await toxiproxy.link("client", brain.url, clientLink.rttMs)
-    const handProxy = hand.hand ? await toxiproxy.link("hand", hand.hand.url, handLink!.rttMs) : undefined
-    const fetcher = trustingFetch(tls)
-    const reached: Reached = { url: brainLink.url, auth: brain.auth, fetch: fetcher }
-    const client = OpenCode.make({ baseUrl: reached.url, headers: { authorization: brain.auth }, fetch: fetcher })
-    // The brain reaches the hand through its delayed link; the runner checks the hand through the same link.
-    const bound: Hand | undefined = hand.hand && handProxy ? { url: brain.reach(handProxy.url), token: hand.hand.token, ...(fix && input.fault.startsWith("F5") && { retry: true }) } : undefined
-    const runnerHand: Hand | undefined = hand.hand && handProxy ? { url: handProxy.url, token: hand.hand.token } : undefined
-    const session = (await createSession(reached, { title: `brains-hands ${input.fault}`, model: { id: input.model, providerID: live.providerID }, directory: hand.directory, ...(bound && { hand: bound }) })) as { id: string; location?: { workspaceID?: string } }
 
-    // F4 fix: copy the session's events to Postgres while it runs.
-    let copied = 0
-    const postgres = input.fault === "F4" && fix ? await startPostgres() : undefined
-    if (postgres) {
-      cleanup.unshift(() => postgres.stop())
-      const abort = new AbortController()
-      cleanup.unshift(() => abort.abort())
-      void (async () => {
-        for await (const item of client.experimental.session.log({ sessionID: session.id, follow: true }, { signal: abort.signal })) {
-          if (item.type === "log.synced" || !("durable" in item)) continue
-          // Instructions are blobs outside the log; copy the ones this event names before the event itself.
-          if (item.type === "session.instructions.updated") {
-            const hashes = Object.values((item.data as { delta: Record<string, string> }).delta).filter((hash) => hash !== "removed")
-            const query = hashes.map((hash) => `hash=${hash}`).join("&")
-            const blobs = (await (await fetcher(`${reached.url}/bh/instruction-blobs?${query}`, { headers: { authorization: brain.auth } })).json()) as Record<string, unknown>
-            for (const [hash, value] of Object.entries(blobs)) await postgres.sql`insert into instruction_blob ${postgres.sql({ hash, value })} on conflict do nothing`
-          }
-          await postgres.sql`insert into event ${postgres.sql({ aggregate_id: item.durable.aggregateID, seq: item.durable.seq, payload: item })} on conflict do nothing`
-          copied++
-        }
-      })().catch(() => {})
+    // F6: runner → Toxiproxy → (forwarder →) brain. Every other fault reaches the brain directly.
+    let clientUrl = brain.url
+    let clientLink: { cut: () => Promise<unknown>; restore: () => Promise<unknown> } | undefined
+    if (input.fault === "F6") {
+      const toxiproxy = await startToxiproxy()
+      cleanup.unshift(() => toxiproxy.stop())
+      const local = brain.url.startsWith("http://127.0.0.1") ? undefined : forwarder(brain.url)
+      if (local) cleanup.unshift(() => local.stop())
+      const link = await toxiproxy.link("client", local?.url ?? brain.url, 0)
+      clientUrl = link.url
+      clientLink = link
+    }
+    const reached: Reached = { url: clientUrl, auth: brain.auth, fetch }
+    const client = OpenCode.make({ baseUrl: reached.url, headers: { authorization: brain.auth } })
+    const bound = (target: Brain): Hand | undefined => (hand.hand ? { url: target.reach(hand.hand.url), token: hand.hand.token, ...(keepOrphans && { retry: true }) } : undefined)
+    const session = await createSession(reached, { title: `brains-hands ${input.fault}`, model: { id: input.model.id, providerID: input.model.providerID }, directory: hand.directory, ...(bound(brain) && { hand: bound(brain) }) })
+
+    // R1: the copier on EC2 follows the session log from the start.
+    const log = { url: ec2Url(ec2.log.name), headers: { authorization: `Bearer ${state.logKey}`, "content-type": "application/json" } }
+    if (input.fault === "R1") {
+      const follow = await fetch(`${log.url}/follow`, { method: "POST", headers: log.headers, body: JSON.stringify({ brain: brain.url, auth: brain.auth, sessionID: session.id }) })
+      if (!follow.ok) throw new Error(`copier follow answered ${follow.status}`)
+      cleanup.unshift(() => fetch(`${log.url}/unfollow/${session.id}`, { headers: log.headers }))
     }
 
     // F6: the client's own event view. Native: it re-subscribes after a drop. Fix: it also catches up from the log.
@@ -235,7 +224,7 @@ export const runFault = async (input: { cell: Cell; fault: Fault; mode: Mode; mo
                 seen.add(item.id)
                 lastSeq = Math.max(lastSeq, item.durable.seq)
               }
-            const response = await fetcher(`${reached.url}/api/event`, { headers: { authorization: brain.auth }, signal: abort.signal })
+            const response = await fetch(`${reached.url}/api/event`, { headers: { authorization: brain.auth }, signal: abort.signal })
             const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
             let buffer = ""
             for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
@@ -254,18 +243,18 @@ export const runFault = async (input: { cell: Cell; fault: Fault; mode: Mode; mo
       })()
     }
 
+    // After R1 the session lives on a new brain: these follow `active`.
+    let active = { brain, client }
     const tools = async () => {
-      const list = await client.message.list({ sessionID: session.id, limit: 200, order: "asc" })
+      const list = await active.client.message.list({ sessionID: session.id, limit: 200, order: "asc" })
       return (list.data as Array<{ type: string; content?: Array<{ type: string } & Partial<ToolPart>> }>).flatMap((message) => (message.type === "assistant" ? (message.content ?? []).filter((part): part is ToolPart & { type: string } => part.type === "tool") : []))
     }
-    /** Waits until the session is idle (or `limitMs` passes), tolerating a brain that is down for a while. */
     const waitIdle = async (limitMs: number) => {
       const deadline = Date.now() + limitMs
       await sleep(1_000)
       while (Date.now() < deadline) {
         try {
-          const active = await client.session.active()
-          if (!active[session.id]) return true
+          if (!(await active.client.session.active())[session.id]) return true
         } catch {}
         await sleep(500)
       }
@@ -277,14 +266,13 @@ export const runFault = async (input: { cell: Cell; fault: Fault; mode: Mode; mo
 
     // F1 fix: save the workspace at the end of the turn.
     let snapshot: string | undefined
-    if (input.fault === "F1" && fix && runnerHand) {
-      const saved = await handExec(runnerHand, fetcher, `tar -czf - . | base64 | tr -d '\\n'`, hand.directory)
+    if (input.fault === "F1" && fix && hand.hand) {
+      const saved = await handExec(hand.hand, `tar -czf - . | base64 | tr -d '\\n'`, hand.directory)
       if (saved.code !== 0) throw new Error(`workspace snapshot failed: ${saved.output.slice(0, 200)}`)
       snapshot = saved.output
     }
 
     await client.session.prompt({ sessionID: session.id, text: turn2 })
-    // The fault goes in while step 5 (`sleep 8 && bun test`) runs.
     let before: ToolPart[] = []
     for (let waited = 0; ; waited += 200) {
       const list = await tools().catch(() => [] as ToolPart[])
@@ -292,59 +280,60 @@ export const runFault = async (input: { cell: Cell; fault: Fault; mode: Mode; mo
         before = list
         break
       }
-      if (waited > 180_000) throw new Error(`step 5 did not start within 3 minutes; tool calls: ${list.map((part) => `${part.name}[${part.state.status}] ${String(part.state.input.command ?? part.state.input.path ?? "")}`.slice(0, 80)).join("; ")}`)
+      if (waited > 180_000) throw new Error(`step 5 did not start within 3 minutes; tool calls: ${list.map((part) => `${part.name}[${part.state.status}]`).join("; ")}`)
       await sleep(200)
     }
     const faultAt = Date.now()
-    const copiedAtFault = copied
+    let copiedAtFault: number | undefined
     switch (input.fault) {
       case "F1": {
+        // The hand's URL before the replace: an E2B hand updates its own URL in place when it is replaced.
+        const before = hand.hand?.url
         await hand.kill!()
-        // The platform replaces the dead hand at the same address; the fix also restores the saved workspace.
         await sleep(1_000)
         const url = await hand.replace!()
-        await handProxy!.retarget(url)
-        if (snapshot) {
-          const restored = await handExec(runnerHand!, fetcher, `echo '${snapshot}' | base64 -d | tar -xzf -`, hand.directory)
-          if (restored.code !== 0) throw new Error(`workspace restore failed: ${restored.output.slice(0, 200)}`)
+        // E2B: the new sandbox has a new URL; point the session's workspace at it.
+        if (bound(brain) && url !== before && session.location?.workspaceID) {
+          const rebind = await fetch(`${brain.url}/bh/rebind`, { method: "POST", headers: { authorization: brain.auth, "content-type": "application/json" }, body: JSON.stringify({ workspaceID: session.location.workspaceID, binding: { ...bound(brain)!, url: brain.reach(url) } }) })
+          if (!rebind.ok) throw new Error(`rebind answered ${rebind.status}`)
         }
-        break
-      }
-      case "F2":
-        await brain.control.crash()
-        await brain.control.start()
-        break
-      case "F3":
-        await brain.control.halt()
-        await brain.control.start()
-        break
-      case "F4": {
-        await brain.control.lose!()
-        await brain.control.start()
-        if (postgres) {
-          const rows = await postgres.sql`select payload from event where aggregate_id = ${session.id} order by seq`
-          const blobs = await postgres.sql`select hash, value from instruction_blob`
-          const replay: Replay = {
-            events: rows.map((row: { payload: Replay["events"][number] }) => row.payload),
-            blobs: Object.fromEntries(blobs.map((row: { hash: string; value: unknown }) => [row.hash, row.value])),
-            ...(session.location?.workspaceID && bound && { workspace: { id: session.location.workspaceID, binding: bound } }),
-          }
-          const answer = await fetcher(`${reached.url}/bh/replay`, { method: "POST", headers: { authorization: brain.auth, "content-type": "application/json" }, body: JSON.stringify(replay) })
-          if (!answer.ok) throw new Error(`replay answered ${answer.status}: ${(await answer.text()).replace(/insert into[\s\S]*?returning "id"/, "insert …").replace(/params: .*/g, "params: …").slice(0, 1500)}`)
+        if (snapshot) {
+          const restored = await handExec(hand.hand!, `echo '${snapshot}' | base64 -d | tar -xzf -`, hand.directory)
+          if (restored.code !== 0) throw new Error(`workspace restore failed: ${restored.output.slice(0, 200)}`)
         }
         break
       }
       case "F5-5s":
       case "F5-60s":
-        await handProxy!.cut()
+        await hand.cut!(input.fault === "F5-5s" ? 5_000 : 60_000)
         await sleep(input.fault === "F5-5s" ? 5_000 : 60_000)
-        await handProxy!.restore()
         break
       case "F6":
-        await brainLink.cut()
+        await clientLink!.cut()
         await sleep(5_000)
-        await brainLink.restore()
+        await clientLink!.restore()
         break
+      case "smoke-crash":
+        await brain.control.crash()
+        await brain.control.start()
+        break
+      case "smoke-lost":
+        await brain.control.lose!()
+        // A Durable Object and a paused or running E2B sandbox keep their state; EC2 and a killed sandbox do not.
+        await brain.control.start().catch(() => {})
+        break
+      case "R1": {
+        copiedAtFault = ((await (await fetch(`${log.url}/count/${session.id}`, { headers: log.headers })).json()) as { events: number }).events
+        await brain.control.lose!()
+        const next = await r1Brains[to!]!({ ...brainSettings, ...(to === "ec2" && { slot: "brain-r" as const }) })
+        cleanup.unshift(() => next.stop())
+        const replay = (await (await fetch(`${log.url}/replay/${session.id}`, { headers: log.headers })).json()) as Replay
+        if (session.location?.workspaceID && hand.hand) replay.workspace = { id: session.location.workspaceID, binding: bound(next)! }
+        const answer = await fetch(`${next.url}/bh/replay`, { method: "POST", headers: { authorization: next.auth, "content-type": "application/json" }, body: JSON.stringify(replay) })
+        if (!answer.ok) throw new Error(`replay answered ${answer.status}: ${(await answer.text()).slice(0, 1500)}`)
+        active = { brain: next, client: OpenCode.make({ baseUrl: next.url, headers: { authorization: next.auth } }) }
+        break
+      }
     }
 
     // Outcome: does the turn finish by itself, after one nudge, or not at all?
@@ -353,7 +342,7 @@ export const runFault = async (input: { cell: Cell; fault: Fault; mode: Mode; mo
     const done = async () => {
       const results = await Promise.all(
         checks.map(async ([name, command]) => {
-          const result = runnerHand ? await handExec(runnerHand, fetcher, command, hand.directory).catch(() => ({ code: -1, output: "" })) : await brain.exec!(command, hand.directory).catch(() => ({ code: -1, output: "" }))
+          const result = hand.hand ? await handExec(hand.hand, command, hand.directory).catch(() => ({ code: -1, output: "" })) : await active.brain.exec!(command, hand.directory).catch(() => ({ code: -1, output: "" }))
           return [name, result.code === 0] as const
         }),
       )
@@ -364,7 +353,7 @@ export const runFault = async (input: { cell: Cell; fault: Fault; mode: Mode; mo
     let nudgeError: string | undefined
     if (failed.length) {
       try {
-        await client.session.prompt({ sessionID: session.id, text: nudge })
+        await active.client.session.prompt({ sessionID: session.id, text: nudge })
         nudged = true
         idle = await waitIdle(300_000)
         failed = await done()
@@ -374,17 +363,14 @@ export const runFault = async (input: { cell: Cell; fault: Fault; mode: Mode; mo
       }
     }
     const after = await tools().catch(() => [] as ToolPart[])
-    // What the session looks like at the end, for runs that stalled: its state, its waiting inbox, its last messages.
     const endState = await (async () => {
-      const info = (await client.session.get({ sessionID: session.id })) as { outcome?: string; time?: Record<string, number> }
-      const inbox = await client.session.inbox.list({ sessionID: session.id })
-      const last = (await client.message.list({ sessionID: session.id, limit: 3, order: "desc" })).data as Array<{ type: string; error?: { message?: string } }>
-      return JSON.stringify({ outcome: info.outcome, inbox: inbox.length, last: last.map((message) => message.type + (message.error ? `:${message.error.message}` : "")) }).slice(0, 500)
+      const info = (await active.client.session.get({ sessionID: session.id })) as { outcome?: string }
+      const last = (await active.client.message.list({ sessionID: session.id, limit: 3, order: "desc" })).data as Array<{ type: string; error?: { message?: string } }>
+      return JSON.stringify({ outcome: info.outcome, last: last.map((message) => message.type + (message.error ? `:${message.error.message}` : "")) }).slice(0, 500)
     })().catch((error) => `unreadable: ${String(error).slice(0, 200)}`)
     const beforeKeys = new Set(before.filter((part) => part.state.status === "completed").map(stepKey))
     const afterFault = after.filter((part) => part.time.created >= faultAt - 1_000 && !before.some((earlier) => earlier.id === part.id))
     const stepsRepeated = afterFault.filter((part) => beforeKeys.has(stepKey(part))).length
-    // Recovery ends at the first tool call after the fault that succeeds; failed calls against a dead hand do not count.
     const firstFinished = afterFault.filter((part) => part.state.status === "completed").map((part) => part.time.completed ?? Infinity).reduce((a, b) => Math.min(a, b), Infinity)
     const outcome =
       sessionGone || failed.length === checks.length
@@ -397,7 +383,6 @@ export const runFault = async (input: { cell: Cell; fault: Fault; mode: Mode; mo
     const missed =
       input.fault === "F6"
         ? await (async () => {
-            // The last events can still be on their way to the client's stream.
             await sleep(1_000)
             const all: string[] = []
             for await (const item of client.experimental.session.log({ sessionID: session.id, follow: false })) if (item.type !== "log.synced" && "durable" in item) all.push(item.id)
@@ -417,7 +402,7 @@ export const runFault = async (input: { cell: Cell; fault: Fault; mode: Mode; mo
       toolCallsAfterFault: afterFault.length,
       endState,
       ...missed,
-      ...(postgres && { copiedEvents: copiedAtFault, fixParts: "Postgres, a copier for the session log and its instruction blobs, POST /bh/replay" }),
+      ...(copiedAtFault !== undefined && { copiedEvents: copiedAtFault }),
       totalSeconds: Math.round((Date.now() - started) / 1000),
     }
   } catch (error) {
@@ -433,59 +418,53 @@ if (import.meta.main) {
       cell: { type: "string" },
       fault: { type: "string" },
       mode: { type: "string", default: "native" },
-      /** Every fault and mode that applies, in every cell (or in --cell's cells, comma-separated). */
+      /** R1: old>new brain, e.g. ec2>do. */
+      move: { type: "string" },
       all: { type: "boolean", default: false },
+      /** With --all: only these cells (comma-separated), and R1 only with --r1. */
+      only: { type: "string" },
+      r1: { type: "string", default: "on" },
       runs: { type: "string", default: "3" },
-      /** Pairs run this many at a time. Fault results are outcomes and seconds, which parallel load barely moves. */
-      parallel: { type: "string", default: "1" },
-      /** Skips a pair that already has a file with all its runs in --out. */
-      "skip-done": { type: "boolean", default: false },
-      model: { type: "string", default: "seat/openai/gpt-5.6-luna" },
-      provider: { type: "string", default: "gateway-codex" },
-      providers: { type: "string", default: path.resolve(root, "../t3-code-review/providers.local.json") },
-      out: { type: "string", default: "runs" },
+      out: { type: "string", default: "runs/cloud" },
     },
   })
   const folder = path.resolve(root, values.out)
   await mkdir(folder, { recursive: true })
-  const chosen = (values.cell ?? (values.all ? Object.keys(cells).join(",") : "")).split(",").filter(Boolean)
-  for (const name of chosen) if (!cells[name]) throw new Error(`unknown cell ${name}; known: ${Object.keys(cells).join(", ")}`)
-  const plan = values.all
-    ? chosen.flatMap((name) => faults.flatMap((fault) => (["native", "fix"] as const).flatMap((mode) => (applies(cells[name]!, fault, mode) ? [{ cell: cells[name]!, fault, mode }] : []))))
+  const model = await modelChoice("haiku")
+  // runs/cloud/control/skip: "<cell>:faults" lines another runner took over.
+  const skipFile = Bun.file(`${root}/runs/cloud/control/skip`)
+  const skipped = new Set(!process.env.BH_OWNER && (await skipFile.exists()) ? (await skipFile.text()).split("\n").map((line) => line.trim()).filter(Boolean) : [])
+  type Pair = { cell: Cell; fault: Fault; mode: Mode; move?: string }
+  const r1Cell = (move: string): Cell => cells[`${move.split(">")[0]}+ec2`] ?? { ...cells["e2b+ec2"]!, name: `${move.split(">")[0]}+ec2` }
+  const plan: Pair[] = values.all
+    ? [
+        ...Object.values(cells).filter((cell) => (!values.only || values.only.split(",").includes(cell.name)) && !skipped.has(`${cell.name}:faults`)).flatMap((cell) => faults.flatMap((fault) => (["native", "fix"] as const).flatMap((mode) => (applies(cell, fault, mode) ? [{ cell, fault, mode }] : [])))),
+        ...(values.r1 === "on" ? r1Moves : []).map((move): Pair => ({ cell: r1Cell(move), fault: "R1", mode: "fix", move })),
+      ]
     : (() => {
-        const cell = cells[chosen[0] ?? ""]
-        if (!cell) throw new Error(`unknown cell ${values.cell}; known: ${Object.keys(cells).join(", ")}`)
         const fault = values.fault as Fault
         if (!faults.includes(fault)) throw new Error(`unknown fault ${values.fault}; known: ${faults.join(", ")}`)
+        if (fault === "R1") {
+          if (!r1Moves.includes(values.move as never)) throw new Error(`R1 needs --move, one of ${r1Moves.join(", ")}`)
+          return [{ cell: r1Cell(values.move!), fault, mode: "fix" as const, move: values.move }]
+        }
+        const cell = cells[values.cell ?? ""]
+        if (!cell) throw new Error(`unknown cell ${values.cell}; known: ${Object.keys(cells).join(", ")}`)
         const mode = values.mode as Mode
-        if (mode !== "native" && mode !== "fix") throw new Error("mode is native or fix")
         if (!applies(cell, fault, mode)) throw new Error(`${fault} ${mode} does not apply to ${cell.name}`)
         return [{ cell, fault, mode }]
       })()
-  const runs = Number(values.runs)
-  const done = new Set<string>()
-  if (values["skip-done"])
-    for (const file of new Bun.Glob("fault-*.jsonl").scanSync({ cwd: folder })) {
-      const lines = (await Bun.file(`${folder}/${file}`).text()).trim().split("\n").filter(Boolean)
-      if (lines.length < runs) continue
-      const row = JSON.parse(lines[0]!) as FaultRow
-      done.add(`${row.cell}|${row.fault}|${row.mode}`)
-    }
-  const todo = plan.filter((pair) => !done.has(`${pair.cell.name}|${pair.fault}|${pair.mode}`))
-  console.log(`${todo.length} fault and mode pairs to run (${plan.length - todo.length} done), ${runs} runs each, ${values.parallel} at a time`)
-  let next = 0
-  let finished = 0
-  const worker = async () => {
-    while (next < todo.length) {
-      const { cell, fault, mode } = todo[next++]!
-      const out = `${folder}/fault-${cell.name}-${fault}-${mode}-${new Date().toISOString().replace(/[:.]/g, "-")}.jsonl`
-      for (let run = 0; run < runs; run++) {
-        const row = await runFault({ cell, fault, mode, model: values.model, providerID: values.provider, run, providers: values.providers })
-        await Bun.write(out, `${(await Bun.file(out).text().catch(() => ""))}${JSON.stringify(row)}\n`)
-        console.log(`${cell.name} ${fault} ${mode} run ${run}: ${row.ok ? `${row.outcome}, recovery ${row.recoverySeconds?.toFixed(1) ?? "–"} s, repeated ${row.stepsRepeated}, lost ${row.stepsLost}${row.failedChecks?.length ? ` (${row.failedChecks.join(", ")})` : ""}` : `error: ${row.error}`}`)
-      }
-      console.log(`[${++finished}/${todo.length}] pairs done`)
+  // runs/cloud/control/fault-runs lowers the run count of a cloud run that has already started.
+  const control = Bun.file(`${root}/runs/cloud/control/fault-runs`)
+  if (await control.exists()) values.runs = String(Math.min(Number(values.runs), Number((await control.text()).trim())))
+  console.log(`${plan.length} pairs, ${values.runs} runs each`)
+  for (const [index, pair] of plan.entries()) {
+    const out = `${folder}/fault-${pair.cell.name}-${process.pid}-${pair.fault}${pair.move ? `-${pair.move.replace(">", "-to-")}` : ""}-${pair.mode}-${new Date().toISOString().replace(/[:.]/g, "-")}.jsonl`
+    for (let run = 0; run < Number(values.runs); run++) {
+      const row = await runFault({ ...pair, model, run })
+      await Bun.write(out, `${(await Bun.file(out).text().catch(() => ""))}${JSON.stringify(row)}\n`)
+      console.log(`[${index + 1}/${plan.length}] ${pair.cell.name} ${pair.fault}${pair.move ? ` ${pair.move}` : ""} ${pair.mode} run ${run}: ${row.ok ? `${row.outcome}, recovery ${row.recoverySeconds?.toFixed(1) ?? "–"} s, repeated ${row.stepsRepeated}, lost ${row.stepsLost}` : `error: ${row.error}`}`)
     }
   }
-  await Promise.all(Array.from({ length: Number(values.parallel) }, worker))
+  process.exit(0)
 }

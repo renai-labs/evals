@@ -1,0 +1,3 @@
+2 steps
+[1/2] --cell e2b+e2b --workload w1 --model haiku: e2b+e2b: rtt {"clientMs":286,"handMs":15,"modelMs":83} where {"sandbox":"ih1vlndfrmffcdtt2mus2","host":"e2b.local","pid":1556,"uptimeS":16} | 100 of 100 runs ok in 266 s
+[2/2] --cell e2b+e2b --workload w1 --model haiku --mcp on: e2b+e2b: rtt {"clientMs":334,"handMs":14,"modelMs":92} where {"sandbox":"iwzedfo4gfg2u40xxz371","host":"e2b.local","pid":1556,"uptimeS":13} | 100 of 100 runs ok in 279 s

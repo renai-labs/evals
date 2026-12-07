@@ -5,6 +5,10 @@
 //          ── POST /bh/sessions ──────────────────────────────▶ creates a session, on a hand or on this machine
 //          ── POST /bh/replay ────────────────────────────────▶ restores a session from its copied events (F4 fix)
 //          ── GET  /bh/instruction-blobs?hash=… ───────────────▶ the instruction blobs its events name (F4 fix)
+//          ── GET  /bh/timings?session=…&nonce=… ──────────────▶ #2's brain-internal times (timing.ts)
+//          ── POST /bh/ping {url} ─────────────────────────────▶ the brain's own round trip to a hand or the model
+//          ── POST /bh/rebind {workspaceID, binding} ──────────▶ points a session's workspace at a replaced hand (F1)
+//          ── GET  /bh/where ──────────────────────────────────▶ host name and process, for the smoke test
 //
 // opencode's `serve` takes no workspace driver, so this host builds the routes itself with `ServerFetch.makeWithContext`
 // from @opencode/server, which is not a documented API.
@@ -22,15 +26,11 @@ import { Workspace } from "@opencode/core/workspace"
 import { WorkspaceDriver } from "@opencode/core/workspace/driver"
 import { ServerFetch } from "@opencode/server/fetch"
 import { Cause, Context, Effect, Exit, Scope } from "effect"
-import { createSession, handProvider, handWorkspaceDriver, type CreateSession, type Hand } from "./driver.js"
+import os from "node:os"
+import { createSession, handProvider, handWorkspaceDriver, type CreateSession, type Hand, type Replay } from "./driver.js"
 
-/** The body of POST /bh/replay: a session's events from the session log, and the workspace to re-attach. */
-export type Replay = {
-  events: Array<{ id: string; type: string; created: number; durable: { aggregateID: string; seq: number; version: number }; data: Record<string, unknown> }>
-  workspace?: { id: string; binding: Hand }
-  /** Instruction blobs by hash, from GET /bh/instruction-blobs. */
-  blobs?: Record<string, unknown>
-}
+export type { Replay }
+import { notePrompt, pingResponse, timedFetch, timingsResponse } from "./timing.js"
 
 const overrides = [WorkspaceDriver.node.replace(WorkspaceDriver.registryNode({ [handProvider]: handWorkspaceDriver }))]
 
@@ -46,6 +46,7 @@ export const startHost = async (input: { port: number; password: string; config:
         events: { persist: true },
         config: { content: input.config },
         fs: { filewatcher: false },
+        fetch: timedFetch,
       },
       { overrides },
     ).pipe(Scope.provide(scope)),
@@ -101,6 +102,16 @@ export const startHost = async (input: { port: number; password: string; config:
     ...(input.tls && { tls: input.tls }),
     fetch: async (request) => {
       const url = new URL(request.url)
+      notePrompt(request)
+      if (url.pathname.startsWith("/bh/") && url.pathname !== "/bh/sessions" && request.headers.get("authorization") !== authorization) return new Response("unauthorized", { status: 401 })
+      if (url.pathname === "/bh/timings") return timingsResponse(url)
+      if (url.pathname === "/bh/ping" && request.method === "POST") return pingResponse(request)
+      if (url.pathname === "/bh/where") return Response.json({ host: os.hostname(), pid: process.pid, uptimeS: Math.round(process.uptime()) })
+      if (url.pathname === "/bh/rebind" && request.method === "POST") {
+        const body = (await request.json()) as { workspaceID: string; binding: Hand }
+        await Effect.runPromise(workspaces.attach({ id: body.workspaceID as never, provider: handProvider, binding: body.binding }))
+        return new Response(null, { status: 204 })
+      }
       if (url.pathname === "/bh/sessions" && request.method === "POST") {
         if (request.headers.get("authorization") !== authorization) return new Response("unauthorized", { status: 401 })
         try {

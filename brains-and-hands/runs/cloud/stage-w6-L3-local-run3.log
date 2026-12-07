@@ -1,0 +1,12 @@
+{"run":0,"step":100,"outcome":"ok","ms":14034,"where":{"colo":"BLR","isolate":"300d565d","objectStartedAt":1796676377565,"built":true},"heapMiB":233.78120803833008}
+{"run":0,"step":200,"outcome":"ok","ms":17906,"where":{"colo":"BLR","isolate":"300d565d","objectStartedAt":1796676377565,"built":true},"heapMiB":425.0423393249512}
+{"run":0,"step":300,"outcome":"ok","ms":21856,"where":{"colo":"BLR","isolate":"300d565d","objectStartedAt":1796676377565,"built":true},"heapMiB":425.8288459777832}
+{"run":0,"step":400,"outcome":"ok","ms":26063,"where":{"colo":"BLR","isolate":"300d565d","objectStartedAt":1796676377565,"built":true},"heapMiB":318.01597595214844}
+{"run":0,"step":500,"outcome":"ok","ms":32090,"where":{"colo":"BLR","isolate":"300d565d","objectStartedAt":1796676377565,"built":true},"heapMiB":281.2034339904785}
+{"run":0,"step":600,"outcome":"ok","ms":38562,"where":{"colo":"BLR","isolate":"300d565d","objectStartedAt":1796676377565,"built":true},"heapMiB":378.75154876708984}
+{"run":0,"step":700,"outcome":"ok","ms":40303,"where":{"colo":"BLR","isolate":"300d565d","objectStartedAt":1796676377565,"built":true},"heapMiB":344.7255096435547}
+{"run":0,"step":800,"outcome":"ok","ms":44225,"where":{"colo":"BLR","isolate":"300d565d","objectStartedAt":1796676377565,"built":true},"heapMiB":367.3514823913574}
+{"run":0,"step":900,"outcome":"ok","ms":48529,"where":{"colo":"BLR","isolate":"300d565d","objectStartedAt":1796676377565,"built":true},"heapMiB":312.0082206726074}
+{"run":0,"step":1000,"outcome":"ok","ms":49544,"where":{"colo":"BLR","isolate":"300d565d","objectStartedAt":1796676377565,"built":true},"heapMiB":380.0063781738281}
+{"run":0,"step":1100,"outcome":"ok","ms":54529,"where":{"colo":"BLR","isolate":"300d565d","objectStartedAt":1796676377565,"built":true},"heapMiB":456.36742401123047}
+{"run":0,"step":1200,"outcome":"ok","ms":62142,"where":{"colo":"BLR","isolate":"300d565d","objectStartedAt":1796676377565,"built":true},"heapMiB":452.24365615844727}

@@ -9,6 +9,8 @@
 //   GET  /process/<id>/output?after=<n>  re-attaches to a process: its lines after line n, then live ones.
 //   POST /process/<id>/stdin raw bytes; header `x-end: 1` closes stdin.
 //   POST /process/<id>/kill  { signal }
+//   GET  /bh/noop            204, for the brain → hand round trip
+//   POST /bh/switch          { downMs }: the F5 link cut, done by the hand itself
 //
 // A process lives as long as its stream: when the brain's connection drops, the process is killed. With
 // HAND_KEEP_ORPHANS_MS set (the F5 fix), it outlives its stream that long, and the brain can re-attach.
@@ -200,14 +202,27 @@ const follow = (proc: Proc, after: number, signal: AbortSignal) => {
 }
 
 export const startHand = (input: { key: string; port?: number; tls?: { cert: string; key: string } }) => {
-  const server = Bun.serve({
-    port: input.port ?? 0,
+  const serve = (port: number) => Bun.serve({
+    port,
     hostname: process.env.HAND_HOST ?? "127.0.0.1",
     idleTimeout: 0,
     ...(input.tls && { tls: input.tls }),
     fetch: async (request) => {
       if (!verify(input.key, request.headers.get("authorization"))) return new Response("token refused", { status: 401 })
       const url = new URL(request.url)
+      // The brain's round trip to the hand, for the RTTs each cell records at start.
+      if (url.pathname === "/bh/noop") return new Response(null, { status: 204 })
+      // F5 on links without Toxiproxy: the hand closes every connection, open streams included, and listens again
+      // after `downMs`. A proxy in front (Caddy, E2B) answers 502 meanwhile, as it does for a hand that is gone.
+      if (url.pathname === "/bh/switch" && request.method === "POST") {
+        const { downMs } = (await request.json()) as { downMs: number }
+        const port = server.port!
+        setTimeout(() => {
+          server.stop(true)
+          setTimeout(() => (server = serve(port)), downMs)
+        }, 50)
+        return new Response(null, { status: 204 })
+      }
       // HAND_LOG names a file that gets one line for each call, to check which calls reached the hand.
       const [, area, name, action] = url.pathname.split("/")
       if (process.env.HAND_LOG) {
@@ -252,6 +267,7 @@ export const startHand = (input: { key: string; port?: number; tls?: { cert: str
       return new Response("not found", { status: 404 })
     },
   })
+  let server = serve(input.port ?? 0)
   return { url: `${input.tls ? "https" : "http"}://${server.hostname}:${server.port}`, stop: () => server.stop(true) }
 }
 

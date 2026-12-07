@@ -23,7 +23,10 @@ const withRetry = async <A>(retry: boolean | undefined, attempt: () => Promise<A
   const deadline = Date.now() + retryForMs
   for (let wait = 250; ; wait = Math.min(wait * 2, 4_000)) {
     try {
-      return await attempt()
+      const result = await attempt()
+      // A proxy in front of the hand (Caddy, E2B) answers 502–504 for a hand it cannot reach: the same as no answer.
+      if (retry && result instanceof Response && result.status >= 502 && result.status <= 504) throw Object.assign(new Error(`hand proxy answered ${result.status}`), { code: "PROXY" })
+      return result
     } catch (error) {
       // Only a request that got no answer is retried; an answer from the hand, even an error, is final.
       if (!retry || signal?.aborted || Date.now() > deadline || !(error instanceof TypeError || (error as { code?: string }).code !== undefined)) throw error
@@ -134,7 +137,7 @@ async function* processLines(hand: Hand, first: Response, signal: AbortSignal) {
       async () => {
         const answer = await fetch(`${hand.url}/process/${id}/output?after=${after}`, { signal, headers: { authorization: `Bearer ${hand.token}` } })
         if (answer.status === 404) throw Object.assign(new Error("the hand no longer knows the process"), { final: true })
-        if (!answer.ok || !answer.body) throw new TypeError(`hand answered ${answer.status}`)
+        if (!answer.ok || !answer.body) throw Object.assign(new Error(`hand answered ${answer.status}`), { code: "PROXY" })
         return answer
       },
       signal,
@@ -292,3 +295,11 @@ export const createSession = (
     const workspaceID = body.hand ? yield* services.attach({ provider: handProvider, binding: body.hand }) : undefined
     return yield* services.create({ title: body.title, model: body.model, location: { directory: body.directory, ...(workspaceID ? { workspaceID } : {}) } } as never)
   })
+
+/** The body of POST /bh/replay: a session's events from the session log, and the workspace to re-attach. */
+export type Replay = {
+  events: Array<{ id: string; type: string; created: number; durable: { aggregateID: string; seq: number; version: number }; data: Record<string, unknown> }>
+  workspace?: { id: string; binding: Hand }
+  /** Instruction blobs by hash, from GET /bh/instruction-blobs. */
+  blobs?: Record<string, unknown>
+}

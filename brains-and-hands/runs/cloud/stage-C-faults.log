@@ -1,0 +1,29 @@
+12 pairs, 2 runs each
+[1/12] mac+own F6 native run 0: continues, but work was lost or repeated, recovery 9.0 s, repeated 0, lost 1
+[1/12] mac+own F6 native run 1: continues by itself, recovery 9.1 s, repeated 0, lost 0
+[2/12] mac+own F6 fix run 0: continues after a new message, recovery 9.0 s, repeated 0, lost 0
+[2/12] mac+own F6 fix run 1: continues by itself, recovery 9.2 s, repeated 0, lost 0
+[3/12] mac+own smoke-crash native run 0: continues by itself, recovery 12.8 s, repeated 0, lost 0
+[3/12] mac+own smoke-crash native run 1: continues by itself, recovery 13.0 s, repeated 0, lost 0
+[4/12] mac+own smoke-lost native run 0: error: TypeError: brain.control.lose is not a function. (In 'brain.control.lose()', 'brain.control.lose' is undefined)
+[4/12] mac+own smoke-lost native run 1: error: TypeError: brain.control.lose is not a function. (In 'brain.control.lose()', 'brain.control.lose' is undefined)
+[5/12] do+mac F1 native run 0: continues, but work was lost or repeated, recovery 3.7 s, repeated 0, lost 7
+[5/12] do+mac F1 native run 1: continues, but work was lost or repeated, recovery 3.7 s, repeated 1, lost 5
+[6/12] do+mac F1 fix run 0: continues by itself, recovery 3.6 s, repeated 0, lost 0
+[6/12] do+mac F1 fix run 1: continues by itself, recovery 4.3 s, repeated 0, lost 0
+[7/12] do+mac F5-5s native run 0: continues after a new message, recovery 12.4 s, repeated 0, lost 0
+[7/12] do+mac F5-5s native run 1: continues by itself, recovery 7.3 s, repeated 0, lost 0
+[8/12] do+mac F5-5s fix run 0: continues by itself, recovery 10.3 s, repeated 0, lost 0
+[8/12] do+mac F5-5s fix run 1: continues by itself, recovery 10.4 s, repeated 0, lost 0
+[9/12] do+mac F5-60s native run 0: continues after a new message, recovery 65.1 s, repeated 0, lost 0
+[9/12] do+mac F5-60s native run 1: continues after a new message, recovery 65.3 s, repeated 0, lost 0
+[10/12] do+mac F5-60s fix run 0: continues by itself, recovery 63.5 s, repeated 0, lost 0
+[10/12] do+mac F5-60s fix run 1: continues by itself, recovery 63.5 s, repeated 0, lost 0
+Decompression error: ZstdDecompressionError
+[11/12] do+mac F6 native run 0: error: TypeError: ZstdDecompressionError fetching "http://127.0.0.1:52491/bh/sessions". For more information, pass `verbose: true` in the second argument to fetch()
+Decompression error: ZstdDecompressionError
+[11/12] do+mac F6 native run 1: error: TypeError: ZstdDecompressionError fetching "http://127.0.0.1:55379/bh/sessions". For more information, pass `verbose: true` in the second argument to fetch()
+Decompression error: ZstdDecompressionError
+[12/12] do+mac F6 fix run 0: error: TypeError: ZstdDecompressionError fetching "http://127.0.0.1:58273/bh/sessions". For more information, pass `verbose: true` in the second argument to fetch()
+Decompression error: ZstdDecompressionError
+[12/12] do+mac F6 fix run 1: error: TypeError: ZstdDecompressionError fetching "http://127.0.0.1:61085/bh/sessions". For more information, pass `verbose: true` in the second argument to fetch()

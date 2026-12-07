@@ -16,6 +16,7 @@
     "@opencode/sdk": "2.4.4",
     "@opencode/server": "2.4.4",
     "@opencode/util": "2.4.4",
+    "e2b": "2.19.4",
     "effect": "4.1.0"
   }
 }

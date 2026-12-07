@@ -1,0 +1,4 @@
+3 steps
+[1/3] --cell mac+ec2 --workload w4: mac+ec2: rtt {"clientMs":0,"handMs":294,"modelMs":287} where {"host":"Parths-MacBook-Pro-2.local","pid":49206,"uptimeS":14} | 2 of 2 runs ok in 68 s
+[2/3] --cell e2b+ec2 --workload w4: e2b+ec2: rtt {"clientMs":291,"handMs":71,"modelMs":72} where {"sandbox":"i37wbwcybvq6j7ps17he9","host":"e2b.local","pid":1556,"uptimeS":20} | 2 of 2 runs ok in 54 s
+[3/3] --cell do+ec2 --workload w4: do+ec2: rtt {"clientMs":304,"handMs":25,"modelMs":25} where {"colo":"EWR","isolate":"31c42dcc","objectStartedAt":1796653602589,"built":true} | 2 of 2 runs ok in 39 s

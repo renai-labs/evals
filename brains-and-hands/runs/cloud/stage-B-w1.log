@@ -1,0 +1,7 @@
+6 steps
+[1/6] --cell mac+ec2 --workload w1 --model haiku: mac+ec2: rtt {"clientMs":0,"handMs":230,"modelMs":276} where {"host":"Parths-MacBook-Pro-2.local","pid":63563,"uptimeS":16} | 100 of 100 runs ok in 120 s
+[2/6] --cell mac+ec2 --workload w1 --model haiku --mcp on: mac+ec2: rtt {"clientMs":0,"handMs":232,"modelMs":265} where {"host":"Parths-MacBook-Pro-2.local","pid":64225,"uptimeS":15} | 100 of 100 runs ok in 332 s
+[3/6] --cell e2b+ec2 --workload w1 --model haiku: e2b+ec2: rtt {"clientMs":285,"handMs":72,"modelMs":89} where {"sandbox":"i7056vzyux7wli1t9son9","host":"e2b.local","pid":1556,"uptimeS":20} | 100 of 100 runs ok in 280 s
+[4/6] --cell e2b+ec2 --workload w1 --model haiku --mcp on: e2b+ec2: rtt {"clientMs":294,"handMs":72,"modelMs":89} where {"sandbox":"i723uxsbzl13rnukjdt2d","host":"e2b.local","pid":1556,"uptimeS":19} | 100 of 100 runs ok in 340 s
+[5/6] --cell do+ec2 --workload w1 --model haiku: do+ec2: rtt {"clientMs":431,"handMs":42,"modelMs":43} where {"colo":"ORD","isolate":"2f032e1f","objectStartedAt":1796666589583,"built":true} | 100 of 100 runs ok in 702 s
+[6/6] --cell do+ec2 --workload w1 --model haiku --mcp on: do+ec2: rtt {"clientMs":276,"handMs":10,"modelMs":36} where {"colo":"EWR","isolate":"752cd134","objectStartedAt":1796667290034,"built":true} | 100 of 100 runs ok in 612 s

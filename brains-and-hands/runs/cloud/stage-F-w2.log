@@ -1,0 +1,2 @@
+1 steps
+[1/1] --cell e2b+e2b --workload w2: e2b+e2b: rtt {"clientMs":292,"handMs":16,"modelMs":72} where {"sandbox":"iouw4xm7wglhb27l7fsm1","host":"e2b.local","pid":1556,"uptimeS":14} | 100 of 100 runs ok in 844 s

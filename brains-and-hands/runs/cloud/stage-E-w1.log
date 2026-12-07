@@ -1,0 +1,5 @@
+4 steps
+[1/4] --cell e2b+mac --workload w1 --model haiku: e2b+mac: rtt {"clientMs":295,"handMs":247,"modelMs":75} where {"sandbox":"i764rxgtdrb2hs15v5ji7","host":"e2b.local","pid":1556,"uptimeS":21} | 100 of 100 runs ok in 261 s
+[2/4] --cell e2b+mac --workload w1 --model haiku --mcp on: e2b+mac: rtt {"clientMs":301,"handMs":302,"modelMs":83} where {"sandbox":"iv2dtermmz017bxf6r37q","host":"e2b.local","pid":1556,"uptimeS":20} | 100 of 100 runs ok in 497 s
+[3/4] --cell do+e2b --workload w1 --model haiku: do+e2b: rtt {"clientMs":304,"handMs":75,"modelMs":44} where {"colo":"IAD","isolate":"c13b62a5","objectStartedAt":1796670115115,"built":true} | 100 of 100 runs ok in 580 s
+[4/4] --cell do+e2b --workload w1 --model haiku --mcp on: do+e2b: rtt {"clientMs":270,"handMs":95,"modelMs":45} where {"colo":"MIA","isolate":"4df1b15a","objectStartedAt":1796670694614,"built":true} | 100 of 100 runs ok in 637 s

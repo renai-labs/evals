@@ -1,40 +1,39 @@
-// The metric matrix: W1–W4 in every cell that runs locally, one `bun run.ts` after another, so no two runs share the
-// machine. E2B cells are left out until E2B_API_KEY is in the environment.
+// The metric matrix on the cloud cells: W1–W5 in every cell, one `bun run.ts` after another, so no two runs share a
+// brain, a hand slot or the scripted model's request log.
 //
-//   bun matrix.ts [--out <folder>] [--only <cell>,<cell>]
+//   bun matrix.ts [--only <cell>,<cell>] [--workloads w1,w2]
+//   bun matrix.ts --smoke            one W2 run per cell: every link, tunnel and stream works (plan step 3)
 
 import { parseArgs } from "node:util"
-import path from "node:path"
 import { root } from "./brain.js"
+import { cells } from "./run.js"
 
-const cells = ["mac+own", "mac+mac", "mac+ecs", "ecs+own", "ecs+mac", "ecs+ecs", "do-west+mac", "do-west+ecs", "do-east+mac", "do-east+ecs"]
+const { values } = parseArgs({ options: { only: { type: "string" }, workloads: { type: "string" }, smoke: { type: "boolean", default: false }, out: { type: "string", default: "runs/cloud" } } })
 
-/** A cell whose links are all on one machine adds no delay, so its zero profile would repeat its delay profile. */
-const sameMachine = new Set(["mac+own", "mac+mac"])
-
-const steps = (cell: string) => {
-  const delays = sameMachine.has(cell) ? ["profile"] : ["profile", "zero"]
-  return [
-    ...delays.flatMap((delay) => [
-      ["--workload", "w1", "--model", "scripted-0", "--delay", delay],
-      ["--workload", "w1", "--model", "scripted-500", "--delay", delay],
-      ["--workload", "w1", "--model", "scripted-0", "--delay", delay, "--mcp", "on"],
-      ["--workload", "w2", "--warmup", "1", "--delay", delay],
-    ]),
-    ["--workload", "w3", "--warmup", "1"],
-    ["--workload", "w4", "--runs", "1", "--warmup", "0"],
-  ]
+const steps: Record<string, string[][]> = {
+  w1: [
+    ["--workload", "w1", "--model", "haiku"],
+    ["--workload", "w1", "--model", "haiku", "--mcp", "on"],
+  ],
+  w2: [["--workload", "w2"]],
+  w3: [["--workload", "w3"]],
+  w4: [["--workload", "w4"]],
+  w5: [["--workload", "w5"]],
 }
 
-const { values } = parseArgs({ options: { out: { type: "string", default: `${root}/runs` }, only: { type: "string" } } })
-const chosen = values.only ? values.only.split(",") : cells
-const plan = chosen.flatMap((cell) => steps(cell).map((args) => ["--cell", cell, ...args, "--out", path.resolve(values.out)]))
+const chosen = values.only ? values.only.split(",") : Object.keys(cells)
+const workloads = values.smoke ? ["w2"] : values.workloads ? values.workloads.split(",") : Object.keys(steps)
+// runs/cloud/control/skip lists "<cell>:<workload>" lines another runner took over; this one leaves them out.
+const skipFile = Bun.file(`${root}/runs/cloud/control/skip`)
+const skip = new Set(!process.env.BH_OWNER && (await skipFile.exists()) ? (await skipFile.text()).split("\n").map((line) => line.trim()).filter(Boolean) : [])
+const plan = chosen.flatMap((cell) => workloads.filter((workload) => !skip.has(`${cell}:${workload}`)).flatMap((workload) => steps[workload]!.map((args) => ["--cell", cell, ...args, ...(values.smoke ? ["--runs", "1", "--warmup", "0", "--out", ".cache/smoke-cloud"] : ["--out", values.out])])))
 console.log(`${plan.length} steps`)
 for (const [index, args] of plan.entries()) {
   const started = Date.now()
   const child = Bun.spawn(["bun", `${root}/run.ts`, ...args], { stdout: "pipe", stderr: "pipe" })
   const [stdout, stderr] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()])
   const code = await child.exited
-  const summary = stdout.trim().split("\n").at(-1)
-  console.log(`[${index + 1}/${plan.length}] ${args.slice(0, -2).join(" ")}: ${code === 0 ? summary : `failed (exit ${code}): ${stderr.trim().split("\n").slice(-3).join(" / ")}`} in ${Math.round((Date.now() - started) / 1000)} s`)
+  const lines = stdout.trim().split("\n")
+  console.log(`[${index + 1}/${plan.length}] ${args.slice(0, -2).join(" ")}: ${code === 0 ? `${lines[0]} | ${lines.at(-1)}` : `failed (exit ${code}): ${stderr.trim().split("\n").slice(-3).join(" / ")}`} in ${Math.round((Date.now() - started) / 1000)} s`)
+  if (code === 0 && stderr.trim()) console.log(`  errors: ${stderr.trim().split("\n").slice(-3).join(" / ")}`)
 }

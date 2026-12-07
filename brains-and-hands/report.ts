@@ -28,7 +28,7 @@ const shown = (values: number[]) => {
   return stats ? `${Math.round(stats.median)} / ${Math.round(stats.p95)} / ${Math.round(stats.p99)} (n=${stats.n})` : "–"
 }
 
-const files = process.argv.length > 2 ? process.argv.slice(2) : [...new Glob(`${root}/runs/*.jsonl`).scanSync()]
+const files = process.argv.length > 2 ? process.argv.slice(2) : [...new Glob(`${root}/runs/cloud/*.jsonl`).scanSync()]
 const all = (await Promise.all(files.map(async (file) => (await Bun.file(file).text()).trim().split("\n").filter(Boolean).map((line) => JSON.parse(line) as Row & { fault?: string }))))
   .flat()
   .filter((row) => !row.warmup)
@@ -36,19 +36,19 @@ const rows = all.filter((row) => !row.fault)
 const byCell = (a: string, b: string) => a.localeCompare(b)
 
 console.log("## Numbers (#1–#4)\n")
-console.log("Times in ms: median / p95 / p99 (samples). #4 is the first tool call on a hand started for that run, plus the hand's measured start, plus 20 s modelled for an ECS task.\n")
-console.log("| Cell | Workload | Model | Delay | OK | #1 First token | #2 Harness overhead | #3 Tool round trip | #4 Cold tool |")
-console.log("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+console.log("Times in ms: median / p95 / p99 (samples). #1 on the runner's clock (Bangalore) and on the brain's. #2 is A + C on the brain's clock (B, the model and its network, apart). #4 is the first tool call on a running hand.\n")
+console.log("| Cell | Workload | Model | OK | RTT user→brain / brain→hand / brain→model | #1 First token | #1 brain-internal | #2 Harness overhead (A + C) | B | #3 Tool round trip | #4 First tool |")
+console.log("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
 const numbers = Map.groupBy(
   rows.filter((row) => row.workload === "w1" || row.workload === "w2"),
-  (row) => `${row.cell}|${row.workload}${row.mcp && row.workload === "w1" ? " + MCP" : ""}|${row.model}|${row.delay ?? "none"}`,
+  (row) => `${row.cell}|${row.workload}${row.mcp && row.workload === "w1" ? " + MCP" : ""}|${row.model}`,
 )
 for (const [key, group] of [...numbers].sort(([a], [b]) => byCell(a, b))) {
-  const [cell, workload, model, delay] = key.split("|")
+  const [cell, workload, model] = key.split("|")
   const ok = group.filter((row) => row.ok)
-  const cold = ok.flatMap((row) => (row.coldTool === undefined ? [] : [row.coldTool + (row.handStartMs ?? 0) + (row.coldStartModelledMs ?? 0)]))
+  const rtt = group[0]?.rtt
   console.log(
-    `| ${cell} | ${workload} | ${model} | ${delay} | ${ok.length}/${group.length} | ${shown(ok.flatMap((row) => row.firstToken ?? []))} | ${shown(ok.flatMap((row) => row.overhead ?? []))} | ${shown(ok.flatMap((row) => row.toolRoundTrips ?? []))} | ${shown(cold)} |`,
+    `| ${cell} | ${workload} | ${model} | ${ok.length}/${group.length} | ${rtt ? `${rtt.clientMs} / ${rtt.handMs ?? "–"} / ${rtt.modelMs ?? "–"}` : "–"} | ${shown(ok.flatMap((row) => row.firstToken ?? []))} | ${shown(ok.flatMap((row) => row.brainFirstToken ?? []))} | ${shown(ok.flatMap((row) => (row.a === undefined || row.c === undefined ? [] : [row.a + row.c])))} | ${shown(ok.flatMap((row) => row.b ?? []))} | ${shown(ok.flatMap((row) => row.toolRoundTrips ?? []))} | ${shown(ok.flatMap((row) => row.coldTool ?? []))} |`,
   )
 }
 

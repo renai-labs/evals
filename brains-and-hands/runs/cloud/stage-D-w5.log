@@ -1,0 +1,6 @@
+5 steps
+[1/5] --cell mac+e2b --workload w5: mac+e2b: rtt {"clientMs":0,"handMs":311,"modelMs":231} where {"host":"Parths-MacBook-Pro-2.local","pid":71019,"uptimeS":10} | 20 of 20 runs ok in 2471 s
+[2/5] --cell e2b+own --workload w5: e2b+own: rtt {"clientMs":309,"modelMs":71} where {"sandbox":"ichf4syqeba0j81wroijj","host":"e2b.local","pid":1556,"uptimeS":10} | 20 of 20 runs ok in 267 s
+[3/5] --cell e2b+mac --workload w5: e2b+mac: rtt {"clientMs":291,"handMs":268,"modelMs":72} where {"sandbox":"id5xk5vtxc5o8ndneva9b","host":"e2b.local","pid":1556,"uptimeS":81} | 20 of 20 runs ok in 1918 s
+[4/5] --cell e2b+e2b --workload w5: e2b+e2b: rtt {"clientMs":290,"handMs":16,"modelMs":71} where {"sandbox":"iycddabqibamihvdfnysx","host":"e2b.local","pid":1556,"uptimeS":16} | 20 of 20 runs ok in 421 s
+[5/5] --cell do+e2b --workload w5: do+e2b: rtt {"clientMs":263,"handMs":75,"modelMs":4} where {"colo":"IAD","isolate":"4ce9c2e9","objectStartedAt":1796661088276,"built":true} | 20 of 20 runs ok in 740 s

@@ -3,7 +3,7 @@
 //   opencode ── POST /v1/chat/completions (stream) ──▶ model.ts ── waits `firstTokenMs`, then streams one step ──▶ opencode
 //
 // The user message names the script: `script:<name>`. The step to play is the number of assistant messages after that
-// user message, so the server keeps no session state. The model ID sets the time to first token: `scripted-500` waits
+// user message that names the script, so the server keeps no session state. The model ID sets the time to first token: `scripted-500` waits
 // 500 ms before its first chunk. Every request is recorded, so the runner can subtract the model's own time to first
 // token from what it measured.
 
@@ -53,7 +53,7 @@ type Message = { role: string; content?: unknown }
 type Request = { model: string; messages: Message[]; stream?: boolean }
 
 /** One model call, as the runner reads it from GET /requests. Times are epoch milliseconds on this machine. */
-export type ModelCall = { script: string; step: number; received: number; firstChunk: number; ended: number }
+export type ModelCall = { script: string; step: number; nonce?: string; received: number; firstChunk: number; ended: number }
 
 const textOf = (content: unknown) =>
   typeof content === "string"
@@ -62,12 +62,65 @@ const textOf = (content: unknown) =>
       ? content.map((part: { type?: string; text?: string }) => (part.type === "text" ? (part.text ?? "") : "")).join("")
       : ""
 
-/** The script and step for a request. An unknown script plays a single "ok", so stray calls still finish. */
 /** W4's arguments, sent in the prompt after the script name as JSON. */
 export type W4Args = { brainHome?: string; token?: string; sleep?: string; aDir?: string; procToken?: string }
 
+/** Generic scripts' arguments: `steps` plays the given steps; `repeat` plays one tool call `n` times, then "done". */
+export type GenericArgs = { steps?: Step[]; n?: number; tool?: string; input?: Record<string, unknown> }
+
+/** W5's arguments: the skills folder on the brain, and the size of AGENTS.md. */
+export type W5Args = { skills?: string; agentsBytes?: number; replay?: Array<{ tool: "shell" | "read" | "write"; bytes: number }> }
+
+/**
+ * W5's items, in order, each a run of tool calls. The runner times each item from its first call to its last result.
+ * `$reference` in an input is replaced with the git reference's path, read from the system prompt.
+ */
+export const w5Items = (args: W5Args): Array<{ name: string; steps: Step[]; expect: string[] }> => [
+  {
+    name: "remote-mcp",
+    steps: [
+      { tool: "execute", input: { code: 'return JSON.stringify(await tools.context7["resolve-library-id"]({ libraryName: "effect", query: "effect typescript" })).slice(0, 2000)' } },
+      { tool: "execute", input: { code: 'return JSON.stringify(await tools.deepwiki.read_wiki_structure({ repoName: "Effect-TS/effect" })).slice(0, 2000)' } },
+    ],
+    expect: ["ffect", "ffect"],
+  },
+  { name: "stdio-mcp-npx", steps: [{ tool: "execute", input: { code: 'return JSON.stringify(await tools.fs.list_allowed_directories({}))' } }], expect: ["/"] },
+  {
+    name: "skill",
+    steps: [
+      { tool: "skill", input: { id: "w5" } },
+      { tool: "read", input: { path: `${args.skills ?? "/skills"}/w5/reference.md` } },
+      { tool: "shell", input: { command: `sh '${args.skills ?? "/skills"}/w5/scripts/probe.sh'` } },
+    ],
+    expect: ["w5-skill", "w5-reference", "w5-script"],
+  },
+  {
+    name: "agents-md-20kb",
+    steps: [
+      { tool: "write", input: { path: "AGENTS.md", content: `# Project notes\n\n${"Keep functions small and name them for what they return. ".repeat(Math.ceil((args.agentsBytes ?? 20_000) / 56))}`.slice(0, args.agentsBytes ?? 20_000) } },
+      ...Array.from({ length: 5 }, () => ({ tool: "shell", input: { command: "true" } })),
+    ],
+    expect: ["AGENTS.md", "", "", "", "", ""],
+  },
+  { name: "git-reference", steps: [{ tool: "read", input: { path: "$reference/README" } }], expect: ["Hello World"] },
+  {
+    name: "real-session-replay",
+    steps: (args.replay ?? []).map((call, index) =>
+      call.tool === "shell"
+        ? { tool: "shell", input: { command: `head -c ${call.bytes} /dev/zero | tr '\\0' x; echo` } }
+        : call.tool === "write"
+          ? { tool: "write", input: { path: `replay/file-${index}.txt`, content: "x".repeat(call.bytes) } }
+          : { tool: "shell", input: { command: `mkdir -p replay && head -c ${call.bytes} /dev/zero | tr '\\0' y > replay/read-${index}.txt && echo ok` } },
+    ),
+    expect: [],
+  },
+]
+
 /** Scripts built from the prompt's arguments: W4 needs paths and tokens that change for each run. */
-const builtScripts: Record<string, (args: W4Args) => Step[]> = {
+const builtScripts: Record<string, (args: W4Args & GenericArgs & W5Args) => Step[]> = {
+  steps: (args) => [...(args.steps ?? []), { text: "done" }],
+  repeat: (args) => [...Array.from({ length: args.n ?? 1 }, () => ({ tool: args.tool ?? "shell", input: args.input ?? { command: "true" } })), { text: "done" }],
+  w5: (args) => [...w5Items(args).flatMap((item) => item.steps), { text: "done" }],
   /** #8: look for the planted secrets from the hand (shell, read) and from the brain (Code Mode runs on the brain). */
   "w4-secrets": (args) => {
     const file = `${args.brainHome ?? "/nonexistent"}/.config/bh-fake/credentials`
@@ -100,13 +153,26 @@ const builtScripts: Record<string, (args: W4Args) => Step[]> = {
 }
 
 const locate = (messages: Message[]) => {
-  const last = messages.findLastIndex((message) => message.role === "user")
+  // The prompt is the last user message that names a script: opencode can add notices as user messages mid-turn
+  // (a late MCP server's "tool catalog has changed"), which must not restart the script.
+  const named = messages.findLastIndex((message) => message.role === "user" && /script:[\w-]+/.test(textOf(message.content)))
+  const last = named >= 0 ? named : messages.findLastIndex((message) => message.role === "user")
   const text = textOf(messages[last]?.content)
   const match = text.match(/script:([\w-]+)(?:\s+(\{.*\}))?/s)
   const name = match?.[1] ?? "unknown"
   const step = messages.slice(last + 1).filter((message) => message.role === "assistant").length
   const steps = builtScripts[name]?.(match?.[2] ? (JSON.parse(match[2]) as W4Args) : {}) ?? scripts[name]
-  return { name, step, play: steps?.[step] ?? { text: "ok" } }
+  const play = steps?.[step] ?? { text: "ok" }
+  return { name, step, play: ("tool" in play ? { tool: play.tool, input: withReference(play.input, messages) } : play) as Step }
+}
+
+/** Replaces `$reference` in a step's input with the git reference's path from the system prompt. */
+const withReference = (input: Record<string, unknown>, messages: Message[]) => {
+  const text = JSON.stringify(input)
+  if (!text.includes("$reference")) return input
+  const system = messages.filter((message) => message.role === "system").map((message) => textOf(message.content)).join("\n")
+  const path = system.match(/\/[^\s"'`)<>]*hello-world[^\s"'`)<>]*/i)?.[0] ?? "/reference-not-in-system-prompt"
+  return JSON.parse(text.replaceAll("$reference", path.replace(/\/$/, ""))) as Record<string, unknown>
 }
 
 const chunk = (model: string, delta: object, finish: string | null = null) =>
@@ -114,16 +180,28 @@ const chunk = (model: string, delta: object, finish: string | null = null) =>
 
 const sleep = (ms: number) => (ms > 0 ? Bun.sleep(ms) : Promise.resolve())
 
-/** Starts the scripted model on `port` (0 picks a free port). */
-export const startModel = (port = 0) => {
+/**
+ * Starts the scripted model on `port` (0 picks a free port). With `key` (MODEL_KEY), every request must carry it as
+ * a Bearer token: on the EC2 box the model is public.
+ */
+export const startModel = (port = 0, options: { key?: string; hostname?: string } = {}) => {
   const calls: ModelCall[] = []
   const server = Bun.serve({
     port,
-    hostname: "127.0.0.1",
+    hostname: options.hostname ?? "127.0.0.1",
     idleTimeout: 0,
     fetch: async (request) => {
+      if (options.key && request.headers.get("authorization") !== `Bearer ${options.key}`) return new Response("unauthorized", { status: 401 })
       const url = new URL(request.url)
-      if (request.method === "GET" && url.pathname === "/requests") return Response.json(calls.splice(0))
+      // Parallel runners share this model: each asks for its own calls by nonce.
+      if (request.method === "GET" && url.pathname === "/requests") {
+        const nonce = url.searchParams.get("nonce")
+        if (!nonce) return Response.json(calls.splice(0))
+        const mine = calls.filter((call) => call.nonce === nonce)
+        for (const call of mine) calls.splice(calls.indexOf(call), 1)
+        if (calls.length > 10_000) calls.splice(0, calls.length - 10_000)
+        return Response.json(mine)
+      }
       if (request.method === "GET" && url.pathname.endsWith("/models")) return Response.json({ object: "list", data: [] })
       if (request.method !== "POST" || !url.pathname.endsWith("/chat/completions")) return new Response("not found", { status: 404 })
       const received = Date.now()
@@ -132,7 +210,8 @@ export const startModel = (port = 0) => {
       if (process.env.MODEL_DUMP) await Bun.write(process.env.MODEL_DUMP, `${(await Bun.file(process.env.MODEL_DUMP).text().catch(() => ""))}${JSON.stringify(body)}\n`)
       const firstTokenMs = Number(body.model.match(/scripted-(\d+)/)?.[1] ?? 0)
       const { name, step, play } = locate(body.messages)
-      const call: ModelCall = { script: name, step, received, firstChunk: 0, ended: 0 }
+      const nonce = body.messages.map((message) => textOf(message.content)).join(" ").match(/bh-nonce-[0-9a-f]+/)?.[0]
+      const call: ModelCall = { script: name, step, ...(nonce && { nonce }), received, firstChunk: 0, ended: 0 }
       const encoder = new TextEncoder()
       const stream = new ReadableStream({
         start: async (controller) => {
@@ -165,6 +244,6 @@ export const startModel = (port = 0) => {
 }
 
 if (import.meta.main) {
-  const model = startModel(Number(process.env.PORT ?? 4300))
+  const model = startModel(Number(process.env.PORT ?? 4300), { key: process.env.MODEL_KEY, hostname: process.env.MODEL_HOST })
   console.log(`scripted model at ${model.url}`)
 }
