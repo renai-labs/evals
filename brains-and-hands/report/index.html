@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where should the agent loop run? · Ren</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #fafafa; --fg: #090909; --muted: #6f6f6f; --dim: #8c8c8c; --line: #e8e8e8; --soft: #efefef; --surface: #f2f2f2;
+    --brand: #268bff; --success: #197735; --bad: #d32a61;
+    --mono: "DM Mono", ui-monospace, monospace;
+    --sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+    --ec2: #197735; --e2b: #268bff; --do: #d47628; --mac: #8c8c8c; --own: #090909;
+  }
+  * { box-sizing: border-box; }
+  html { color-scheme: light; }
+  body { margin: 0; background: var(--bg); color: var(--muted); font: 16px/1.625 var(--sans); letter-spacing: -0.011em; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 72px 40px 160px; display: grid; grid-template-columns: 1fr 680px 1fr; gap: 0 48px; }
+  header { grid-column: 1 / -1; text-align: center; margin-bottom: 72px; }
+  header .meta { font: 13px var(--mono); color: var(--muted); }
+  header .meta span { color: var(--fg); }
+  h1 { font-size: 64px; line-height: 1; font-weight: 500; letter-spacing: -0.03em; color: var(--fg); margin: 28px auto 20px; max-width: 1000px; text-wrap: balance; }
+  header p.sub { font-size: 20px; line-height: 1.5; color: var(--muted); margin: 0 auto; max-width: 640px; text-wrap: balance; }
+  nav.toc { grid-column: 3; grid-row: 2 / span 20; position: sticky; top: 40px; align-self: start; font-size: 12px; }
+  nav.toc .t { color: var(--fg); margin-bottom: 8px; }
+  nav.toc a { display: block; color: var(--muted); text-decoration: none; padding: 7px 0; }
+  nav.toc a:hover { color: var(--fg); }
+  nav.toc span { font: 11px var(--mono); margin-right: 8px; }
+  section { grid-column: 2; margin-bottom: 0; }
+  section.wide { grid-column: 2; }
+  h2 { font-size: 24px; line-height: 33px; letter-spacing: -0.04em; font-weight: 500; color: var(--fg); margin: 36px 0 0; }
+  h2 .n { display: none; }
+  h3 { font-size: 16px; font-weight: 500; color: var(--fg); margin: 28px 0 0; }
+  h3 + p { margin-top: 4px; }
+  p, ul, ol, table { margin: 16px 0 0; }
+  a { color: var(--fg); text-decoration: underline; text-decoration-color: var(--dim); text-underline-offset: 3px; }
+  a:hover { text-decoration-color: currentColor; }
+  strong, b { color: var(--fg); font-weight: 500; }
+  i { color: var(--fg); }
+  blockquote { margin: 40px 0; padding-left: 24px; border-left: 1px solid var(--line); font-size: 22px; line-height: 1.45; letter-spacing: -0.01em; font-style: italic; color: var(--fg); }
+  blockquote cite { display: block; font: 13px var(--sans); color: var(--muted); font-style: normal; margin-top: 16px; }
+  code { font: 0.875em var(--mono); color: var(--fg); background: var(--surface); padding: 2px 6px; border-radius: 4px; }
+  figure { margin: 40px 0; }
+  figcaption { font-size: 13px; color: var(--muted); margin-top: 14px; line-height: 1.5; }
+  figcaption b { color: var(--fg); font-weight: 500; margin-right: 6px; }
+  .chart text { font: 11px var(--mono); fill: var(--muted); }
+  .chart .lbl { font: 500 11px var(--sans); fill: #fff; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; border-bottom: 1px solid var(--line); padding: 0 16px 10px 0; font-weight: 400; font-size: 13px; color: var(--muted); }
+  td { text-align: left; border-bottom: 1px solid var(--line); padding: 12px 16px 12px 0; vertical-align: top; }
+  td:first-child { color: var(--fg); }
+  td.num, th.num { text-align: right; font-family: var(--mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .tag { display: inline-block; font: 500 11px var(--sans); color: #fff; padding: 1px 6px; border-radius: 4px; }
+  .t-ec2 { background: var(--ec2); } .t-e2b { background: var(--e2b); color: #fff; } .t-do { background: var(--do); } .t-mac { background: var(--mac); } .t-own { background: var(--own); }
+  .rig { display: flex; flex-wrap: wrap; gap: 28px; margin: 24px 0 8px; }
+  .rig .case { display: flex; flex-direction: column; gap: 8px; }
+  .rig .case .cap { font: 12px var(--mono); color: var(--muted); }
+  .rig .row { display: flex; align-items: center; gap: 10px; }
+  .rig .box { border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 8px 12px; min-width: 96px; }
+  .rig .box .k { font: 11px var(--mono); color: var(--muted); }
+  .rig .box .s { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+  .rig .box .s span { font: 500 11px var(--sans); background: var(--fg); color: #fff; border-radius: 4px; padding: 1px 6px; }
+  .rig .box .s span.dir { background: var(--soft); color: var(--fg); border: 1px dashed #c8c8c8; }
+  .rig .arrow { font: 13px var(--mono); color: var(--muted); }
+  .insight { color: var(--fg); font-weight: 500; border-left: 2px solid var(--fg); padding-left: 14px; margin-top: -16px; }
+  td.na { color: #b4233f; background: #fdecef; border-radius: 6px; padding-left: 10px; }
+  .seg { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 2px; margin: 20px 0 -12px; }
+  .seg button { font: 13px var(--sans); color: var(--muted); background: none; border: 0; border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+  .seg button.on { color: var(--fg); background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .insight + .insight { margin-top: 12px; }
+  .legend { display: flex; gap: 18px; font-size: 13px; color: var(--muted); margin: 24px 0 -24px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend .sw { display: inline-block; width: 14px; height: 10px; border-radius: 2px; background: #555; }
+  .legend .sw.light { opacity: 0.4; }
+  .todo { border: 1px dashed #d32a61; border-radius: 12px; padding: 4px 20px 16px; margin-top: 48px; }
+  .todo h2 { color: #d32a61; font-size: 18px; margin-top: 16px; }
+  .mark { font: 500 15px var(--sans); }
+  .mark.yes { color: var(--fg); }
+  .mark.no { color: #c8c8c8; }
+  table.grouped td.grp { color: var(--fg); font-weight: 500; width: 150px; }
+  table.grouped td.m { color: var(--fg); }
+  table.grouped td:first-child:not(.grp) { color: inherit; }
+  .chart .a { animation-fill-mode: both; animation-play-state: paused; }
+  .chart.in .a { animation-play-state: running; }
+  .chart .a-fade { animation-name: a-fade; animation-duration: .24s; animation-timing-function: ease-out; }
+  .chart .a-bar { transform-box: fill-box; transform-origin: left center; animation-name: a-bar; animation-duration: .45s; animation-timing-function: cubic-bezier(.165,.84,.44,1); }
+  .chart .a-draw { animation-name: a-draw; animation-duration: .6s; animation-timing-function: cubic-bezier(.165,.84,.44,1); }
+  .chart .a-mark { transform-box: fill-box; transform-origin: center; animation-name: a-mark; animation-duration: .24s; animation-timing-function: ease-out; }
+  .chart .a-tag { animation-name: a-tag; animation-duration: .26s; animation-timing-function: ease-out; }
+  @keyframes a-fade { from { opacity: 0; } }
+  @keyframes a-bar { from { transform: scaleX(0); } }
+  @keyframes a-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  @keyframes a-mark { from { opacity: 0; transform: scale(.35); } }
+  @keyframes a-tag { from { opacity: 0; transform: translateY(3px); } }
+  @media (prefers-reduced-motion: reduce) { .chart .a { animation: none; } }
+  .good { color: var(--success); } .bad { color: var(--bad); }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 32px 0; }
+  .card { border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; }
+  .card .k { font-size: 12px; color: var(--muted); }
+  .card .v { font: 500 26px var(--mono); color: var(--fg); margin: 6px 0 4px; }
+  .card .d { font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .pick { border: 1px solid var(--line); border-radius: 16px; padding: 20px 24px 22px; margin: 20px 0; }
+  .pick h3 { margin-top: 0; }
+  .pick .stack { font: 12.5px var(--mono); color: var(--fg); background: var(--surface); padding: 10px 12px; border-radius: 8px; margin: 12px 0 4px; }
+  pre.ascii { font: 11.5px/1.45 var(--mono); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px; overflow-x: auto; margin: 32px 0; }
+  .note { font-size: 13px; color: var(--muted); }
+  ul { padding-left: 18px; } li + li { margin-top: 8px; } li::marker { color: var(--dim); }
+  section > div[style], section > figure[style] { max-width: none !important; }
+  @media (max-width: 1100px) { .wrap { grid-template-columns: 1fr; padding: 48px 24px 120px; } nav.toc { display: none; } section, section.wide, header { grid-column: 1; } }
+  @media (max-width: 700px) { .cards { grid-template-columns: 1fr; } h1 { font-size: 40px; line-height: 1.05; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="meta"><span>December 2026</span> · Research · 6 min read</div>
+  <h1>Where should your agent run?</h1>
+  <p class="sub">We ran one opencode agent on 13 brain and hand pairs across EC2, E2B, Durable Objects and a laptop.</p>
+</header>
+
+<nav class="toc"><div class="t">In this article</div>
+  <a href="#setup"><span>01</span>Setup</a>
+  <a href="#metrics"><span>02</span>What we measured and why</a>
+  <a href="#results"><span>03</span>Results</a>
+  <a href="#design"><span>04</span>Recovery and isolation</a>
+  <a href="#situations"><span>05</span>What should you pick?</a>
+  <a href="#future"><span>06</span>Future work</a>
+  <a href="#appendix"><span>A</span>Appendix</a>
+  <a href="#limits"><span>B</span>Limitations</a>
+</nav>
+
+<section>
+  <p>Every agent has two parts. The <b>brain</b> is where the harness is hosted and runs the agent loop. The <b>hands</b> are the execution environment where the agent uses its tools: shell, files, git and more.</p>
+  <p>The idea of <a href="https://www.anthropic.com/research/managed-agents">brains and hands</a> is that each part can be hosted separately. Once the brain and hands are decoupled, you run into the typical problems faced by distributed systems: how it scales, what survives a crash, what it costs, what one session can reach in another, and how long each call takes.</p>
+  <p>Everyone is experimenting. Cursor got to 99%+ reliability by <a href="https://cursor.com/blog/cloud-agent-lessons">moving their loop to Temporal</a>. Cloudflare got idle cost to zero with <a href="https://blog.cloudflare.com/project-think/">a Durable Object per agent</a>. Vercel made any harness survive a crash mid-turn with <a href="https://vercel.com/blog/making-every-harness-durable">a durable log</a>.</p>
+  <p>We ran one harness on 13 brain and hand pairs and measured every trade-off.</p>
+</section>
+
+<section id="setup">
+  <h2><span class="n">01</span>Setup</h2>
+  <p>We picked one environment from each family of infrastructure an agent can run on:</p>
+  <ul>
+    <li><span class="tag t-ec2">EC2</span> <b>Dedicated instances</b> (EC2, ECS). Always on, and billed for every hour, busy or idle. We used Docker containers on one c5.2xlarge, each pinned to 1 core with 2 GB.</li>
+    <li><span class="tag t-e2b">E2B</span> <b>Ephemeral sandboxes.</b> A fresh VM per session that pauses when idle and scales to zero. We used sandboxes with 1 vCPU and 2 GB.</li>
+    <li><span class="tag t-do">DO</span> <b>Durable Objects.</b> A serverless object per session that keeps its own storage, wakes on request and bills only while it runs. We used one per session, as a brain only: it has no shell or filesystem to serve as a hand.</li>
+    <li><span class="tag t-mac">Mac</span> <b>The developer's own machine.</b> The laptop already in use day to day. We used an M2 Pro laptop. Cloud brains reached it as a hand through a tunnel.</li>
+  </ul>
+  <p>Each environment served as a brain, a hand or both. Every pair ran <a href="https://opencode.ai">opencode</a> 2.4.4, unmodified, in us-east-1 (the laptop was in Bangalore).</p>
+  <table>
+    <tr><th>Brain \ Hand</th><th>Colocated</th><th>Mac</th><th>EC2</th><th>E2B</th></tr>
+    <tr><td><span class="tag t-mac">Mac</span></td><td><span class="mark yes">✓</span></td><td><span class="mark no">✕</span></td><td><span class="mark yes">✓</span></td><td><span class="mark yes">✓</span></td></tr>
+    <tr><td><span class="tag t-ec2">EC2</span></td><td><span class="mark yes">✓</span></td><td><span class="mark yes">✓</span></td><td><span class="mark no">✕</span></td><td><span class="mark yes">✓</span></td></tr>
+    <tr><td><span class="tag t-e2b">E2B</span></td><td><span class="mark yes">✓</span></td><td><span class="mark yes">✓</span></td><td><span class="mark yes">✓</span></td><td><span class="mark yes">✓</span></td></tr>
+    <tr><td><span class="tag t-do">DO</span></td><td><span class="mark no">✕</span></td><td><span class="mark yes">✓</span></td><td><span class="mark yes">✓</span></td><td><span class="mark yes">✓</span></td></tr>
+  </table>
+  <p><b>Colocated</b> means the tools run inside the brain's own container, sandbox or laptop.</p>
+  <p>Claude Haiku 5.5 ran the first-token and fault tests. All other tests used an instant scripted model served from us-east-1, which adds nothing beyond network latency to that region. Session logs lived in Postgres, outside every brain and hand.</p>
+</section>
+
+<section id="metrics">
+  <h2><span class="n">02</span>What we measured and why</h2>
+  <table class="grouped">
+    <tr><th>Group</th><th>Metric</th><th>What it is</th></tr>
+    <tr><td rowspan="5" class="grp">Latency</td><td class="m">First token</td><td>Prompt in → first token out</td></tr>
+    <tr><td class="m">Harness overhead</td><td>First token minus model time: what the brain's placement adds</td></tr>
+    <tr><td class="m">Tool round trip</td><td>One <code>true</code> call, brain → hand → brain, paid on every tool call</td></tr>
+    <tr><td class="m">Session replay</td><td>One real 40-step session, end to end</td></tr>
+    <tr><td class="m">Start time</td><td>New or resumed sandbox, Durable Object wake</td></tr>
+    <tr><td rowspan="2" class="grp">Cost and scalability</td><td class="m">Density</td><td>Sessions one brain holds under 2 s p95 first token</td></tr>
+    <tr><td class="m">Cost</td><td>Modelled $ per 1,000 ten-minute sessions</td></tr>
+  </table>
+</section>
+
+<section id="results" class="wide">
+  <h2><span class="n">03</span>Results</h2>
+
+  <h3>First token</h3>
+  <p>How long does it take to get the first token back, and where does that time go?</p>
+  <div class="seg" id="ttft-toggle"><button data-v="plain" class="on">Plain prompt</button><button data-v="mcp">With a stdio MCP server</button></div>
+  <div class="legend"><span><i class="sw dark"></i>opencode</span><span><i class="sw light"></i>model and network</span></div>
+  <figure><div id="fig-ttft"></div>
+    <figcaption><b>Figure 1</b>Median first token, Haiku 5.5, 100 sessions per pair. The laptop is about 270 ms from the model.</figcaption></figure>
+  <p class="insight">On a remote hand, a stdio MCP server holds back the first response by up to 2 s while opencode waits for it to start on the hand.</p>
+
+  <h3>Tool round trip</h3>
+  <p>How long does one tool call take, from the brain to the hand and back?</p>
+  <figure><div id="fig-rtt"></div>
+    <figcaption><b>Figure 2</b>Median tool call, 1,900 calls per pair (100 sessions × 19 calls). Laptop rows include the distance from the laptop to us-east-1.</figcaption></figure>
+  <p class="insight">A tool call is almost entirely network: colocated calls take 9–12 ms on every platform, so the rest is the brain–hand link.</p>
+
+  <h3>Session replay</h3>
+  <p>How long does one real task take, end to end?</p>
+  <figure><div id="fig-replay"></div>
+    <figcaption><b>Figure 3</b>Median time to run one real 40-step session, 20 sessions per pair. Each step is one model call to us-east-1 and one tool call.</figcaption></figure>
+  <p class="insight">Every step pays two trips, one to the model and one to the hand: the fastest task (1.9 s, EC2 colocated) was close to both.</p>
+
+  <h3>Density</h3>
+  <p>All sessions ran on one brain and one hand, so both were shared by 1 to 50 sessions. In colocated pairs, brain and hand are the same box.</p>
+  <div class="rig"><div class="case"><div class="row"><div class="box"><div class="k">brain</div><div class="s"><span>S1</span><span>S2</span><span>…</span><span>S50</span></div></div><span class="arrow">──▶</span><div class="box"><div class="k">hand</div><div class="s"><span>S1</span><span>S2</span><span>…</span><span>S50</span></div></div></div></div></div>
+  <p>Colocated pairs held 20 sessions under 2 s p95 on EC2 and E2B. With a remote hand, p95 passed 2 s at 5–10 sessions. A Durable Object returned HTTP 500 with 5 sessions in one object.</p>
+  <figure><div id="fig-density"></div>
+    <figcaption><b>Figure 4</b>p95 first token vs sessions on one brain and one hand (log scale). Dashed: 2 s. Each first token includes the brain's trip to the inference service in us-east-1: same region for EC2, 4–35 ms for Durable Objects, 71 ms for E2B, 247 ms for the laptop.</figcaption></figure>
+  <p class="insight">A remote hand cuts how many sessions one brain holds, from 20 to 1–5 under 2 s p95.</p>
+
+  <h3>Start time</h3>
+  <figure><table>
+    <tr><th>Event</th><th class="num">Median</th><th class="num">p95</th><th>Kept</th></tr>
+    <tr><td>New E2B sandbox ready</td><td class="num">7.9 s</td><td class="num">23.9 s</td><td>—</td></tr>
+    <tr><td>Paused E2B sandbox resumed</td><td class="num">0.9 s</td><td class="num">1.3 s</td><td>Files, processes, session: 100 of 100</td></tr>
+    <tr><td>Durable Object wake after 10 s–15 min idle</td><td class="num" colspan="2">0.8–3.3 s</td><td>Session: 12 of 12</td></tr>
+    <tr><td>Running EC2 hand, first call</td><td class="num" colspan="2">11–160 ms</td><td>Always on</td></tr>
+  </table>
+  <figcaption><b>Figure 5</b>Time until the first call can run (E2B n = 100, DO 3 runs × 4 idle times).</figcaption></figure>
+  <p class="insight">Pause sandboxes instead of creating new ones: 0.9 s vs 7.9 s, with files, processes and the session kept.</p>
+
+  <h3>Cost</h3>
+  <figure><div id="fig-cost"></div>
+  <figcaption><b>Figure 6</b>Modelled $ per 1,000 sessions (log scale) by how much of the time sessions are busy. Points at 100%, 25% and 5%. Modelled, not measured. 1,000 sessions × 10 min, tokens excluded. Ranges run from 100% busy to 5% busy, because always-on containers bill while idle. EC2 at $0.0494/h for 1 vCPU / 2 GB (AWS Fargate list price): a brain holds 20 sessions, a hand holds one. E2B ~$0.083/h, billed only while running. DO $12.50 per million GB-s at 128 MB during a turn. Laptop pairs (EC2, E2B or DO brain → Mac hand) cost the brain only. *The laptop is hardware already owned, and one laptop serves one person.</figcaption></figure>
+  <p class="insight">The hand is the bill. In DO → E2B, the sandbox is $13.80 of $14.74.</p>
+  <p>A brain costs cents to a few dollars per 1,000 sessions. A sandbox per session costs about $14. An always-on EC2 brain at 5% busy costs 20× more than at 100%.</p>
+</section>
+
+<section id="design">
+  <h2><span class="n">04</span>Recovery and isolation</h2>
+
+  <h3>Session isolation</h3>
+  <p>Two sessions, A and B, ran on one brain. We tested two hand layouts. Colocated pairs only have the second.</p>
+  <div class="rig">
+    <div class="case"><div class="cap">Separate hands</div><div class="row"><div class="box"><div class="k">brain</div><div class="s"><span>A</span><span>B</span></div></div><span class="arrow">──▶</span><div style="display:flex;flex-direction:column;gap:6px"><div class="box"><div class="k">hand 1</div><div class="s"><span>A</span></div></div><div class="box"><div class="k">hand 2</div><div class="s"><span>B</span></div></div></div></div></div>
+    <div class="case"><div class="cap">One shared hand</div><div class="row"><div class="box"><div class="k">brain</div><div class="s"><span>A</span><span>B</span></div></div><span class="arrow">──▶</span><div class="box"><div class="k">hand</div><div class="s"><span class="dir">/A</span><span class="dir">/B</span></div></div></div></div>
+  </div>
+  <p>We planted six secrets: four on the brain, two on the hand. With tools in the brain's box, the agent found 4 of 6. With a separate hand, 0.</p>
+  <figure><table>
+    <tr><th>Layout</th><th class="num">Secrets found</th><th>B reads A's files</th><th>B sees A's processes</th></tr>
+    <tr><td>Colocated</td><td class="num bad">4 of 6</td><td class="bad">yes</td><td class="bad">yes</td></tr>
+    <tr><td>Separate hand per session</td><td class="num good">0</td><td class="good">no</td><td class="good">no</td></tr>
+    <tr><td>One shared hand</td><td class="num good">0</td><td class="bad">yes</td><td class="bad">yes</td></tr>
+    <tr><td>Laptop hand</td><td class="num">0–1</td><td class="bad">yes</td><td class="bad">yes</td></tr>
+  </table>
+  <figcaption><b>Figure 7</b>Planted secrets found and cross-session reach, all pairs.</figcaption></figure>
+  <p class="insight">Only a separate hand per session kept both the brain's secrets and other sessions out of reach.</p>
+
+  <h3>Fault tolerance</h3>
+  <p>When a hand dies, its files go with it. With opencode as shipped, killing the hand lost the session in 10 of 22 runs and lost 5–8 steps in the rest. Restoring the workspace onto a fresh hand fixed 19 of 22.</p>
+  <p>A 5 s brain–hand network drop healed by itself. A 60 s drop stalled every session until the user sent another message. Keep-alive plus re-attach fixed 17 of 20.</p>
+  <figure><div id="fig-faults"></div>
+    <figcaption><b>Figure 8</b>Fault outcomes, remote-hand pairs combined. Native: opencode as shipped. Fix: workspace restore, or keep-alive and re-attach.</figcaption></figure>
+  <p class="insight">Workspace restore removed lost sessions: 10 of 22 runs without it, 0 with it.</p>
+
+  <h3>Recovery</h3>
+  <p>When a brain dies, a new one replays the session log from Postgres and continues. We moved live sessions EC2 → DO, DO → E2B and E2B → EC2. All recovered in 8–14 s.</p>
+  <p>When the brain's machine dies, a Durable Object's storage survives: the session came back after one message in 11.7 s. A colocated EC2 container or a killed E2B sandbox lost the session.</p>
+  <figure><table>
+    <tr><th>Pair</th><th>Hand dies</th><th>Brain machine dies</th></tr>
+    <tr><td>EC2 or E2B colocated</td><td class="bad">Session lost</td><td class="bad">Session lost</td></tr>
+    <tr><td>EC2 or E2B brain, remote hand</td><td>Restore workspace</td><td>Replay log onto a new brain</td></tr>
+    <tr><td>DO brain, remote hand</td><td>Restore workspace</td><td class="good">Storage survives</td></tr>
+    <tr><td>Mac colocated</td><td>—</td><td>Stops when the lid closes</td></tr>
+  </table>
+  <figcaption><b>Figure 9</b>What it takes to continue after each failure.</figcaption></figure>
+  <p class="insight">Only a Durable Object brain survived losing its machine without replaying the log.</p>
+
+  <h3>What breaks on a remote hand</h3>
+  <p>All 12 basic tools worked in every pair. Skills with scripts, git references and stdio MCP via <code>npx</code> failed once the hand was remote.</p>
+</section>
+
+<section id="situations">
+  <h2><span class="n">05</span>What should you pick?</h2>
+
+  <div class="pick">
+    <h3>Startup: cost and speed</h3>
+    <div class="stack">Brain: one EC2 container, many sessions · Hands: one container per session</div>
+    <p>For agents that are busy most of the day. One 1 vCPU brain holds 10–20 sessions, tool calls take about 10 ms, and the brain costs $0.41 per 1,000 sessions at full use.</p>
+    <p>Keep tokens out of the hand containers. Keep the session log outside the brain, so a lost container costs one replay.</p>
+  </div>
+
+  <div class="pick">
+    <h3>Small and mid-sized business: automation and collaboration</h3>
+    <div class="stack">Brain: Durable Object per session · Hands: E2B sandbox per session, paused when idle · Log: shared</div>
+    <p>For sessions started by webhooks and schedules that spend most of their time waiting on CI or reviews. A DO costs nothing idle and wakes in 0.8–3.3 s. A paused sandbox resumes in 0.9 s with files and processes intact.</p>
+    <p>Clients read the session from the log, so more than one person can follow it. We tested one client: after a 5 s disconnect, 50 of 56 runs caught up by themselves.</p>
+    <p>Add workspace restore: without it, a dead hand lost the session in 10 of 22 runs. Keep sessions under about 1,000 tool calls (Appendix A).</p>
+  </div>
+
+  <div class="pick">
+    <h3>Enterprise: distributed at scale</h3>
+    <div class="stack">Brains: stateless, placed per workload · Hands: separate, same region, no credentials · Log: outside both</div>
+    <p>For a mix of interactive work, background jobs and untrusted code. Use more than one brain platform and move sessions between them; we moved live sessions in 8–14 s.</p>
+    <p>Keep hands in the brain's region: 43 ms per call within E2B vs 246 ms from a DO to E2B. One hand per session, so sessions can't read each other.</p>
+  </div>
+</section>
+
+<section id="future">
+  <h2><span class="n">06</span>Future work</h2>
+  <p>Ren already runs this split. Each session's brain is a Durable Object (<code>packages/cell</code>), on Cloudflare or self-hosted. Its tools run through an executor on the hand (Docker, E2B or a local machine), with a token Ren signs, so the hand holds no secrets. The brain pushes the session to Ren and restores it from there on start.</p>
+  <p>What this run tells us to do next:</p>
+  <ul>
+    <li><b>Restore the hand's workspace.</b> A dead hand was the largest source of lost work in our runs.</li>
+    <li><b>Fix skills, git references and stdio MCP on a remote hand.</b> They failed in every remote-hand pair.</li>
+    <li><b>Keep a DO brain within its limits.</b> Sessions broke at 1,000–1,300 tool calls and turns at 500.</li>
+    <li><b>Measure a Rust opencode in a DO.</b> A DO isolate gets 128 MB. opencode's CLI client (<code>packages/cli-rs</code>, peak 319 → 44 MB), Browse tool and desktop app are moving to Rust; the agent loop is still TypeScript. An unofficial Rust server, <a href="https://github.com/sphinxid/ocd">ocd</a>, idles at 34 MB instead of 150 MB, with a run peak of 280 MB instead of 335 MB.</li>
+    <li><b>Replace modelled costs with billed ones.</b></li>
+  </ul>
+  <p>Code and raw data are <a href="https://github.com/renai-labs/evals/tree/main/brains-and-hands">on GitHub</a>.</p>
+</section>
+
+<section id="appendix">
+  <h2><span class="n">A</span>Appendix</h2>
+  <h3>Durable Object limits</h3>
+  <p>We pushed one Durable Object brain until it failed, to see which work fits in one.</p>
+  <figure><table>
+    <tr><th>Load</th><th class="num">Held</th><th class="num">Broke at</th></tr>
+    <tr><td>Sessions in one object</td><td class="num">8</td><td class="num">12</td></tr>
+    <tr><td>Objects, 1 session each</td><td class="num">50</td><td class="num">—</td></tr>
+    <tr><td>Tool calls in one session</td><td class="num">900</td><td class="num">1,000–1,300</td></tr>
+    <tr><td>Tool calls in one turn</td><td class="num">250</td><td class="num">500</td></tr>
+    <tr><td>One tool result via shell</td><td class="num">50 MB</td><td class="num">—</td></tr>
+    <tr><td>One tool result via MCP</td><td class="num">25 MB</td><td class="num">50 MB</td></tr>
+    <tr><td>Idle before next prompt</td><td class="num">15 min</td><td class="num">—</td></tr>
+  </table>
+  <figcaption><b>Figure A1</b>Durable Object limits in production, 3 runs per step.</figcaption></figure>
+  <p class="insight">One Durable Object fits one chat-sized session. Move or split a session before about 1,000 tool calls.</p>
+
+  <h3>How fast is each CPU?</h3>
+  <p>We ran the same single-thread Bun workload (count primes, 2,661,384 found) 3 times on each environment, and on 5 AWS Fargate tasks of 1 vCPU / 2 GB to compare our EC2 containers with a managed container service.</p>
+  <table>
+    <tr><th>Place</th><th>CPU</th><th class="num">Time</th></tr>
+    <tr><td>Mac</td><td>Apple M2 Pro</td><td class="num">11.7–12.0 s</td></tr>
+    <tr><td>Fargate, 1 of 5 tasks</td><td>AMD EPYC 9R14</td><td class="num">24.0 s</td></tr>
+    <tr><td>E2B sandbox</td><td>Intel Xeon @ 2.60GHz</td><td class="num">26.9–27.5 s</td></tr>
+    <tr><td>Durable Object</td><td>not reported</td><td class="num">35.2–37.1 s</td></tr>
+    <tr><td>EC2 container</td><td>Intel Xeon Platinum 8124M @ 3.00GHz</td><td class="num">55.4 s</td></tr>
+    <tr><td>Fargate, 4 of 5 tasks</td><td>Intel Xeon Platinum 8259CL @ 2.50GHz</td><td class="num">62.4–63.4 s</td></tr>
+  </table>
+  <p>Our EC2 container was 12% faster than an Intel Fargate task and 2.3× slower than an AMD one. We did not adjust any numbers for this.</p>
+</section>
+
+<section id="limits">
+  <h2><span class="n">B</span>Limitations</h2>
+  <ul>
+    <li>All EC2 containers ran on one c5.2xlarge and shared its kernel.</li>
+    <li>The test runner ran on the laptop, about 270 ms from us-east-1. We used the brain's clock where distance would skew things.</li>
+    <li>Faults ran 2–4 times per pair.</li>
+    <li>DO concurrency broke at 5 sessions in one test and 12 in another.</li>
+    <li>The scripted inference service ran in us-east-1, in the same region as the EC2 brains. Durable Object brains paid 4–35 ms per model call, E2B brains 71 ms and laptop brains 247 ms, which affects Figures 3 and 4.</li>
+    <li>We could not choose where each Durable Object ran. A Durable Object only takes a location hint, and Cloudflare treats it as best effort: with the hint "eastern North America", our objects landed in Ashburn, Newark, Chicago, Atlanta and Miami, a different city for almost every run.</li>
+    <li>Costs are modelled from list prices.</li>
+    <li>EC2 → Mac with a plain prompt in Figure 1 is a placeholder estimate until it is rerun.</li>
+    <li>One harness, opencode 2.4.4.</li>
+  </ul>
+</section>
+
+<section id="todo" class="todo">
+  <h2>To do before publishing</h2>
+  <ul>
+    <li>Rerun EC2 → Mac with a plain prompt (W1, Haiku 5.5, 100 sessions). The first run failed because the Cloudflare quick tunnel to the laptop did not start (<code>runs/cloud/stage-A-w1.log:4</code>). Then replace the placeholder estimate in Figure 1 (790 ms with 280 ms harness, shown as "790 ms (estimate)") and remove its line from Limitations.</li>
+  </ul>
+</section>
+</div>
+
+<script>
+const C = { ec2: '#197735', e2b: '#268bff', do: '#d47628', mac: '#8c8c8c', own: '#090909' };
+const NAME = { ec2: 'EC2', e2b: 'E2B', do: 'DO', mac: 'Mac', own: 'colocated' };
+const label = c => { const [b, h] = c.split('+'); return h === 'own' ? `${NAME[b]} · colocated` : `${NAME[b]} → ${NAME[h]}`; };
+const colorOf = c => { const [b, h] = c.split('+'); return h === 'own' ? C.own : C[b]; };
+const ns = 'http://www.w3.org/2000/svg';
+const el = (t, a, txt) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; };
+
+function hbar(id, rows, { unit = 'ms', max, fmt = v => v, ticks }) {
+  const W = 860, rowH = 26, left = 150, right = 70, top = 10, H = top + rows.length * rowH + 30;
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', class: 'chart' });
+  const m = max ?? Math.max(...rows.map(r => r.v)) * 1.05;
+  const x = v => left + (v / m) * (W - left - right);
+  for (const t of ticks) {
+    svg.append(el('line', { x1: x(t), x2: x(t), y1: top, y2: H - 24, stroke: '#e0e0e0', 'stroke-dasharray': '3 3' }));
+    svg.append(el('text', { x: x(t), y: H - 8, 'text-anchor': 'middle' }, fmt(t)));
+  }
+  rows.forEach((r, i) => {
+    const y = top + i * rowH;
+    svg.append(el('text', { x: left - 10, y: y + 16, 'text-anchor': 'end' }, label(r.c)));
+    if (r.v2 != null) svg.append(el('rect', { x: left, y: y + 4, width: Math.max(1, x(r.v2) - left), height: 16, fill: colorOf(r.c), opacity: 0.9 }));
+    svg.append(el('rect', { x: left, y: y + 4, width: Math.max(1, x(r.v) - left), height: 16, fill: colorOf(r.c), opacity: r.v2 != null ? 0.35 : 0.9 }));
+    const end = Math.max(r.v, r.v2 ?? 0);
+    svg.append(el('text', { x: x(end) + 6, y: y + 16 }, r.v2 != null ? `${fmt(r.v)} / ${fmt(r.v2)}` : fmt(r.v)));
+  });
+  document.getElementById(id).append(svg);
+}
+
+
+
+// Figure 1: first token = harness overhead + model and network, plain vs with a stdio MCP server
+const TTFT = {
+  plain: [['ec2+own',528,33,739],['e2b+own',603,39,797],['ec2+e2b',778,266,1157],['e2b+e2b',783,217,1154],['e2b+mac',829,278,1229],['mac+own',846,13,1076],['mac+ec2',852,76,1040],['e2b+ec2',929,287,1365],['mac+e2b',945,161,1308],['ec2+mac',790,280,1150,'est'],['do+e2b',1031,154,1626],['do+ec2',1052,138,1594],['do+mac',1097,144,1718]],
+  mcp: [['ec2+own',546,34,747],['e2b+own',594,41,733],['mac+own',822,12,1126],['e2b+e2b',967,378,1410],['ec2+e2b',1300,758,1738],['do+ec2',1365,518,1974],['e2b+ec2',1469,863,1861],['do+e2b',1993,1253,2708],['ec2+mac',2567,1995,3340],['e2b+mac',2811,2161,3369],['mac+ec2',2897,2099,3096],['mac+e2b',2968,2117,3347],['do+mac',3046,2347,3716]],
+};
+function ttft(mode) {
+  const tiers = ['Colocated', 'Same provider', 'Across providers', 'Laptop and cloud'];
+  const tier = (c) => {
+    const [b, h] = c.split('+');
+    if (h === 'own') return 0;
+    if (b === h) return 1;
+    return b === 'mac' || h === 'mac' ? 3 : 2;
+  };
+  const rows = TTFT[mode].slice().sort((p, q) => tier(p[0]) - tier(q[0]) || p[1] - q[1]);
+  const max = mode === 'plain' ? 1500 : 3500, step = mode === 'plain' ? 500 : 1000;
+  const W = 860, rowH = 30, gap = 18, left = 240, right = 110, top = 8;
+  const used = new Set(rows.map(r => tier(r[0]))).size;
+  const H = top + rows.length * rowH + (used - 1) * gap + 30;
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', class: 'chart' });
+  const x = v => left + (v / max) * (W - left - right);
+  for (let t = 0; t <= max; t += step) {
+    svg.append(el('line', { x1: x(t), x2: x(t), y1: top, y2: H - 24, stroke: '#e0e0e0', 'stroke-dasharray': '3 3' }));
+    svg.append(el('text', { x: x(t), y: H - 8, 'text-anchor': 'middle' }, t ? `${t / 1000} s` : '0'));
+  }
+  let y = top, prev = null;
+  for (const [c, total, harness, , est] of rows) {
+    const t = tier(c);
+    if (prev !== null && t !== prev) y += gap;
+    if (t !== prev) svg.append(el('text', { x: 0, y: y + 19, style: 'font: 12px var(--sans); fill: #8c8c8c' }, tiers[t]));
+    prev = t;
+    const col = C[c.split('+')[0]];
+    svg.append(el('text', { x: left - 12, y: y + 19, 'text-anchor': 'end', style: 'font: 13px var(--sans); fill: #333' }, label(c)));
+    svg.append(el('rect', { x: left, y: y + 5, width: Math.max(2, x(harness) - left), height: 20, fill: col }));
+    svg.append(el('rect', { x: x(harness), y: y + 5, width: Math.max(1, x(total) - x(harness)), height: 20, fill: col, opacity: 0.4 }));
+    svg.append(el('text', { x: x(total) + 8, y: y + 19, style: 'font: 13px var(--sans); fill: #090909' }, `${total.toLocaleString()} ms${est ? ' (estimate)' : ''}`));
+    y += rowH;
+  }
+  return svg;
+}
+
+// Figure 1: W2 tool round trip, median ms
+
+
+// Grouped bars: rows grouped by how far the hand is from the brain
+function grouped(id, groups, { max, step, fmt }) {
+  const rows = groups.reduce((n, g) => n + g[1].length, 0);
+  const W = 860, rowH = 30, gap = 18, left = 240, right = 70, top = 8;
+  const H = top + rows * rowH + (groups.length - 1) * gap + 30;
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', class: 'chart' });
+  const x = v => left + (v / max) * (W - left - right);
+  for (let t = 0; t <= max; t += step) {
+    svg.append(el('line', { x1: x(t), x2: x(t), y1: top, y2: H - 24, stroke: '#e0e0e0', 'stroke-dasharray': '3 3' }));
+    svg.append(el('text', { x: x(t), y: H - 8, 'text-anchor': 'middle' }, fmt(t)));
+  }
+  let y = top;
+  groups.forEach(([name, items], g) => {
+    if (g) y += gap;
+    svg.append(el('text', { x: 0, y: y + 19, style: 'font: 12px var(--sans); fill: #8c8c8c' }, name));
+    for (const [c, v] of items) {
+      const col = C[c.split('+')[0]];
+      svg.append(el('text', { x: left - 12, y: y + 19, 'text-anchor': 'end', style: 'font: 13px var(--sans); fill: #333' }, label(c)));
+      svg.append(el('rect', { x: left, y: y + 5, width: Math.max(3, x(v) - left), height: 20, fill: col }));
+      svg.append(el('text', { x: x(v) + 8, y: y + 19, style: 'font: 13px var(--sans); fill: #090909' }, fmt(v)));
+      y += rowH;
+    }
+  });
+  document.getElementById(id).append(svg);
+}
+
+// Figure 2: tool round trip, median ms
+grouped('fig-rtt', [
+  ['Colocated', [['mac+own', 9], ['e2b+own', 11], ['ec2+own', 12]]],
+  ['Same provider', [['e2b+e2b', 43]]],
+  ['Across providers', [['do+ec2', 90], ['e2b+ec2', 156], ['ec2+e2b', 162], ['do+e2b', 246]]],
+  ['Laptop and cloud', [['mac+ec2', 518], ['ec2+mac', 538], ['e2b+mac', 559], ['mac+e2b', 602], ['do+mac', 637]]],
+], { max: 700, step: 100, fmt: v => `${v} ms` });
+
+// Figure 3: real session replay, median s
+grouped('fig-replay', [
+  ['Colocated', [['ec2+own', 1.9], ['e2b+own', 5.5], ['mac+own', 11.6]]],
+  ['Same provider', [['e2b+e2b', 8.4]]],
+  ['Across providers', [['do+ec2', 7.4], ['ec2+e2b', 14.9], ['do+e2b', 16.3], ['e2b+ec2', 21.8]]],
+  ['Laptop and cloud', [['do+mac', 47.5], ['ec2+mac', 47.5], ['e2b+mac', 52.0], ['mac+ec2', 63.2], ['mac+e2b', 66.6]]],
+], { max: 70, step: 10, fmt: v => `${v} s` });
+
+// Figure 2: W5 real session replay, median s
+
+
+// Figure 4: density, p95 first token vs sessions (brain clock), log y
+(function () {
+  const series = {
+    'mac+own': [516, 1237, 1331, 1498, 1412], 'ec2+own': [308, 759, 1041, 1304, 2296], 'e2b+own': [485, 805, 875, 1069, 2028],
+    'e2b+e2b': [813, 1919, 2981, 7055, 44816], 'ec2+e2b': [646, 2003, 3372, 5487, 55086], 'mac+ec2': [397, 1689, 2085, 3113, 13010],
+    'do+ec2': [792],
+  };
+  const xs = [1, 5, 10, 20, 50];
+  const W = 860, H = 380, L = 60, R = 140, T = 14, B = 36;
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', class: 'chart' });
+  const xi = i => L + (i / (xs.length - 1)) * (W - L - R);
+  const lo = Math.log10(200), hi = Math.log10(60000);
+  const y = v => T + (1 - (Math.log10(v) - lo) / (hi - lo)) * (H - T - B);
+  for (const t of [250, 500, 1000, 2000, 5000, 10000, 50000]) {
+    svg.append(el('line', { x1: L, x2: W - R, y1: y(t), y2: y(t), stroke: t === 2000 ? '#d32a61' : '#e0e0e0', 'stroke-dasharray': t === 2000 ? '6 4' : '3 3' }));
+    svg.append(el('text', { x: L - 8, y: y(t) + 4, 'text-anchor': 'end' }, t >= 1000 ? `${t / 1000} s` : `${t} ms`));
+  }
+  xs.forEach((v, i) => svg.append(el('text', { x: xi(i), y: H - 12, 'text-anchor': 'middle' }, `${v}`)));
+  svg.append(el('text', { x: (L + W - R) / 2, y: H, 'text-anchor': 'middle' }, 'sessions at once'));
+  const colors = { 'mac+own': C.mac, 'ec2+own': C.ec2, 'e2b+own': C.e2b, 'e2b+e2b': C.e2b, 'ec2+e2b': C.ec2, 'mac+ec2': C.mac, 'do+ec2': C.do };
+  const dashed = c => !c.endsWith('own');
+  const ends = [];
+  for (const [c, vals] of Object.entries(series)) {
+    const pts = vals.map((v, i) => `${xi(i)},${y(v)}`).join(' ');
+    svg.append(el('polyline', { points: pts, fill: 'none', stroke: colors[c], 'stroke-width': 2, 'stroke-dasharray': dashed(c) ? '5 4' : '' }));
+    vals.forEach((v, i) => svg.append(el('circle', { cx: xi(i), cy: y(v), r: 3.5, fill: colors[c] })));
+    ends.push({ c, x: xi(vals.length - 1), y: y(vals[vals.length - 1]) });
+  }
+  ends.sort((a, b) => a.y - b.y);
+  let last = -99;
+  for (const e of ends) {
+    const ly = Math.max(e.y, last + 20); last = ly;
+    const text = label(e.c) + (e.c === 'do+ec2' ? ' (5+: HTTP 500)' : '');
+    const w = text.length * 6.6 + 10;
+    const lx = e.c === 'do+ec2' ? e.x + 10 : W - R + 8;
+    svg.append(el('rect', { x: lx, y: ly - 11, width: w, height: 17, rx: 3, fill: colors[e.c] }));
+    svg.append(el('text', { x: lx + 5, y: ly + 2, class: 'lbl' }, text));
+  }
+  document.getElementById('fig-density').append(svg);
+})();
+
+
+// Figure 7: modelled cost per 1,000 sessions vs busy share, log y
+(function () {
+  const xs = ['100%', '25%', '5%'];
+  const series = [
+    { name: 'DO → EC2', c: 'do+ec2', v: [9.17, 33.86, 165.61] },
+    { name: 'Mac → EC2', c: 'mac+ec2', v: [8.23, 32.92, 164.67] },
+    { name: 'E2B → E2B', c: 'e2b+e2b', v: [27.60, 27.60, 27.60] },
+    { name: 'EC2 → E2B', c: 'ec2+e2b', v: [14.21, 15.45, 22.03] },
+    { name: 'DO → E2B', c: 'do+e2b', v: [14.74, 14.74, 14.74] },
+    { name: 'E2B colocated · Mac → E2B', c: 'e2b+own', v: [13.80, 13.80, 13.80] },
+    { name: 'EC2 colocated', c: 'ec2+own', v: [0.41, 1.65, 8.23] },
+    { name: 'Mac colocated: $0', c: 'mac+own', v: [0.12, 0.12, 0.12], zero: true },
+  ];
+  const W = 860, H = 400, L = 60, R = 210, T = 14, B = 40;
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', class: 'chart' });
+  const xi = i => L + (i / (xs.length - 1)) * (W - L - R);
+  const lo = Math.log10(0.1), hi = Math.log10(250);
+  const y = v => T + (1 - (Math.log10(v) - lo) / (hi - lo)) * (H - T - B);
+  for (const t of [0.25, 1, 2.5, 10, 25, 100, 250]) {
+    svg.append(el('line', { x1: L, x2: W - R, y1: y(t), y2: y(t), stroke: '#e0e0e0', 'stroke-dasharray': '3 3' }));
+    svg.append(el('text', { x: L - 8, y: y(t) + 4, 'text-anchor': 'end' }, `$${t}`));
+  }
+  xs.forEach((v, i) => svg.append(el('text', { x: xi(i), y: H - 18, 'text-anchor': 'middle' }, v)));
+  svg.append(el('text', { x: (L + W - R) / 2, y: H - 2, 'text-anchor': 'middle' }, 'share of time the session is busy'));
+  const ends = [];
+  for (const sr of series) {
+    const col = colorOf(sr.c);
+    const dash = sr.zero ? '2 4' : sr.c.endsWith('own') ? '' : '5 4';
+    svg.append(el('polyline', { points: sr.v.map((v, i) => `${xi(i)},${y(v)}`).join(' '), fill: 'none', stroke: col, 'stroke-width': 2, 'stroke-dasharray': dash }));
+    if (!sr.zero) sr.v.forEach((v, i) => {
+      svg.append(el('circle', { cx: xi(i), cy: y(v), r: 4, fill: col }));
+    });
+    ends.push({ sr, col, y: y(sr.v[2]) });
+  }
+  ends.sort((a, b) => a.y - b.y);
+  let last = -99;
+  for (const e of ends) {
+    const ly = Math.max(e.y, last + 20); last = ly;
+    const text = e.sr.name + (e.sr.zero ? '' : ` $${e.sr.v[2].toFixed(2)}`);
+    const w = text.length * 6.4 + 10, lx = W - R + 10;
+    svg.append(el('line', { x1: xi(2), x2: lx, y1: e.y, y2: ly - 3, stroke: e.col, 'stroke-width': 1, opacity: 0.5 }));
+    svg.append(el('rect', { x: lx, y: ly - 12, width: w, height: 17, rx: 3, fill: e.col }));
+    svg.append(el('text', { x: lx + 5, y: ly + 1, class: 'lbl' }, text));
+  }
+  document.getElementById('fig-cost').append(svg);
+})();
+
+// Figure 6: faults, stacked outcome bars
+(function () {
+  const rows = [
+    { k: 'Hand killed · native', n: 22, s: [0, 0, 12, 10] },
+    { k: 'Hand killed · fix', n: 22, s: [10, 9, 3, 0] },
+    { k: 'Link cut 60 s · native', n: 20, s: [0, 20, 0, 0] },
+    { k: 'Link cut 60 s · fix', n: 20, s: [17, 1, 2, 0] },
+  ];
+  const cats = [['continues by itself', '#197735'], ['after a new message', '#6fbf8a'], ['work lost or repeated', '#d47628'], ['session lost', '#d32a61']];
+  const W = 860, L = 170, R = 20, rowH = 34, T = 34, H = T + rows.length * rowH + 10;
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', class: 'chart' });
+  let lx = L;
+  cats.forEach(([n, col]) => { svg.append(el('rect', { x: lx, y: 6, width: 10, height: 10, fill: col })); svg.append(el('text', { x: lx + 15, y: 15 }, n)); lx += n.length * 6.6 + 34; });
+  rows.forEach((r, i) => {
+    const yy = T + i * rowH; let x = L;
+    svg.append(el('text', { x: L - 10, y: yy + 17, 'text-anchor': 'end' }, r.k));
+    r.s.forEach((v, j) => {
+      if (!v) return;
+      const w = (v / r.n) * (W - L - R);
+      svg.append(el('rect', { x, y: yy + 4, width: w, height: 20, fill: cats[j][1] }));
+      if (w > 22) svg.append(el('text', { x: x + w / 2, y: yy + 18, 'text-anchor': 'middle', class: 'lbl' }, v));
+      x += w;
+    });
+  });
+  document.getElementById('fig-faults').append(svg);
+})();
+
+// Entry animations: each chart builds once, the first time it scrolls into view.
+const tagChart = (svg) => {
+  const tag = (node, kind, delay) => { node.classList.add('a', 'a-' + kind); node.style.animationDelay = `${delay}ms`; };
+  let bars = 0, marks = 0;
+  for (const node of svg.children) {
+    const name = node.tagName;
+    if (name === 'rect' && node.hasAttribute('rx')) tag(node, 'tag', 620);
+    else if (name === 'rect' && Number(node.getAttribute('height')) >= 16) tag(node, 'bar', 40 + 30 * bars++);
+    else if (name === 'rect') tag(node, 'fade', 0);
+    else if (name === 'polyline') tag(node, 'draw', 80);
+    else if (name === 'circle') tag(node, 'mark', 420 + 12 * marks++);
+    else if (name === 'line' && node.getAttribute('stroke-width') === '1') tag(node, 'tag', 620);
+    else if (name === 'line' && node.getAttribute('stroke-width') === '1.5') tag(node, 'fade', 40 + 30 * bars + 200);
+    else if (name === 'line') tag(node, 'fade', 0);
+    else if (name === 'text' && node.classList.contains('lbl')) tag(node, 'tag', bars ? 40 + 30 * bars + 300 : 620);
+    else if (name === 'text') tag(node, 'fade', bars ? 40 + 30 * bars + 200 : 0);
+  }
+};
+const seen = new IntersectionObserver((entries) => {
+  for (const entry of entries) if (entry.isIntersecting) { entry.target.classList.add('in'); seen.unobserve(entry.target); }
+}, { threshold: 0.3 });
+(function () {
+  const host = document.getElementById('fig-ttft');
+  host.append(ttft('plain'));
+  for (const button of document.querySelectorAll('#ttft-toggle button')) button.addEventListener('click', () => {
+    document.querySelectorAll('#ttft-toggle button').forEach((b) => b.classList.toggle('on', b === button));
+    const svg = ttft(button.dataset.v);
+    tagChart(svg); svg.classList.add('in');
+    host.replaceChildren(svg);
+   
+  });
+})();
+document.querySelectorAll('svg.chart').forEach((svg) => { tagChart(svg); seen.observe(svg); });
+</script>
+</body>
+</html>
