@@ -1,0 +1,13 @@
+{"run":0,"at":"2026-12-09T07:48:48.634Z","event":"do-cold","sessionOk":false,"failure":"the turn did not end","restarted":true,"colo":"MIA"}
+{"run":1,"at":"2026-12-09T07:48:53.451Z","event":"do-cold","sessionOk":false,"failure":"the turn did not end","restarted":true,"colo":"EWR"}
+{"run":2,"at":"2026-12-09T07:48:58.506Z","event":"do-cold","sessionOk":false,"failure":"the turn did not end","restarted":true,"colo":"ATL"}
+{"run":3,"at":"2026-12-09T07:49:03.333Z","event":"do-cold","sessionOk":false,"failure":"the turn did not end","restarted":true,"colo":"IAD"}
+{"run":4,"at":"2026-12-09T07:49:08.141Z","event":"do-cold","sessionOk":false,"failure":"the turn did not end","restarted":true,"colo":"IAD"}
+{"run":5,"at":"2026-12-09T07:49:13.260Z","event":"do-cold","sessionOk":false,"failure":"the turn did not end","restarted":true,"colo":"IAD"}
+{"run":6,"at":"2026-12-09T07:49:18.040Z","event":"do-cold","sessionOk":false,"failure":"the turn did not end","restarted":true,"colo":"IAD"}
+{"run":7,"at":"2026-12-09T07:49:23.450Z","event":"do-cold","sessionOk":false,"failure":"the turn did not end","restarted":true,"colo":"MIA"}
+{"run":8,"at":"2026-12-09T07:49:28.286Z","event":"do-cold","sessionOk":false,"failure":"the turn did not end","restarted":true,"colo":"IAD"}
+{"run":9,"at":"2026-12-09T07:49:33.055Z","event":"do-cold","sessionOk":false,"failure":"the turn did not end","restarted":true,"colo":"EWR"}
+{"run":10,"at":"2026-12-09T07:49:37.496Z","event":"do-cold","sessionOk":false,"failure":"the turn did not end","restarted":true,"colo":"IAD"}
+{"run":11,"at":"2026-12-09T07:49:42.136Z","event":"do-cold","sessionOk":false,"failure":"the turn did not end","restarted":true,"colo":"ATL"}
+{"run":12,"at":"2026-12-09T07:49:46.391Z","event":"do-cold","sessionOk":false,"failure":"the turn did not end","restarted":true,"colo":"EWR"}

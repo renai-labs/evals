@@ -1,0 +1,16 @@
+{"run":0,"step":1,"outcomes":["ok"],"isolates":1,"colos":["EWR"]}
+{"run":0,"step":5,"outcomes":["ok","ok","ok","ok","ok"],"isolates":5,"colos":["MIA","ORD","ATL"]}
+{"run":0,"step":10,"outcomes":["ok","ok","ok","ok","ok","ok","ok","ok","ok","ok"],"isolates":10,"colos":["MIA","ATL","EWR","ORD","IAD"]}
+{"run":0,"step":25,"outcomes":["ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok"],"isolates":25,"colos":["MIA","ATL","IAD","EWR","ORD"]}
+{"run":0,"step":50,"outcomes":["ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok"],"isolates":49,"colos":["IAD","ORD","ATL","MIA","EWR"]}
+{"run":1,"step":1,"outcomes":["ok"],"isolates":1,"colos":["EWR"]}
+{"run":1,"step":5,"outcomes":["ok","ok","ok","ok","ok"],"isolates":5,"colos":["ATL","ORD","IAD"]}
+{"run":1,"step":10,"outcomes":["ok","ok","ok","ok","ok","ok","ok","ok","ok","ok"],"isolates":10,"colos":["IAD","ORD","ATL","MIA"]}
+{"run":1,"step":25,"outcomes":["ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok"],"isolates":25,"colos":["EWR","ATL","IAD","MIA","ORD"]}
+{"run":1,"step":50,"outcomes":["ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok"],"isolates":50,"colos":["ATL","ORD","IAD","MIA","EWR"]}
+{"run":2,"step":1,"outcomes":["ok"],"isolates":1,"colos":["MIA"]}
+{"run":2,"step":5,"outcomes":["ok","ok","ok","ok","ok"],"isolates":5,"colos":["IAD","ORD","MIA"]}
+{"run":2,"step":10,"outcomes":["ok","ok","ok","ok","ok","ok","ok","ok","ok","ok"],"isolates":10,"colos":["EWR","ATL","IAD","ORD"]}
+{"run":2,"step":25,"outcomes":["ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok"],"isolates":25,"colos":["ORD","IAD","ATL","EWR","MIA"]}
+{"run":2,"step":50,"outcomes":["ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok","ok"],"isolates":50,"colos":["ATL","EWR","MIA","ORD","IAD"]}
+L2 prod already done; skipping

@@ -1,0 +1,215 @@
+2026-12-09T05:45:02.322Z wave 2026-12-09T05-44-34-190Z-B7_B8_B3_B1_B4_B2_B5_B6_C: B7, B8, B3, B1, B4, B2, B5, B6, C; cap 18 vCPU us-east-1, 6 ap-south-1
+2026-12-09T05:45:02.322Z start B7 (us-east-1 7/18 vCPU, ap-south-1 0/6)
+2026-12-09T05:45:22.324Z start B8 (us-east-1 11/18 vCPU, ap-south-1 0/6)
+2026-12-09T05:45:42.336Z start B3 (us-east-1 14/18 vCPU, ap-south-1 0/6)
+2026-12-09T05:45:55.606Z [B7] 2026-12-09T05:45:55.606Z B7: machines ready: b7-hand (fargate us-east-1 1 vCPU 2048 MiB), b7-brains (fargate us-east-1 4 vCPU 16384 MiB)
+2026-12-09T05:45:55.615Z [B7] 2026-12-09T05:45:55.615Z B7: brain → hand 0 ms (status 204)
+2026-12-09T05:45:56.324Z [B7] 71 |   if (!response.ok) throw new Error(`GET ${url.replace(/\?.*/, "")} answered ${response.status}`)
+2026-12-09T05:45:56.326Z [B7] 72 |   return (await response.json()) as T
+2026-12-09T05:45:56.327Z [B7] 73 | }
+2026-12-09T05:45:56.327Z [B7] 74 | 
+2026-12-09T05:45:56.327Z [B7] 75 | const post = async (url: string, auth: string, body: object) => {
+2026-12-09T05:45:56.327Z [B7] 76 |   const response = await fetch(url, { method: "POST", headers: { authorization: auth, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) })
+2026-12-09T05:45:56.327Z [B7]                               ^
+2026-12-09T05:45:56.327Z [B7] TypeError: unable to verify the first certificate
+2026-12-09T05:45:56.327Z [B7]   path: "https://100.54.116.177:4100/bh/prepare",
+2026-12-09T05:45:56.327Z [B7]  errno: 0,
+2026-12-09T05:45:56.327Z [B7]   code: "UNABLE_TO_VERIFY_LEAF_SIGNATURE"
+2026-12-09T05:45:56.327Z [B7]       at async <anonymous> (/opt/bh/brains-and-hands/rerun/batch.ts:76:26)
+2026-12-09T05:45:56.327Z [B7] Bun v1.4.5 (Linux arm64)
+2026-12-09T05:45:56.327Z [B7] exit 1
+2026-12-09T05:46:02.337Z start B1 (us-east-1 10/18 vCPU, ap-south-1 0/6)
+2026-12-09T05:46:21.629Z [B3] 2026-12-09T05:46:21.629Z B3: machines ready: b3-brain (fargate us-east-1 1 vCPU 2048 MiB), b3-hands (fargate us-east-1 2 vCPU 4096 MiB)
+2026-12-09T05:46:21.639Z [B3] 2026-12-09T05:46:21.639Z B3: brain → hand 1 ms (status 204)
+2026-12-09T05:46:22.086Z [B8] 2026-12-09T05:46:22.086Z B8: machines ready: b8-hand (e2b i6qc40r99dhi00qz99frx 1 vCPU 2048 MiB), b8-brains (fargate us-east-1 4 vCPU 16384 MiB)
+2026-12-09T05:46:22.298Z [B3] 71 |   if (!response.ok) throw new Error(`GET ${url.replace(/\?.*/, "")} answered ${response.status}`)
+2026-12-09T05:46:22.301Z [B3] 72 |   return (await response.json()) as T
+2026-12-09T05:46:22.301Z [B3] 73 | }
+2026-12-09T05:46:22.301Z [B3] 74 | 
+2026-12-09T05:46:22.301Z [B3] 75 | const post = async (url: string, auth: string, body: object) => {
+2026-12-09T05:46:22.301Z [B3] 76 |   const response = await fetch(url, { method: "POST", headers: { authorization: auth, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) })
+2026-12-09T05:46:22.301Z [B3]                               ^
+2026-12-09T05:46:22.302Z [B3] TypeError: unable to verify the first certificate
+2026-12-09T05:46:22.302Z [B3]   path: "https://100.31.235.22:4100/bh/prepare",
+2026-12-09T05:46:22.302Z [B3]  errno: 0,
+2026-12-09T05:46:22.302Z [B3]   code: "UNABLE_TO_VERIFY_LEAF_SIGNATURE"
+2026-12-09T05:46:22.302Z [B3]       at async <anonymous> (/opt/bh/brains-and-hands/rerun/batch.ts:76:26)
+2026-12-09T05:46:22.302Z [B3] Bun v1.4.5 (Linux arm64)
+2026-12-09T05:46:22.303Z [B3] exit 1
+2026-12-09T05:46:22.342Z start B4 (us-east-1 8/18 vCPU, ap-south-1 2/6)
+2026-12-09T05:46:22.554Z [B8] 2026-12-09T05:46:22.554Z B8: brain → hand 71 ms (status 204)
+2026-12-09T05:46:34.740Z [B1] 2026-12-09T05:46:34.739Z B1: machines ready: b1-brain (fargate us-east-1 1 vCPU 2048 MiB)
+2026-12-09T05:46:42.343Z start B2 (us-east-1 8/18 vCPU, ap-south-1 2/6)
+2026-12-09T05:46:48.945Z [B8] 2026-12-09T05:46:48.945Z B8: n1-b0 {"sessions":1,"addedP95":234,"toolP95":422,"taskMedian":8632,"failures":0} cpu 1% counterpart cpu 4% mem 13.7%
+2026-12-09T05:46:50.509Z [B2] 2026-12-09T05:46:50.509Z B2: machines ready: b2-brain (e2b it6vza59o5a7txjouv0ml 1 vCPU 2048 MiB)
+2026-12-09T05:46:50.519Z [B1] 2026-12-09T05:46:50.519Z B1: n1-b0 {"sessions":1,"addedP95":395,"toolP95":43,"taskMedian":7273,"failures":0} cpu 12%
+2026-12-09T05:46:53.947Z [B4] 2026-12-09T05:46:53.947Z B4: machines ready: b4-brain (fargate us-east-1 1 vCPU 2048 MiB), b4-hands (fargate ap-south-1 2 vCPU 4096 MiB)
+2026-12-09T05:46:55.557Z [B4] 2026-12-09T05:46:55.557Z B4: brain → hand 201 ms (status 204)
+2026-12-09T05:46:57.207Z [B4] 71 |   if (!response.ok) throw new Error(`GET ${url.replace(/\?.*/, "")} answered ${response.status}`)
+2026-12-09T05:46:57.208Z [B4] 72 |   return (await response.json()) as T
+2026-12-09T05:46:57.208Z [B4] 73 | }
+2026-12-09T05:46:57.209Z [B4] 74 | 
+2026-12-09T05:46:57.209Z [B4] 75 | const post = async (url: string, auth: string, body: object) => {
+2026-12-09T05:46:57.209Z [B4] 76 |   const response = await fetch(url, { method: "POST", headers: { authorization: auth, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) })
+2026-12-09T05:46:57.209Z [B4]                               ^
+2026-12-09T05:46:57.209Z [B4] TypeError: unable to verify the first certificate
+2026-12-09T05:46:57.209Z [B4]   path: "https://43.204.32.22:4100/bh/prepare",
+2026-12-09T05:46:57.209Z [B4]  errno: 0,
+2026-12-09T05:46:57.209Z [B4]   code: "UNABLE_TO_VERIFY_LEAF_SIGNATURE"
+2026-12-09T05:46:57.209Z [B4]       at async <anonymous> (/opt/bh/brains-and-hands/rerun/batch.ts:76:26)
+2026-12-09T05:46:57.209Z [B4] Bun v1.4.5 (Linux arm64)
+2026-12-09T05:46:57.209Z [B4] exit 1
+2026-12-09T05:46:57.975Z [B1] 2026-12-09T05:46:57.975Z B1: n1-b1 {"sessions":1,"addedP95":334,"toolP95":32,"taskMedian":7434,"failures":0} cpu 11%
+2026-12-09T05:47:02.343Z start B5 (us-east-1 7/18 vCPU, ap-south-1 0/6)
+2026-12-09T05:47:04.451Z [B1] 2026-12-09T05:47:04.451Z B1: n1-b2 {"sessions":1,"addedP95":286,"toolP95":39,"taskMedian":6453,"failures":0} cpu 13%
+2026-12-09T05:47:07.173Z [B8] 2026-12-09T05:47:07.173Z B8: n1-b1 {"sessions":1,"addedP95":209,"toolP95":424,"taskMedian":17809,"failures":0} cpu 1% counterpart cpu 3% mem 13.9%
+2026-12-09T05:47:08.239Z [B5] 2026-12-09T05:47:08.239Z B5: machines ready: b5-brain (e2b ibqwf8eyb8ah3yku0towx 1 vCPU 2048 MiB), b5-hands (e2b iqc89fqyja74d3aw8odto 4 vCPU 8192 MiB)
+2026-12-09T05:47:08.757Z [B5] 2026-12-09T05:47:08.757Z B5: brain → hand 16 ms (status 204)
+2026-12-09T05:47:09.922Z [B2] 2026-12-09T05:47:09.922Z B2: n1-b0 {"sessions":1,"addedP95":556,"toolP95":66,"taskMedian":7902,"failures":0} cpu 15%
+2026-12-09T05:47:11.893Z [B1] 2026-12-09T05:47:11.893Z B1: n1-b3 {"sessions":1,"addedP95":512,"toolP95":29,"taskMedian":7420,"failures":0} cpu 12%
+2026-12-09T05:47:17.612Z [B2] 2026-12-09T05:47:17.612Z B2: n1-b1 {"sessions":1,"addedP95":373,"toolP95":46,"taskMedian":6971,"failures":0} cpu 13%
+2026-12-09T05:47:18.927Z [B1] 2026-12-09T05:47:18.927Z B1: n1-b4 {"sessions":1,"addedP95":276,"toolP95":24,"taskMedian":7017,"failures":0} cpu 11%
+2026-12-09T05:47:22.344Z start B6 (us-east-1 7/18 vCPU, ap-south-1 2/6)
+2026-12-09T05:47:23.744Z [B8] 2026-12-09T05:47:23.744Z B8: n1-b2 {"sessions":1,"addedP95":227,"toolP95":286,"taskMedian":16257,"failures":0} cpu 1% counterpart cpu 3% mem 13.9%
+2026-12-09T05:47:26.832Z [B2] 2026-12-09T05:47:26.832Z B2: n1-b2 {"sessions":1,"addedP95":530,"toolP95":33,"taskMedian":8413,"failures":0} cpu 13%
+2026-12-09T05:47:28.328Z [B5] 2026-12-09T05:47:28.328Z B5: n1-b0 {"sessions":1,"addedP95":397,"toolP95":83,"taskMedian":8432,"failures":0} cpu 11% counterpart cpu 1% mem 4.7%
+2026-12-09T05:47:28.426Z [B1] 2026-12-09T05:47:28.426Z B1: n4-b5 {"sessions":4,"addedP95":1021,"toolP95":36,"taskMedian":7957,"failures":0} cpu 28%
+2026-12-09T05:47:36.147Z [B2] 2026-12-09T05:47:36.147Z B2: n1-b3 {"sessions":1,"addedP95":525,"toolP95":51,"taskMedian":8915,"failures":0} cpu 16%
+2026-12-09T05:47:37.006Z [B1] 2026-12-09T05:47:37.006Z B1: n4-b6 {"sessions":4,"addedP95":933,"toolP95":46,"taskMedian":7782,"failures":0} cpu 26%
+2026-12-09T05:47:37.006Z [B1] 2026-12-09T05:47:37.006Z B1: step 4 fails on added time at first token
+2026-12-09T05:47:38.385Z [B8] 2026-12-09T05:47:38.385Z B8: n1-b3 {"sessions":1,"addedP95":233,"toolP95":308,"taskMedian":14323,"failures":0} cpu 1% counterpart cpu 3% mem 13.9%
+2026-12-09T05:47:41.077Z [B5] 2026-12-09T05:47:41.077Z B5: n1-b1 {"sessions":1,"addedP95":326,"toolP95":425,"taskMedian":12352,"failures":0} cpu 12% counterpart cpu 1% mem 4.7%
+2026-12-09T05:47:42.345Z start C (us-east-1 9/18 vCPU, ap-south-1 2/6)
+2026-12-09T05:47:44.931Z [B2] 2026-12-09T05:47:44.931Z B2: n1-b4 {"sessions":1,"addedP95":274,"toolP95":29,"taskMedian":8376,"failures":0} cpu 11%
+2026-12-09T05:47:45.268Z [B1] 2026-12-09T05:47:45.268Z B1: n2-b7 {"sessions":2,"addedP95":506,"toolP95":50,"taskMedian":7866,"failures":0} cpu 18%
+2026-12-09T05:47:46.066Z [B8] 2026-12-09T05:47:46.066Z B8: n1-b4 {"sessions":1,"addedP95":224,"toolP95":324,"taskMedian":7363,"failures":0} cpu 1% counterpart cpu 3% mem 14%
+2026-12-09T05:47:52.666Z [B6] 2026-12-09T05:47:52.665Z B6: machines ready: b6-brain (e2b i62cfhscmcyij5vyzhlb8 1 vCPU 2048 MiB), b6-hands (fargate ap-south-1 2 vCPU 4096 MiB)
+2026-12-09T05:47:53.159Z [B1] 2026-12-09T05:47:53.159Z B1: n2-b8 {"sessions":2,"addedP95":544,"toolP95":45,"taskMedian":7293,"failures":0} cpu 21%
+2026-12-09T05:47:53.159Z [B1] 2026-12-09T05:47:53.159Z B1: step 2 passes
+2026-12-09T05:47:53.989Z [B5] 2026-12-09T05:47:53.988Z B5: n1-b2 {"sessions":1,"addedP95":294,"toolP95":85,"taskMedian":12505,"failures":0} cpu 11% counterpart cpu 1% mem 4.7%
+2026-12-09T05:47:54.560Z [B6] 2026-12-09T05:47:54.560Z B6: brain → hand 217 ms (status 204)
+2026-12-09T05:47:54.831Z [B2] 2026-12-09T05:47:54.831Z B2: n4-b5 {"sessions":4,"addedP95":1099,"toolP95":77,"taskMedian":8813,"failures":0} cpu 29%
+2026-12-09T05:47:56.342Z [B6] 71 |   if (!response.ok) throw new Error(`GET ${url.replace(/\?.*/, "")} answered ${response.status}`)
+2026-12-09T05:47:56.343Z [B6] 72 |   return (await response.json()) as T
+2026-12-09T05:47:56.343Z [B6] 73 | }
+2026-12-09T05:47:56.343Z [B6] 74 | 
+2026-12-09T05:47:56.343Z [B6] 75 | const post = async (url: string, auth: string, body: object) => {
+2026-12-09T05:47:56.343Z [B6] 76 |   const response = await fetch(url, { method: "POST", headers: { authorization: auth, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) })
+2026-12-09T05:47:56.343Z [B6]                               ^
+2026-12-09T05:47:56.343Z [B6] TypeError: unable to verify the first certificate
+2026-12-09T05:47:56.343Z [B6]   path: "https://13.206.97.8:4100/bh/prepare",
+2026-12-09T05:47:56.343Z [B6]  errno: 0,
+2026-12-09T05:47:56.344Z [B6]   code: "UNABLE_TO_VERIFY_LEAF_SIGNATURE"
+2026-12-09T05:47:56.344Z [B6]       at async <anonymous> (/opt/bh/brains-and-hands/rerun/batch.ts:76:26)
+2026-12-09T05:47:56.344Z [B6] Bun v1.4.5 (Linux arm64)
+2026-12-09T05:47:56.345Z [B6] exit 1
+2026-12-09T05:48:00.746Z [B8] 2026-12-09T05:48:00.746Z B8: n4-b5 {"sessions":4,"addedP95":777,"toolP95":470,"taskMedian":8981,"failures":0} cpu 2% counterpart cpu 5% mem 14.5%
+2026-12-09T05:48:00.860Z [B1] 2026-12-09T05:48:00.860Z B1: n3-b9 {"sessions":3,"addedP95":748,"toolP95":79,"taskMedian":7463,"failures":0} cpu 24%
+2026-12-09T05:48:06.058Z [B5] 2026-12-09T05:48:06.058Z B5: n1-b3 {"sessions":1,"addedP95":309,"toolP95":73,"taskMedian":11651,"failures":0} cpu 11% counterpart cpu 1% mem 4.7%
+2026-12-09T05:48:06.173Z [B2] 2026-12-09T05:48:06.173Z B2: n4-b6 {"sessions":4,"addedP95":1115,"toolP95":169,"taskMedian":9543,"failures":0} cpu 28%
+2026-12-09T05:48:06.173Z [B2] 2026-12-09T05:48:06.173Z B2: step 4 fails on added time at first token
+2026-12-09T05:48:11.817Z [B1] 2026-12-09T05:48:11.817Z B1: n3-b10 {"sessions":3,"addedP95":864,"toolP95":74,"taskMedian":10124,"failures":0} cpu 20%
+2026-12-09T05:48:14.401Z [B5] 2026-12-09T05:48:14.400Z B5: n1-b4 {"sessions":1,"addedP95":351,"toolP95":78,"taskMedian":7587,"failures":0} cpu 12% counterpart cpu 1% mem 4.7%
+2026-12-09T05:48:16.598Z [B2] 2026-12-09T05:48:16.598Z B2: n2-b7 {"sessions":2,"addedP95":489,"toolP95":29,"taskMedian":8758,"failures":0} cpu 17%
+2026-12-09T05:48:17.171Z [B8] 2026-12-09T05:48:17.171Z B8: n4-b6 {"sessions":4,"addedP95":776,"toolP95":433,"taskMedian":10019,"failures":0} cpu 2% counterpart cpu 5% mem 14.8%
+2026-12-09T05:48:17.171Z [B8] 2026-12-09T05:48:17.171Z B8: step 4 fails on added time at first token
+2026-12-09T05:48:19.777Z [B1] 2026-12-09T05:48:19.777Z B1: n3-b11 {"sessions":3,"addedP95":1538,"toolP95":96,"taskMedian":7840,"failures":0} cpu 33%
+2026-12-09T05:48:19.778Z [B1] 2026-12-09T05:48:19.778Z B1: step 3 fails on added time at first token
+2026-12-09T05:48:25.288Z [B2] 2026-12-09T05:48:25.288Z B2: n2-b8 {"sessions":2,"addedP95":624,"toolP95":51,"taskMedian":7966,"failures":0} cpu 17%
+2026-12-09T05:48:25.288Z [B2] 2026-12-09T05:48:25.288Z B2: step 2 passes
+2026-12-09T05:48:25.519Z [B5] 2026-12-09T05:48:25.519Z B5: n4-b5 {"sessions":4,"addedP95":1037,"toolP95":108,"taskMedian":8259,"failures":0} cpu 26% counterpart cpu 1% mem 4.7%
+2026-12-09T05:48:26.672Z [B1] 2026-12-09T05:48:26.672Z B1: n2-b12 {"sessions":2,"addedP95":494,"toolP95":38,"taskMedian":6583,"failures":0} cpu 17%
+2026-12-09T05:48:33.874Z [B8] 2026-12-09T05:48:33.874Z B8: n2-b7 {"sessions":2,"addedP95":385,"toolP95":313,"taskMedian":8296,"failures":0} cpu 2% counterpart cpu 4% mem 14.6%
+2026-12-09T05:48:34.241Z [B1] 2026-12-09T05:48:34.241Z B1: n2-b13 {"sessions":2,"addedP95":483,"toolP95":48,"taskMedian":6997,"failures":0} cpu 17%
+2026-12-09T05:48:34.241Z [B1] 2026-12-09T05:48:34.241Z B1: step 2 passes
+2026-12-09T05:48:34.356Z [B2] 2026-12-09T05:48:34.356Z B2: n3-b9 {"sessions":3,"addedP95":785,"toolP95":145,"taskMedian":7849,"failures":0} cpu 29%
+2026-12-09T05:48:39.923Z [B5] 2026-12-09T05:48:39.923Z B5: n4-b6 {"sessions":4,"addedP95":1044,"toolP95":81,"taskMedian":9380,"failures":0} cpu 26% counterpart cpu 1% mem 4.7%
+2026-12-09T05:48:39.923Z [B5] 2026-12-09T05:48:39.923Z B5: step 4 fails on added time at first token
+2026-12-09T05:48:43.005Z [B1] 2026-12-09T05:48:43.005Z B1: n2-b14 {"sessions":2,"addedP95":471,"toolP95":53,"taskMedian":6385,"failures":0} cpu 15%
+2026-12-09T05:48:43.332Z [B8] 2026-12-09T05:48:43.331Z B8: n2-b8 {"sessions":2,"addedP95":416,"toolP95":318,"taskMedian":8330,"failures":0} cpu 2% counterpart cpu 5% mem 14.4%
+2026-12-09T05:48:43.332Z [B8] 2026-12-09T05:48:43.332Z B8: step 2 passes
+2026-12-09T05:48:44.186Z [B2] 2026-12-09T05:48:44.186Z B2: n3-b10 {"sessions":3,"addedP95":1079,"toolP95":131,"taskMedian":8274,"failures":0} cpu 31%
+2026-12-09T05:48:44.187Z [B2] 2026-12-09T05:48:44.186Z B2: step 3 fails on added time at first token, tool round trip
+2026-12-09T05:48:44.381Z [C] 40 |   try {
+2026-12-09T05:48:44.381Z [C] 41 |     // ── An EC2 hand already running ──
+2026-12-09T05:48:44.381Z [C] 42 |     for (let run = 0; run < input.runs.ec2; run++) {
+2026-12-09T05:48:44.382Z [C] 43 |       const hand = handOf(ec2Hand)
+2026-12-09T05:48:44.382Z [C] 44 |       const t0 = Date.now()
+2026-12-09T05:48:44.382Z [C] 45 |       const response = await fetch(`${hand.url}/process`, { method: "POST", headers: { authorization: `Bearer ${hand.token}`, "content-type": "application/json" }, body: JSON.stringify({ command: "true", args: [] }) })
+2026-12-09T05:48:44.382Z [C]                                   ^
+2026-12-09T05:48:44.382Z [C] TypeError: unable to verify the first certificate
+2026-12-09T05:48:44.382Z [C]   path: "https://3.215.142.199:4100/process",
+2026-12-09T05:48:44.386Z [C]  errno: 0,
+2026-12-09T05:48:44.386Z [C]   code: "UNABLE_TO_VERIFY_LEAF_SIGNATURE"
+2026-12-09T05:48:44.386Z [C]       at async <anonymous> (/opt/bh/brains-and-hands/rerun/start.ts:45:30)
+2026-12-09T05:48:44.386Z [C] Bun v1.4.5 (Linux arm64)
+2026-12-09T05:48:44.386Z [C] exit 1
+2026-12-09T05:48:48.602Z [B5] 2026-12-09T05:48:48.602Z B5: n2-b7 {"sessions":2,"addedP95":501,"toolP95":101,"taskMedian":7781,"failures":0} cpu 19% counterpart cpu 1% mem 4.6%
+2026-12-09T05:48:50.932Z [B1] 2026-12-09T05:48:50.932Z B1: n2-b15 {"sessions":2,"addedP95":610,"toolP95":89,"taskMedian":6037,"failures":0} cpu 18%
+2026-12-09T05:48:50.932Z [B1] 2026-12-09T05:48:50.932Z B1: step 2 fails on tool round trip
+2026-12-09T05:48:50.932Z [B1] 2026-12-09T05:48:50.932Z B1: capacity 2, fails at 2 on tool round trip
+2026-12-09T05:48:51.467Z [B1] exit 0
+2026-12-09T05:48:53.207Z [B2] 2026-12-09T05:48:53.207Z B2: n2-b11 {"sessions":2,"addedP95":508,"toolP95":95,"taskMedian":7727,"failures":0} cpu 17%
+2026-12-09T05:49:01.506Z [B2] 2026-12-09T05:49:01.505Z B2: n2-b12 {"sessions":2,"addedP95":498,"toolP95":108,"taskMedian":7625,"failures":0} cpu 20%
+2026-12-09T05:49:01.506Z [B2] 2026-12-09T05:49:01.506Z B2: step 2 fails on tool round trip
+2026-12-09T05:49:01.506Z [B2] 2026-12-09T05:49:01.506Z B2: capacity 2, fails at 2 on tool round trip
+2026-12-09T05:49:01.613Z [B2] exit 0
+2026-12-09T05:49:02.619Z [B5] 2026-12-09T05:49:02.619Z B5: n2-b8 {"sessions":2,"addedP95":579,"toolP95":92,"taskMedian":7921,"failures":0} cpu 15% counterpart cpu 1% mem 4.6%
+2026-12-09T05:49:02.620Z [B5] 2026-12-09T05:49:02.620Z B5: step 2 passes
+2026-12-09T05:49:02.690Z [B8] 2026-12-09T05:49:02.689Z B8: n3-b9 {"sessions":3,"addedP95":542,"toolP95":361,"taskMedian":16041,"failures":0} cpu 2% counterpart cpu 4% mem 14.9%
+2026-12-09T05:49:15.608Z [B5] 2026-12-09T05:49:15.608Z B5: n3-b9 {"sessions":3,"addedP95":780,"toolP95":79,"taskMedian":10363,"failures":0} cpu 22% counterpart cpu 1% mem 4.6%
+2026-12-09T05:49:16.264Z [B8] 2026-12-09T05:49:16.264Z B8: n3-b10 {"sessions":3,"addedP95":645,"toolP95":426,"taskMedian":8404,"failures":0} cpu 2% counterpart cpu 5% mem 15.1%
+2026-12-09T05:49:30.206Z [B5] 2026-12-09T05:49:30.206Z B5: n3-b10 {"sessions":3,"addedP95":808,"toolP95":123,"taskMedian":13462,"failures":0} cpu 20% counterpart cpu 1% mem 4.6%
+2026-12-09T05:49:32.076Z [B8] 2026-12-09T05:49:32.076Z B8: n3-b11 {"sessions":3,"addedP95":654,"toolP95":310,"taskMedian":7472,"failures":0} cpu 2% counterpart cpu 5% mem 15.1%
+2026-12-09T05:49:32.076Z [B8] 2026-12-09T05:49:32.076Z B8: step 3 passes
+2026-12-09T05:49:52.157Z [B8] 2026-12-09T05:49:52.157Z B8: n3-b12 {"sessions":3,"addedP95":609,"toolP95":295,"taskMedian":19205,"failures":0} cpu 2% counterpart cpu 4% mem 15.4%
+2026-12-09T05:49:54.471Z [B5] 2026-12-09T05:49:54.471Z B5: n3-b11 {"sessions":3,"addedP95":748,"toolP95":119,"taskMedian":19681,"failures":0} cpu 12% counterpart cpu 1% mem 4.6%
+2026-12-09T05:49:54.472Z [B5] 2026-12-09T05:49:54.471Z B5: step 3 passes
+2026-12-09T05:50:03.363Z [B5] 2026-12-09T05:50:03.363Z B5: n3-b12 {"sessions":3,"addedP95":591,"toolP95":85,"taskMedian":7950,"failures":0} cpu 21% counterpart cpu 1% mem 4.5%
+2026-12-09T05:50:09.182Z [B8] 2026-12-09T05:50:09.182Z B8: n3-b13 {"sessions":3,"addedP95":585,"toolP95":347,"taskMedian":8793,"failures":0} cpu 2% counterpart cpu 4% mem 15.5%
+2026-12-09T05:50:12.962Z [B5] 2026-12-09T05:50:12.962Z B5: n3-b13 {"sessions":3,"addedP95":614,"toolP95":91,"taskMedian":7201,"failures":0} cpu 20% counterpart cpu 1% mem 4.6%
+2026-12-09T05:50:12.962Z [B5] 2026-12-09T05:50:12.962Z B5: step 3 passes
+2026-12-09T05:50:27.145Z [B8] 2026-12-09T05:50:27.145Z B8: n3-b14 {"sessions":3,"addedP95":601,"toolP95":402,"taskMedian":14641,"failures":0} cpu 2% counterpart cpu 5% mem 15.6%
+2026-12-09T05:50:27.146Z [B8] 2026-12-09T05:50:27.145Z B8: step 3 passes
+2026-12-09T05:50:29.056Z [B5] 2026-12-09T05:50:29.056Z B5: n3-b14 {"sessions":3,"addedP95":669,"toolP95":85,"taskMedian":10181,"failures":0} cpu 18% counterpart cpu 1% mem 4.7%
+2026-12-09T05:50:37.589Z [B8] 2026-12-09T05:50:37.588Z B8: n3-b15 {"sessions":3,"addedP95":589,"toolP95":577,"taskMedian":9967,"failures":0} cpu 2% counterpart cpu 5% mem 15.8%
+2026-12-09T05:50:39.418Z [B5] 2026-12-09T05:50:39.418Z B5: n3-b15 {"sessions":3,"addedP95":792,"toolP95":90,"taskMedian":8345,"failures":0} cpu 19% counterpart cpu 1% mem 4.7%
+2026-12-09T05:50:51.505Z [B5] 2026-12-09T05:50:51.505Z B5: n3-b16 {"sessions":3,"addedP95":1450,"toolP95":111,"taskMedian":11350,"failures":0} cpu 25% counterpart cpu 1% mem 4.6%
+2026-12-09T05:50:51.505Z [B5] 2026-12-09T05:50:51.505Z B5: step 3 fails on added time at first token
+2026-12-09T05:50:51.506Z [B5] 2026-12-09T05:50:51.505Z B5: capacity 3, fails at 3 on added time at first token
+2026-12-09T05:50:51.777Z [B5] exit 0
+2026-12-09T05:50:54.514Z [B8] 2026-12-09T05:50:54.513Z B8: n3-b16 {"sessions":3,"addedP95":648,"toolP95":478,"taskMedian":15686,"failures":0} cpu 2% counterpart cpu 5% mem 15.8%
+2026-12-09T05:51:10.679Z [B8] 2026-12-09T05:51:10.679Z B8: n3-b17 {"sessions":3,"addedP95":636,"toolP95":596,"taskMedian":8103,"failures":0} cpu 1% counterpart cpu 5% mem 15.9%
+2026-12-09T05:51:10.680Z [B8] 2026-12-09T05:51:10.679Z B8: step 3 passes
+2026-12-09T05:51:26.710Z [B8] 2026-12-09T05:51:26.710Z B8: n3-b18 {"sessions":3,"addedP95":671,"toolP95":460,"taskMedian":12696,"failures":0} cpu 2% counterpart cpu 5% mem 15.8%
+2026-12-09T05:51:42.005Z [B8] 2026-12-09T05:51:42.005Z B8: n3-b19 {"sessions":3,"addedP95":698,"toolP95":473,"taskMedian":8883,"failures":0} cpu 2% counterpart cpu 5% mem 15.9%
+2026-12-09T05:51:58.068Z [B8] 2026-12-09T05:51:58.068Z B8: n3-b20 {"sessions":3,"addedP95":665,"toolP95":303,"taskMedian":15468,"failures":0} cpu 2% counterpart cpu 5% mem 15.9%
+2026-12-09T05:51:58.068Z [B8] 2026-12-09T05:51:58.068Z B8: step 3 passes
+2026-12-09T05:52:15.633Z [B8] 2026-12-09T05:52:15.633Z B8: n3-b21 {"sessions":3,"addedP95":630,"toolP95":403,"taskMedian":16245,"failures":0} cpu 2% counterpart cpu 5% mem 16%
+2026-12-09T05:52:32.695Z [B8] 2026-12-09T05:52:32.695Z B8: n3-b22 {"sessions":3,"addedP95":718,"toolP95":415,"taskMedian":15210,"failures":0} cpu 2% counterpart cpu 5% mem 16.6%
+2026-12-09T05:52:32.696Z [B8] 2026-12-09T05:52:32.695Z B8: step 3 passes
+2026-12-09T05:52:49.292Z [B8] 2026-12-09T05:52:49.292Z B8: n3-b23 {"sessions":3,"addedP95":733,"toolP95":314,"taskMedian":9810,"failures":0} cpu 1% counterpart cpu 5% mem 16.5%
+2026-12-09T05:53:04.011Z [B8] 2026-12-09T05:53:04.011Z B8: n3-b24 {"sessions":3,"addedP95":635,"toolP95":430,"taskMedian":10418,"failures":0} cpu 2% counterpart cpu 5% mem 16.9%
+2026-12-09T05:53:04.011Z [B8] 2026-12-09T05:53:04.011Z B8: step 3 passes
+2026-12-09T05:53:21.125Z [B8] 2026-12-09T05:53:21.124Z B8: n3-b25 {"sessions":3,"addedP95":637,"toolP95":300,"taskMedian":12468,"failures":0} cpu 2% counterpart cpu 5% mem 16.7%
+2026-12-09T05:53:30.449Z [B8] 2026-12-09T05:53:30.449Z B8: n3-b26 {"sessions":3,"addedP95":650,"toolP95":438,"taskMedian":8435,"failures":0} cpu 2% counterpart cpu 6% mem 16.8%
+2026-12-09T05:53:40.736Z [B8] 2026-12-09T05:53:40.736Z B8: n3-b27 {"sessions":3,"addedP95":641,"toolP95":429,"taskMedian":8871,"failures":0} cpu 2% counterpart cpu 5% mem 17.5%
+2026-12-09T05:53:40.736Z [B8] 2026-12-09T05:53:40.736Z B8: step 3 passes
+2026-12-09T05:53:58.397Z [B8] 2026-12-09T05:53:58.397Z B8: n3-b28 {"sessions":3,"addedP95":609,"toolP95":417,"taskMedian":15145,"failures":0} cpu 2% counterpart cpu 5% mem 17.7%
+2026-12-09T05:54:21.152Z [B8] 2026-12-09T05:54:21.152Z B8: n3-b29 {"sessions":3,"addedP95":675,"toolP95":414,"taskMedian":22278,"failures":0} cpu 2% counterpart cpu 4% mem 17.3%
+2026-12-09T05:54:40.123Z [B8] 2026-12-09T05:54:40.123Z B8: n3-b30 {"sessions":3,"addedP95":680,"toolP95":504,"taskMedian":15357,"failures":0} cpu 2% counterpart cpu 5% mem 17.3%
+2026-12-09T05:54:40.124Z [B8] 2026-12-09T05:54:40.123Z B8: step 3 passes
+2026-12-09T05:54:59.798Z [B8] 2026-12-09T05:54:59.798Z B8: n3-b31 {"sessions":3,"addedP95":707,"toolP95":424,"taskMedian":17667,"failures":0} cpu 2% counterpart cpu 5% mem 17.8%
+2026-12-09T05:55:21.846Z [B8] 2026-12-09T05:55:21.845Z B8: n3-b32 {"sessions":3,"addedP95":614,"toolP95":436,"taskMedian":8519,"failures":0} cpu 1% counterpart cpu 4% mem 18.1%
+2026-12-09T05:55:36.129Z [B8] 2026-12-09T05:55:36.129Z B8: n3-b33 {"sessions":3,"addedP95":633,"toolP95":483,"taskMedian":8927,"failures":0} cpu 2% counterpart cpu 6% mem 18.1%
+2026-12-09T05:55:36.129Z [B8] 2026-12-09T05:55:36.129Z B8: step 3 passes
+2026-12-09T05:55:52.880Z [B8] 2026-12-09T05:55:52.879Z B8: n3-b34 {"sessions":3,"addedP95":604,"toolP95":406,"taskMedian":11576,"failures":0} cpu 1% counterpart cpu 5% mem 18.4%
+2026-12-09T05:56:07.515Z [B8] 2026-12-09T05:56:07.515Z B8: n3-b35 {"sessions":3,"addedP95":701,"toolP95":481,"taskMedian":13211,"failures":0} cpu 2% counterpart cpu 7% mem 18.4%
+2026-12-09T05:56:07.515Z [B8] 2026-12-09T05:56:07.515Z B8: step 3 passes
+2026-12-09T05:56:26.840Z [B8] 2026-12-09T05:56:26.840Z B8: n3-b36 {"sessions":3,"addedP95":751,"toolP95":827,"taskMedian":10312,"failures":0} cpu 1% counterpart cpu 9% mem 23.8%
+2026-12-09T05:56:42.477Z [B8] 2026-12-09T05:56:42.477Z B8: n3-b37 {"sessions":3,"addedP95":602,"toolP95":315,"taskMedian":8425,"failures":0} cpu 2% counterpart cpu 5% mem 21%
+2026-12-09T05:57:02.162Z [B8] 2026-12-09T05:57:02.162Z B8: n3-b38 {"sessions":3,"addedP95":664,"toolP95":316,"taskMedian":17504,"failures":0} cpu 2% counterpart cpu 5% mem 19.5%
+2026-12-09T05:57:02.162Z [B8] 2026-12-09T05:57:02.162Z B8: step 3 fails on added time at first token
+2026-12-09T05:57:02.162Z [B8] 2026-12-09T05:57:02.162Z B8: capacity 3, fails at 3 on added time at first token
+2026-12-09T05:57:02.795Z [B8] exit 0
+2026-12-09T05:57:02.795Z wave done

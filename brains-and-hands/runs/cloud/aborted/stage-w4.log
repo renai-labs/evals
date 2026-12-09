@@ -1,0 +1,6 @@
+13 steps
+[1/13] --cell mac+own --workload w4: mac+own: rtt {"clientMs":0,"modelMs":285} where {"host":"Parths-MacBook-Pro-2.local","pid":47247,"uptimeS":3} | 1 of 1 runs ok in 8 s
+[2/13] --cell mac+ec2 --workload w4: mac+ec2: rtt {"clientMs":0,"handMs":219,"modelMs":227} where {"host":"Parths-MacBook-Pro-2.local","pid":47328,"uptimeS":15} | 2 of 2 runs ok in 68 s
+[3/13] --cell mac+e2b --workload w4: mac+e2b: rtt {"clientMs":0,"handMs":294,"modelMs":228} where {"host":"Parths-MacBook-Pro-2.local","pid":47617,"uptimeS":20} | 2 of 2 runs ok in 80 s
+[4/13] --cell ec2+own --workload w4: ec2+own: rtt {"clientMs":232,"modelMs":0} where {"host":"802ea17205be","pid":1,"uptimeS":6} | 0 of 1 runs ok in 24 s
+  errors: run 0 shared: LocationNotFoundError: Location not found: /work-b

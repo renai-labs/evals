@@ -3,7 +3,20 @@
   "private": true,
   "type": "module",
   "devDependencies": {
+    "@cloudflare/workers-types": "5.20261203.1",
     "@types/bun": "latest",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "4.171.0"
+  },
+  "dependencies": {
+    "@opencode/client": "2.4.4",
+    "@opencode/core": "2.4.4",
+    "@opencode/plugin": "2.4.4",
+    "@opencode/schema": "2.4.4",
+    "@opencode/sdk": "2.4.4",
+    "@opencode/server": "2.4.4",
+    "@opencode/util": "2.4.4",
+    "e2b": "2.19.4",
+    "effect": "4.1.0"
   }
 }

@@ -1,0 +1,15 @@
+{"at":"2026-12-07T13:42:36.931Z","place":"mac","run":0,"ms":11669,"primes":2661384,"cpu":"Apple M2 Pro"}
+{"at":"2026-12-07T13:42:48.653Z","place":"mac","run":1,"ms":11708,"primes":2661384,"cpu":"Apple M2 Pro"}
+{"at":"2026-12-07T13:43:00.678Z","place":"mac","run":2,"ms":12013,"primes":2661384,"cpu":"Apple M2 Pro"}
+{"at":"2026-12-07T13:44:03.607Z","place":"ec2","ok":false,"error":"SyntaxError: JSON Parse error: Unexpected identifier \"undefined\""}
+{"at":"2026-12-07T13:44:35.649Z","place":"e2b","run":0,"ms":27496,"primes":2661384,"cpu":"Intel(R) Xeon(R) Processor @ 2.60GHz"}
+{"at":"2026-12-07T13:45:02.917Z","place":"e2b","run":1,"ms":26943,"primes":2661384,"cpu":"Intel(R) Xeon(R) Processor @ 2.60GHz"}
+{"at":"2026-12-07T13:45:30.216Z","place":"e2b","run":2,"ms":26924,"primes":2661384,"cpu":"Intel(R) Xeon(R) Processor @ 2.60GHz"}
+{"at":"2026-12-07T13:47:31.801Z","place":"fargate","run":0,"task":"0fa4cc8732b541ccbceba659796e7c9f","ms":62462,"primes":2661384,"cpu":"Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz"}
+{"at":"2026-12-07T13:47:33.134Z","place":"fargate","run":1,"task":"5dc2727789ac4fbbb54aa907e8ebdf8b","ms":63405,"primes":2661384,"cpu":"Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz"}
+{"at":"2026-12-07T13:47:34.341Z","place":"fargate","run":2,"task":"bbe5de3459ab46e8b9ca625015842e2d","ms":62378,"primes":2661384,"cpu":"Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz"}
+{"at":"2026-12-07T13:47:35.770Z","place":"fargate","run":3,"task":"c66c94f5f30f4e95a0c26dde9d01784f","ms":62790,"primes":2661384,"cpu":"Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz"}
+{"at":"2026-12-07T13:47:37.348Z","place":"fargate","run":4,"task":"fc0bd24b53054dcb9876805096a52e8e","ms":23960,"primes":2661384,"cpu":"AMD EPYC 9R14"}
+{"at":"2026-12-07T13:48:18.777Z","place":"do","run":0,"status":200,"wallMs":37430,"rttMs":291,"ms":37139,"primes":2661384,"isolate":"488f9aeb"}
+{"at":"2026-12-07T13:48:56.866Z","place":"do","run":1,"status":200,"wallMs":35527,"rttMs":301,"ms":35226,"primes":2661384,"isolate":"b412aa74"}
+{"at":"2026-12-07T13:49:36.544Z","place":"do","run":2,"status":200,"wallMs":37077,"rttMs":263,"ms":36814,"primes":2661384,"isolate":"3fdfc92f"}

@@ -1,0 +1,6 @@
+5 steps
+[1/5] --cell mac+e2b --workload w2: mac+e2b: rtt {"clientMs":0,"handMs":296,"modelMs":268} where {"host":"Parths-MacBook-Pro-2.local","pid":45193,"uptimeS":9} | 100 of 100 runs ok in 4449 s
+[2/5] --cell e2b+own --workload w2: e2b+own: rtt {"clientMs":285,"modelMs":72} where {"sandbox":"i86ga3drr58app7vepue2","host":"e2b.local","pid":1556,"uptimeS":9} | 100 of 100 runs ok in 568 s
+[3/5] --cell e2b+mac --workload w2: e2b+mac w2 taken over by another runner; skipping | e2b+mac w2 taken over by another runner; skipping in 0 s
+[4/5] --cell e2b+e2b --workload w2: e2b+e2b w2 taken over by another runner; skipping | e2b+e2b w2 taken over by another runner; skipping in 0 s
+[5/5] --cell do+e2b --workload w2: do+e2b w2 taken over by another runner; skipping | do+e2b w2 taken over by another runner; skipping in 0 s

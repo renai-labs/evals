@@ -1,0 +1,7 @@
+2026-12-09T06:05:23.365Z wave 2026-12-09T06-04-48-632Z-B7_B8_B3_B1_B4_B2_B5_B6_A_C: B7, B8, B3, B1, B4, B2, B5, B6, A, C; cap 18 vCPU us-east-1, 6 ap-south-1
+2026-12-09T06:05:23.365Z start B7 (us-east-1 7/18 vCPU, ap-south-1 0/6)
+2026-12-09T06:05:43.367Z start B8 (us-east-1 11/18 vCPU, ap-south-1 0/6)
+2026-12-09T06:06:03.368Z start B3 (us-east-1 14/18 vCPU, ap-south-1 0/6)
+2026-12-09T06:06:22.382Z [B7] 2026-12-09T06:06:22.382Z B7: machines ready: b7-hand (fargate us-east-1 1 vCPU 2048 MiB), b7-brains (fargate us-east-1 4 vCPU 16384 MiB)
+2026-12-09T06:06:22.392Z [B7] 2026-12-09T06:06:22.392Z B7: brain → hand 0 ms (status 204)
+2026-12-09T06:06:23.369Z start B1 (us-east-1 15/18 vCPU, ap-south-1 0/6)

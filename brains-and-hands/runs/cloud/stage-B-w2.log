@@ -1,0 +1,5 @@
+3 steps
+[1/3] --cell mac+ec2 --workload w2: mac+ec2: rtt {"clientMs":0,"handMs":286,"modelMs":289} where {"host":"Parths-MacBook-Pro-2.local","pid":91703,"uptimeS":15} | 100 of 100 runs ok in 3948 s
+[2/3] --cell e2b+ec2 --workload w2: e2b+ec2: rtt {"clientMs":309,"handMs":73,"modelMs":72} where {"sandbox":"i3wyrqcs5dkpg2w957l2x","host":"e2b.local","pid":1556,"uptimeS":22} | 100 of 100 runs ok in 1678 s
+[3/3] --cell do+ec2 --workload w2: do+ec2: rtt {"clientMs":279,"handMs":17,"modelMs":19} where {"colo":"ATL","isolate":"2734c7e5","objectStartedAt":1796664157600,"built":true} | 97 of 100 runs ok in 1360 s
+  errors: run 7: Error: the turn's last event did not arrive within 10 s of session.wait / run 76: Error: the turn's last event did not arrive within 10 s of session.wait / run 78: Error: the turn's last event did not arrive within 10 s of session.wait

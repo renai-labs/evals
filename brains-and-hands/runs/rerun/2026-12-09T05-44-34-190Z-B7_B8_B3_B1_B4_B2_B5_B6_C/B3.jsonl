@@ -1,0 +1,2 @@
+{"run":"B3","at":"2026-12-09T05:46:21.629Z","kind":"machines","machines":[{"name":"b3-brain","where":"fargate us-east-1 1 vCPU 2048 MiB","role":"brain","cpuModel":"arm 0xd4f","procs":1},{"name":"b3-hands","where":"fargate us-east-1 2 vCPU 4096 MiB","role":"hand","cpuModel":"arm 0xd4f","procs":16}]}
+{"run":"B3","at":"2026-12-09T05:46:21.639Z","kind":"rtt","brainToHandMs":1,"status":204}

@@ -1,0 +1,17 @@
+{"run":0,"step":50,"outcome":"ok","ms":7429,"where":{"colo":"IAD","isolate":"1f336bd0","objectStartedAt":1796660850840,"built":true}}
+{"run":0,"step":100,"outcome":"ok","ms":21759,"where":{"colo":"ORD","isolate":"487c1823","objectStartedAt":1796660860725,"built":true}}
+{"run":0,"step":250,"outcome":"ok","ms":37843,"where":{"colo":"EWR","isolate":"82254b2e","objectStartedAt":1796660885025,"built":true}}
+{"run":0,"step":500,"outcome":"continues after a nudge","error":"ClientError: UnexpectedStatus: 500","ms":276901,"where":{"colo":"ORD","isolate":"1bf9326f","objectStartedAt":1796661201673,"built":true}}
+{"run":0,"step":1000,"outcome":"continues after a nudge","error":"ClientError: UnexpectedStatus: 500","ms":238243,"where":{"colo":"IAD","isolate":"91bb78e4","objectStartedAt":1796661440230,"built":true}}
+{"run":0,"step":2000,"outcome":"continues after a nudge","error":"ClientError: UnexpectedStatus: 500","ms":307688,"where":{"colo":"ORD","isolate":"12f0817a","objectStartedAt":1796661751358,"built":true}}
+{"run":0,"step":4000,"outcome":"continues after a nudge","error":"ClientError: UnexpectedStatus: 500","ms":281352,"where":{"colo":"ORD","isolate":"25c2fc35","objectStartedAt":1796662035514,"built":true}}
+{"run":1,"step":50,"outcome":"ok","ms":12779,"where":{"colo":"ORD","isolate":"3d304895","objectStartedAt":1796662038584,"built":true}}
+{"run":1,"step":100,"outcome":"ok","ms":12065,"where":{"colo":"IAD","isolate":"96736b65","objectStartedAt":1796662054004,"built":true}}
+{"run":1,"step":250,"outcome":"ok","ms":38483,"where":{"colo":"ATL","isolate":"43689090","objectStartedAt":1796662068523,"built":true}}
+{"run":1,"step":500,"outcome":"does not continue","error":"ClientError: UnexpectedStatus: 500","ms":301331,"where":{"colo":"MIA","isolate":"665a3ad6","objectStartedAt":1796662412284,"built":false}}
+{"run":2,"step":50,"outcome":"ok","ms":16524,"where":{"colo":"ORD","isolate":"193c6cac","objectStartedAt":1796662414348,"built":true}}
+{"run":2,"step":100,"outcome":"ok","ms":15633,"where":{"colo":"IAD","isolate":"271fbf78","objectStartedAt":1796662433674,"built":true}}
+{"run":2,"step":250,"outcome":"ok","ms":40771,"where":{"colo":"EWR","isolate":"6527ef4d","objectStartedAt":1796662451978,"built":true}}
+{"run":2,"step":500,"outcome":"continues after a nudge","error":"ClientError: UnexpectedStatus: 500","ms":304310,"where":{"colo":"ATL","isolate":"564dc3ca","objectStartedAt":1796662798520,"built":true}}
+{"run":2,"step":1000,"outcome":"does not continue","error":"ClientError: UnexpectedStatus: 500","ms":307148,"where":{"colo":"ORD","isolate":"1f91e1fc","objectStartedAt":1796663112307,"built":false}}
+L4 prod already done; skipping

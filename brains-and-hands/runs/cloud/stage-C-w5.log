@@ -1,0 +1,3 @@
+2 steps
+[1/2] --cell mac+own --workload w5: mac+own: rtt {"clientMs":0,"modelMs":247} where {"host":"Parths-MacBook-Pro-2.local","pid":57159,"uptimeS":3} | 20 of 20 runs ok in 469 s
+[2/2] --cell do+mac --workload w5: do+mac: rtt {"clientMs":256,"handMs":243,"modelMs":34} where {"colo":"ORD","isolate":"fcf1b363","objectStartedAt":1796654666304,"built":true} | 20 of 20 runs ok in 1842 s

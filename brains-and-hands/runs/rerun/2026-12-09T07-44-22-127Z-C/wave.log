@@ -1,0 +1,19 @@
+2026-12-09T07:44:54.685Z wave 2026-12-09T07-44-22-127Z-C: C; cap 5 vCPU us-east-1, 6 ap-south-1
+2026-12-09T07:44:54.685Z start C (us-east-1 4/5 vCPU, ap-south-1 0/6)
+2026-12-09T07:45:36.211Z [C] C: ec2-running done
+2026-12-09T07:54:37.140Z [C] C: e2b done
+2026-12-09T07:55:31.254Z [C] 71 |   if (!response.ok) throw new Error(`GET ${url.replace(/\?.*/, "")} answered ${response.status}`)
+2026-12-09T07:55:31.255Z [C] 72 |   return (await response.json()) as T
+2026-12-09T07:55:31.255Z [C] 73 | }
+2026-12-09T07:55:31.255Z [C] 74 | 
+2026-12-09T07:55:31.256Z [C] 75 | const post = async (url: string, auth: string, body: object) => {
+2026-12-09T07:55:31.256Z [C] 76 |   const response = await fetch(url, { method: "POST", headers: { authorization: auth, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) })
+2026-12-09T07:55:31.256Z [C]                               ^
+2026-12-09T07:55:31.256Z [C] TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?
+2026-12-09T07:55:31.256Z [C]   path: "https://100.27.40.129:4100/bh/prepare",
+2026-12-09T07:55:31.256Z [C]  errno: 0,
+2026-12-09T07:55:31.256Z [C]   code: "ECONNREFUSED"
+2026-12-09T07:55:31.256Z [C]       at async <anonymous> (/opt/bh/brains-and-hands/rerun/batch.ts:76:26)
+2026-12-09T07:55:31.256Z [C] Bun v1.4.5 (Linux arm64)
+2026-12-09T07:55:31.258Z [C] exit 1
+2026-12-09T07:55:31.258Z wave done

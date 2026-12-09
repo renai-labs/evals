@@ -1,0 +1,6 @@
+1 pairs, 2 runs each
+[1/1] do+mac F6 native run 0: continues by itself, recovery 9.3 s, repeated 0, lost 0
+[1/1] do+mac F6 native run 1: continues by itself, recovery 9.8 s, repeated 0, lost 0
+1 pairs, 2 runs each
+[1/1] do+mac F6 fix run 0: continues by itself, recovery 10.1 s, repeated 0, lost 0
+[1/1] do+mac F6 fix run 1: continues by itself, recovery 10.8 s, repeated 0, lost 0

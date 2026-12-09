@@ -1,0 +1,42 @@
+{"run":0,"step":100,"outcome":"ok","ms":21630,"where":{"colo":"EWR","isolate":"7a8cb57d","objectStartedAt":1796656823795,"built":true}}
+{"run":0,"step":200,"outcome":"ok","ms":29134,"where":{"colo":"EWR","isolate":"7a8cb57d","objectStartedAt":1796656823795,"built":true}}
+{"run":0,"step":300,"outcome":"ok","ms":40468,"where":{"colo":"EWR","isolate":"7a8cb57d","objectStartedAt":1796656823795,"built":true}}
+{"run":0,"step":400,"outcome":"ok","ms":51923,"where":{"colo":"EWR","isolate":"7a8cb57d","objectStartedAt":1796656823795,"built":true}}
+{"run":0,"step":500,"outcome":"ok","ms":70113,"where":{"colo":"EWR","isolate":"7a8cb57d","objectStartedAt":1796656823795,"built":true}}
+{"run":0,"step":600,"outcome":"ok","ms":75541,"where":{"colo":"EWR","isolate":"7a8cb57d","objectStartedAt":1796656823795,"built":true}}
+{"run":0,"step":700,"outcome":"ok","ms":92052,"where":{"colo":"EWR","isolate":"7a8cb57d","objectStartedAt":1796656823795,"built":true}}
+{"run":0,"step":800,"outcome":"ok","ms":105676,"where":{"colo":"EWR","isolate":"7a8cb57d","objectStartedAt":1796656823795,"built":true}}
+{"run":0,"step":900,"outcome":"ok","ms":132597,"where":{"colo":"EWR","isolate":"7a8cb57d","objectStartedAt":1796656823795,"built":true}}
+{"run":0,"step":1000,"outcome":"continues by itself","error":"ClientError: UnexpectedStatus: 500","ms":164365,"where":{"colo":"EWR","isolate":"f9fe2b99","objectStartedAt":1796657602867,"built":true}}
+{"run":0,"step":1100,"outcome":"continues after a nudge","error":"ClientError: UnexpectedStatus: 500","ms":128522,"where":{"colo":"EWR","isolate":"7626ac1a","objectStartedAt":1796657731884,"built":true}}
+{"run":0,"step":1200,"outcome":"continues after a nudge","error":"ClientError: UnexpectedStatus: 500","ms":130757,"where":{"colo":"EWR","isolate":"9d0b3844","objectStartedAt":1796657862452,"built":true}}
+{"run":0,"step":1300,"outcome":"continues after a nudge","error":"ClientError: UnexpectedStatus: 500","ms":131172,"where":{"colo":"EWR","isolate":"76e32937","objectStartedAt":1796657984234,"built":true}}
+{"run":0,"step":1400,"outcome":"continues after a nudge","error":"ClientError: UnexpectedStatus: 500","ms":128622,"where":{"colo":"EWR","isolate":"9ebd1b77","objectStartedAt":1796658096981,"built":true}}
+{"run":0,"step":1500,"outcome":"continues after a nudge","error":"ClientError: UnexpectedStatus: 500","ms":127409,"where":{"colo":"EWR","isolate":"5edb3b0a","objectStartedAt":1796658199581,"built":true}}
+{"run":0,"step":1600,"outcome":"continues after a nudge","error":"ClientError: UnexpectedStatus: 500","ms":126267,"where":{"colo":"EWR","isolate":"6c9fcbb8","objectStartedAt":1796658325489,"built":true}}
+{"run":0,"step":1700,"outcome":"continues after a nudge","error":"ClientError: UnexpectedStatus: 500","ms":127984,"where":{"colo":"EWR","isolate":"bfc04bea","objectStartedAt":1796658449658,"built":true}}
+{"run":0,"step":1800,"outcome":"does not continue","error":"ClientError: UnexpectedStatus: 500","ms":126870,"where":{"colo":"EWR","isolate":"f26852bd","objectStartedAt":1796658641179,"built":false}}
+{"run":1,"step":100,"outcome":"ok","ms":21933,"where":{"colo":"EWR","isolate":"ae23a899","objectStartedAt":1796658642670,"built":true}}
+{"run":1,"step":200,"outcome":"ok","ms":30950,"where":{"colo":"EWR","isolate":"ae23a899","objectStartedAt":1796658642670,"built":true}}
+{"run":1,"step":300,"outcome":"ok","ms":44025,"where":{"colo":"EWR","isolate":"ae23a899","objectStartedAt":1796658642670,"built":true}}
+{"run":1,"step":400,"outcome":"ok","ms":56645,"where":{"colo":"EWR","isolate":"ae23a899","objectStartedAt":1796658642670,"built":true}}
+{"run":1,"step":500,"outcome":"ok","ms":75317,"where":{"colo":"EWR","isolate":"ae23a899","objectStartedAt":1796658642670,"built":true}}
+{"run":1,"step":600,"outcome":"ok","ms":83555,"where":{"colo":"EWR","isolate":"ae23a899","objectStartedAt":1796658642670,"built":true}}
+{"run":1,"step":700,"outcome":"ok","ms":99592,"where":{"colo":"EWR","isolate":"ae23a899","objectStartedAt":1796658642670,"built":true}}
+{"run":1,"step":800,"outcome":"ok","ms":114928,"where":{"colo":"EWR","isolate":"ae23a899","objectStartedAt":1796658642670,"built":true}}
+{"run":1,"step":900,"outcome":"ok","ms":139315,"where":{"colo":"EWR","isolate":"ae23a899","objectStartedAt":1796658642670,"built":true}}
+{"run":1,"step":1000,"outcome":"continues after a nudge","error":"ClientError: UnexpectedStatus: 500","ms":259072,"where":{"colo":"EWR","isolate":"a5fdbbdc","objectStartedAt":1796659566074,"built":true}}
+{"run":1,"step":1100,"outcome":"continues after a nudge","error":"ClientError: UnexpectedStatus: 500","ms":137594,"where":{"colo":"EWR","isolate":"0f6aceb3","objectStartedAt":1796659702694,"built":true}}
+{"run":1,"step":1200,"outcome":"continues after a nudge","error":"ClientError: UnexpectedStatus: 500","ms":139759,"where":{"colo":"EWR","isolate":"6796ad7e","objectStartedAt":1796659843212,"built":true}}
+{"run":1,"step":1300,"outcome":"does not continue","error":"ClientError: UnexpectedStatus: 500","ms":128330,"where":{"colo":"EWR","isolate":"7c94c557","objectStartedAt":1796659979057,"built":false}}
+{"run":2,"step":100,"outcome":"ok","ms":22692,"where":{"colo":"EWR","isolate":"87494023","objectStartedAt":1796659981071,"built":true}}
+{"run":2,"step":200,"outcome":"ok","ms":31684,"where":{"colo":"EWR","isolate":"87494023","objectStartedAt":1796659981071,"built":true}}
+{"run":2,"step":300,"outcome":"ok","ms":47505,"where":{"colo":"EWR","isolate":"87494023","objectStartedAt":1796659981071,"built":true}}
+{"run":2,"step":400,"outcome":"ok","ms":60156,"where":{"colo":"EWR","isolate":"87494023","objectStartedAt":1796659981071,"built":true}}
+{"run":2,"step":500,"outcome":"ok","ms":79153,"where":{"colo":"EWR","isolate":"87494023","objectStartedAt":1796659981071,"built":true}}
+{"run":2,"step":600,"outcome":"ok","ms":85305,"where":{"colo":"EWR","isolate":"87494023","objectStartedAt":1796659981071,"built":true}}
+{"run":2,"step":700,"outcome":"ok","ms":99114,"where":{"colo":"EWR","isolate":"87494023","objectStartedAt":1796659981071,"built":true}}
+{"run":2,"step":800,"outcome":"ok","ms":121261,"where":{"colo":"EWR","isolate":"87494023","objectStartedAt":1796659981071,"built":true}}
+{"run":2,"step":900,"outcome":"ok","ms":135899,"where":{"colo":"EWR","isolate":"87494023","objectStartedAt":1796659981071,"built":true}}
+{"run":2,"step":1000,"outcome":"does not continue","error":"ClientError: UnexpectedStatus: 500","ms":167416,"where":{"colo":"EWR","isolate":"6e0e7d28","objectStartedAt":1796660837222,"built":false}}
+L3 prod already done; skipping

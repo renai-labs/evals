@@ -1,0 +1,7 @@
+4 steps
+[1/4] --cell mac+own --workload w1 --model haiku: mac+own: rtt {"clientMs":0,"modelMs":271} where {"host":"Parths-MacBook-Pro-2.local","pid":85920,"uptimeS":3} | 100 of 100 runs ok in 115 s
+[2/4] --cell mac+own --workload w1 --model haiku --mcp on: mac+own: rtt {"clientMs":0,"modelMs":282} where {"host":"Parths-MacBook-Pro-2.local","pid":86633,"uptimeS":3} | 100 of 100 runs ok in 112 s
+[3/4] --cell do+mac --workload w1 --model haiku: do+mac: rtt {"clientMs":268,"handMs":228,"modelMs":36} where {"colo":"EWR","isolate":"d5c2a81d","objectStartedAt":1796657893593,"built":true} | 100 of 100 runs ok in 777 s
+  errors: run 0: {"sessionID":"ses_daed69a3bffdKV4RhFioYeX1dH","assistantMessageID":"msg_2512967fd003N2gwhFJjK4DlXD","error":{"type":"provider.internal","message":"Provider request failed with HTTP 502: error code: 502","status":502,"response":{"body":"error code: 502\n"}}}
+[4/4] --cell do+mac --workload w1 --model haiku --mcp on: do+mac: rtt {"clientMs":259,"handMs":225,"modelMs":24} where {"colo":"EWR","isolate":"dce80948","objectStartedAt":1796658669305,"built":true} | 99 of 100 runs ok in 1030 s
+  errors: run 20: {"sessionID":"ses_daec907c0ffdVCrgeKPcwI0T20","assistantMessageID":"msg_2513702890037ZflzYzNKJ4c38","error":{"type":"provider.internal","message":"Provider request failed with HTTP 503 (POST https://<gateway>/v1/messages)","status":503,"response":{"body":"<html>\r\n<head><title>503 Service Temporarily Unavailable</title></head>\r\n<body>\r\n<center><h1>503 Service Temporarily Unavailable</h1></center>\r\n</body>\r\n</html>\r\n"}}}

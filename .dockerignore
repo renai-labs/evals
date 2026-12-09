@@ -1,0 +1,8 @@
+node_modules
+**/node_modules
+.git
+brains-and-hands/runs
+brains-and-hands/.cache
+brains-and-hands/infra
+t3-code-review
+assets

@@ -1,0 +1,7 @@
+6 steps
+[1/6] --cell ec2+own --workload w1 --model haiku: ec2+own: rtt {"clientMs":238,"modelMs":22} where {"host":"808504d98471","pid":1,"uptimeS":6} | 100 of 100 runs ok in 383 s
+[2/6] --cell ec2+own --workload w1 --model haiku --mcp on: ec2+own: rtt {"clientMs":236,"modelMs":16} where {"host":"a4192742f7f1","pid":1,"uptimeS":5} | 100 of 100 runs ok in 387 s
+[3/6] --cell ec2+mac --workload w1 --model haiku: failed (exit 1):       at <anonymous> (/Users/parthkashikar/Documents/evals/brains-and-hands/hands.ts:80:17) /  / Bun v1.4.5 (macOS arm64) in 20 s
+[4/6] --cell ec2+mac --workload w1 --model haiku --mcp on: ec2+mac: rtt {"clientMs":233,"handMs":261,"modelMs":20} where {"host":"77c50a9a56f6","pid":1,"uptimeS":64} | 100 of 100 runs ok in 706 s
+[5/6] --cell ec2+e2b --workload w1 --model haiku: ec2+e2b: rtt {"clientMs":297,"handMs":74,"modelMs":25} where {"host":"757950d7db01","pid":1,"uptimeS":10} | 100 of 100 runs ok in 428 s
+[6/6] --cell ec2+e2b --workload w1 --model haiku --mcp on: ec2+e2b: rtt {"clientMs":225,"handMs":76,"modelMs":12} where {"host":"31d23ef522b7","pid":1,"uptimeS":10} | 100 of 100 runs ok in 478 s

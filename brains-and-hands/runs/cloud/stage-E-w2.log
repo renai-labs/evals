@@ -1,0 +1,4 @@
+2 steps
+[1/2] --cell e2b+mac --workload w2: e2b+mac: rtt {"clientMs":293,"handMs":255,"modelMs":72} where {"sandbox":"ix25omg2gzhj9baqiy2z0","host":"e2b.local","pid":1556,"uptimeS":77} | 100 of 100 runs ok in 3729 s
+[2/2] --cell do+e2b --workload w2: do+e2b: rtt {"clientMs":292,"handMs":82,"modelMs":5} where {"colo":"IAD","isolate":"c1809ed4","objectStartedAt":1796667356532,"built":true} | 98 of 100 runs ok in 2001 s
+  errors: run 49: Error: the turn's last event did not arrive within 10 s of session.wait / run 52: Error: the turn's last event did not arrive within 10 s of session.wait

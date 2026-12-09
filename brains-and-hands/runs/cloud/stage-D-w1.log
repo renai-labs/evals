@@ -1,0 +1,5 @@
+4 steps
+[1/4] --cell mac+e2b --workload w1 --model haiku: mac+e2b: rtt {"clientMs":0,"handMs":345,"modelMs":1461} where {"host":"Parths-MacBook-Pro-2.local","pid":70322,"uptimeS":16} | 100 of 100 runs ok in 148 s
+[2/4] --cell mac+e2b --workload w1 --model haiku --mcp on: mac+e2b: rtt {"clientMs":0,"handMs":323,"modelMs":273} where {"host":"Parths-MacBook-Pro-2.local","pid":72690,"uptimeS":9} | 100 of 100 runs ok in 348 s
+[3/4] --cell e2b+own --workload w1 --model haiku: e2b+own: rtt {"clientMs":276,"modelMs":91} where {"sandbox":"i2hg4revacwjo2noawq9q","host":"e2b.local","pid":1556,"uptimeS":9} | 100 of 100 runs ok in 221 s
+[4/4] --cell e2b+own --workload w1 --model haiku --mcp on: e2b+own: rtt {"clientMs":279,"modelMs":83} where {"sandbox":"i4e7y84yagco3be2l8136","host":"e2b.local","pid":1556,"uptimeS":9} | 100 of 100 runs ok in 222 s

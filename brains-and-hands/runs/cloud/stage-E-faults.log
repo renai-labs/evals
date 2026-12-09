@@ -1,0 +1,33 @@
+16 pairs, 2 runs each
+[1/16] e2b+mac F1 native run 0: continues, but work was lost or repeated, recovery 3.9 s, repeated 4, lost 0
+[1/16] e2b+mac F1 native run 1: continues, but work was lost or repeated, recovery 11.3 s, repeated 0, lost 7
+[2/16] e2b+mac F1 fix run 0: continues after a new message, recovery 8.0 s, repeated 0, lost 0
+[2/16] e2b+mac F1 fix run 1: continues, but work was lost or repeated, recovery 11.3 s, repeated 0, lost 1
+[3/16] e2b+mac F5-5s native run 0: continues by itself, recovery 7.5 s, repeated 0, lost 0
+[3/16] e2b+mac F5-5s native run 1: continues by itself, recovery 7.2 s, repeated 0, lost 0
+[4/16] e2b+mac F5-5s fix run 0: continues by itself, recovery 10.3 s, repeated 0, lost 0
+[4/16] e2b+mac F5-5s fix run 1: continues by itself, recovery 10.5 s, repeated 0, lost 0
+[5/16] e2b+mac F5-60s native run 0: continues after a new message, recovery 65.8 s, repeated 0, lost 0
+[5/16] e2b+mac F5-60s native run 1: continues after a new message, recovery 66.3 s, repeated 0, lost 0
+[6/16] e2b+mac F5-60s fix run 0: continues, but work was lost or repeated, recovery 64.3 s, repeated 0, lost 1
+[6/16] e2b+mac F5-60s fix run 1: continues by itself, recovery 72.3 s, repeated 0, lost 0
+[7/16] e2b+mac F6 native run 0: continues by itself, recovery 10.3 s, repeated 0, lost 0
+[7/16] e2b+mac F6 native run 1: continues by itself, recovery 10.8 s, repeated 0, lost 0
+[8/16] e2b+mac F6 fix run 0: continues by itself, recovery 10.8 s, repeated 0, lost 0
+[8/16] e2b+mac F6 fix run 1: continues by itself, recovery 10.3 s, repeated 0, lost 0
+[9/16] do+e2b F1 native run 0: continues, but work was lost or repeated, recovery 4.8 s, repeated 0, lost 7
+[9/16] do+e2b F1 native run 1: continues, but work was lost or repeated, recovery 6.4 s, repeated 0, lost 7
+[10/16] do+e2b F1 fix run 0: continues by itself, recovery 7.8 s, repeated 0, lost 0
+[10/16] do+e2b F1 fix run 1: continues after a new message, recovery 9.4 s, repeated 0, lost 0
+[11/16] do+e2b F5-5s native run 0: continues by itself, recovery 5.6 s, repeated 0, lost 0
+[11/16] do+e2b F5-5s native run 1: continues by itself, recovery 6.2 s, repeated 0, lost 0
+[12/16] do+e2b F5-5s fix run 0: continues, but work was lost or repeated, recovery 9.2 s, repeated 0, lost 1
+[12/16] do+e2b F5-5s fix run 1: continues by itself, recovery 9.4 s, repeated 0, lost 0
+[13/16] do+e2b F5-60s native run 0: continues after a new message, recovery 64.8 s, repeated 0, lost 0
+[13/16] do+e2b F5-60s native run 1: continues after a new message, recovery 64.8 s, repeated 0, lost 0
+[14/16] do+e2b F5-60s fix run 0: continues by itself, recovery 63.7 s, repeated 0, lost 0
+[14/16] do+e2b F5-60s fix run 1: continues by itself, recovery 62.8 s, repeated 0, lost 0
+[15/16] do+e2b F6 native run 0: continues by itself, recovery 11.3 s, repeated 0, lost 0
+[15/16] do+e2b F6 native run 1: continues by itself, recovery 9.1 s, repeated 0, lost 0
+[16/16] do+e2b F6 fix run 0: continues by itself, recovery 9.2 s, repeated 0, lost 0
+[16/16] do+e2b F6 fix run 1: continues by itself, recovery 9.0 s, repeated 0, lost 0

@@ -1,0 +1,3 @@
+{"at":"2026-12-07T13:54:39.707Z","place":"ec2","run":0,"ms":55443,"primes":2661384,"cpu":"Intel(R) Xeon(R) Platinum 8124M CPU @ 3.00GHz"}
+{"at":"2026-12-07T13:55:38.390Z","place":"ec2","run":1,"ms":55442,"primes":2661384,"cpu":"Intel(R) Xeon(R) Platinum 8124M CPU @ 3.00GHz"}
+{"at":"2026-12-07T13:56:36.928Z","place":"ec2","run":2,"ms":55432,"primes":2661384,"cpu":"Intel(R) Xeon(R) Platinum 8124M CPU @ 3.00GHz"}

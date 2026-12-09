@@ -1,0 +1,215 @@
+2026-12-09T06:08:31.305Z wave 2026-12-09T06-07-54-549Z-B7_B8_B3_B1_B4_B2_B5_B6_A_C: B7, B8, B3, B1, B4, B2, B5, B6, A, C; cap 18 vCPU us-east-1, 6 ap-south-1
+2026-12-09T06:08:31.306Z start B7 (us-east-1 7/18 vCPU, ap-south-1 0/6)
+2026-12-09T06:08:51.307Z start B8 (us-east-1 11/18 vCPU, ap-south-1 0/6)
+2026-12-09T06:09:11.308Z start B3 (us-east-1 14/18 vCPU, ap-south-1 0/6)
+2026-12-09T06:09:31.309Z start B1 (us-east-1 15/18 vCPU, ap-south-1 0/6)
+2026-12-09T06:09:32.638Z [B7] 2026-12-09T06:09:32.638Z B7: machines ready: b7-hand (fargate us-east-1 1 vCPU 2048 MiB), b7-brains (fargate us-east-1 4 vCPU 16384 MiB)
+2026-12-09T06:09:32.649Z [B7] 2026-12-09T06:09:32.648Z B7: brain → hand 1 ms (status 204)
+2026-12-09T06:09:48.353Z [B7] 2026-12-09T06:09:48.353Z B7: n1-b0 {"sessions":1,"addedP95":257,"toolP95":22,"taskMedian":6629,"failures":0} cpu 1% counterpart cpu 5% mem 14.1%
+2026-12-09T06:09:49.606Z [B8] 2026-12-09T06:09:49.606Z B8: machines ready: b8-hand (e2b it6qroj90yymkx3krr03m 1 vCPU 2048 MiB), b8-brains (fargate us-east-1 4 vCPU 16384 MiB)
+2026-12-09T06:09:49.783Z [B3] 2026-12-09T06:09:49.783Z B3: machines ready: b3-brain (fargate us-east-1 1 vCPU 2048 MiB), b3-hands (fargate us-east-1 2 vCPU 4096 MiB)
+2026-12-09T06:09:49.794Z [B3] 2026-12-09T06:09:49.794Z B3: brain → hand 1 ms (status 204)
+2026-12-09T06:09:50.278Z [B8] 2026-12-09T06:09:50.278Z B8: brain → hand 76 ms (status 204)
+2026-12-09T06:09:51.309Z start B4 (us-east-1 16/18 vCPU, ap-south-1 2/6)
+2026-12-09T06:09:54.680Z [B7] 2026-12-09T06:09:54.680Z B7: n1-b1 {"sessions":1,"addedP95":236,"toolP95":27,"taskMedian":6306,"failures":0} cpu 1% counterpart cpu 5% mem 13.7%
+2026-12-09T06:09:58.879Z [B1] 2026-12-09T06:09:58.879Z B1: machines ready: b1-brain (fargate us-east-1 1 vCPU 2048 MiB)
+2026-12-09T06:10:00.785Z [B7] 2026-12-09T06:10:00.785Z B7: n1-b2 {"sessions":1,"addedP95":229,"toolP95":19,"taskMedian":6083,"failures":0} cpu 1% counterpart cpu 5% mem 13.7%
+2026-12-09T06:10:06.520Z [B3] 2026-12-09T06:10:06.520Z B3: n1-b0 {"sessions":1,"addedP95":420,"toolP95":19,"taskMedian":7098,"failures":0} cpu 11% counterpart cpu 1% mem 2.1%
+2026-12-09T06:10:09.259Z [B7] 2026-12-09T06:10:09.259Z B7: n1-b3 {"sessions":1,"addedP95":251,"toolP95":18,"taskMedian":8451,"failures":0} cpu 1% counterpart cpu 3% mem 13.9%
+2026-12-09T06:10:11.310Z start B2 (us-east-1 16/18 vCPU, ap-south-1 2/6)
+2026-12-09T06:10:15.117Z [B3] 2026-12-09T06:10:15.117Z B3: n1-b1 {"sessions":1,"addedP95":373,"toolP95":32,"taskMedian":8576,"failures":0} cpu 11% counterpart cpu 1% mem 2.1%
+2026-12-09T06:10:15.799Z [B7] 2026-12-09T06:10:15.799Z B7: n1-b4 {"sessions":1,"addedP95":215,"toolP95":19,"taskMedian":6520,"failures":0} cpu 1% counterpart cpu 3% mem 14%
+2026-12-09T06:10:16.478Z [B1] 2026-12-09T06:10:16.477Z B1: n1-b0 {"sessions":1,"addedP95":380,"toolP95":30,"taskMedian":7772,"failures":0} cpu 11%
+2026-12-09T06:10:17.467Z [B2] 2026-12-09T06:10:17.467Z B2: machines ready: b2-brain (e2b iimoa8q29ts0o6oarwhyo 1 vCPU 2048 MiB)
+2026-12-09T06:10:23.136Z [B3] 2026-12-09T06:10:23.136Z B3: n1-b2 {"sessions":1,"addedP95":283,"toolP95":26,"taskMedian":7999,"failures":0} cpu 12% counterpart cpu 1% mem 2.2%
+2026-12-09T06:10:23.986Z [B8] 2026-12-09T06:10:23.986Z B8: n1-b0 {"sessions":1,"addedP95":230,"toolP95":467,"taskMedian":15190,"failures":0} cpu 1% counterpart cpu 3% mem 13.7%
+2026-12-09T06:10:24.058Z [B1] 2026-12-09T06:10:24.058Z B1: n1-b1 {"sessions":1,"addedP95":299,"toolP95":28,"taskMedian":7559,"failures":0} cpu 10%
+2026-12-09T06:10:25.256Z [B7] 2026-12-09T06:10:25.256Z B7: n4-b5 {"sessions":4,"addedP95":856,"toolP95":22,"taskMedian":8868,"failures":0} cpu 2% counterpart cpu 8% mem 15%
+2026-12-09T06:10:30.017Z [B4] 2026-12-09T06:10:30.017Z B4: machines ready: b4-brain (fargate us-east-1 1 vCPU 2048 MiB), b4-hands (fargate ap-south-1 2 vCPU 4096 MiB)
+2026-12-09T06:10:30.068Z [B3] 2026-12-09T06:10:30.068Z B3: n1-b3 {"sessions":1,"addedP95":475,"toolP95":23,"taskMedian":6911,"failures":0} cpu 12% counterpart cpu 1% mem 2.1%
+2026-12-09T06:10:30.801Z [B1] 2026-12-09T06:10:30.801Z B1: n1-b2 {"sessions":1,"addedP95":266,"toolP95":30,"taskMedian":6712,"failures":0} cpu 11%
+2026-12-09T06:10:31.311Z start B5 (us-east-1 16/18 vCPU, ap-south-1 2/6)
+2026-12-09T06:10:31.630Z [B4] 2026-12-09T06:10:31.630Z B4: brain → hand 201 ms (status 204)
+2026-12-09T06:10:33.083Z [B7] 2026-12-09T06:10:33.083Z B7: n4-b6 {"sessions":4,"addedP95":891,"toolP95":39,"taskMedian":7320,"failures":0} cpu 2% counterpart cpu 8% mem 14.7%
+2026-12-09T06:10:37.493Z [B3] 2026-12-09T06:10:37.492Z B3: n1-b4 {"sessions":1,"addedP95":266,"toolP95":43,"taskMedian":7405,"failures":0} cpu 10% counterpart cpu 1% mem 2.2%
+2026-12-09T06:10:37.735Z [B5] 2026-12-09T06:10:37.735Z B5: machines ready: b5-brain (e2b ihdssx0bil45391ebshk7 1 vCPU 2048 MiB), b5-hands (e2b i3jlbw4a8hoye3qskolq1 4 vCPU 8192 MiB)
+2026-12-09T06:10:38.050Z [B5] 2026-12-09T06:10:38.050Z B5: brain → hand 17 ms (status 204)
+2026-12-09T06:10:38.831Z [B2] 2026-12-09T06:10:38.830Z B2: n1-b0 {"sessions":1,"addedP95":464,"toolP95":52,"taskMedian":9494,"failures":0} cpu 12%
+2026-12-09T06:10:39.103Z [B1] 2026-12-09T06:10:39.102Z B1: n1-b3 {"sessions":1,"addedP95":395,"toolP95":32,"taskMedian":8278,"failures":0} cpu 10%
+2026-12-09T06:10:40.915Z [B8] 2026-12-09T06:10:40.915Z B8: n1-b1 {"sessions":1,"addedP95":225,"toolP95":315,"taskMedian":16261,"failures":0} cpu 1% counterpart cpu 3% mem 13.9%
+2026-12-09T06:10:43.025Z [B7] 2026-12-09T06:10:43.024Z B7: n4-b7 {"sessions":4,"addedP95":728,"toolP95":49,"taskMedian":8470,"failures":0} cpu 2% counterpart cpu 7% mem 15.5%
+2026-12-09T06:10:43.025Z [B7] 2026-12-09T06:10:43.025Z B7: step 4 fails on added time at first token
+2026-12-09T06:10:46.987Z [B1] 2026-12-09T06:10:46.987Z B1: n1-b4 {"sessions":1,"addedP95":270,"toolP95":20,"taskMedian":7845,"failures":0} cpu 8%
+2026-12-09T06:10:48.565Z [B3] 2026-12-09T06:10:48.564Z B3: n4-b5 {"sessions":4,"addedP95":956,"toolP95":41,"taskMedian":8619,"failures":0} cpu 21% counterpart cpu 1% mem 2.2%
+2026-12-09T06:10:50.956Z [B2] 2026-12-09T06:10:50.956Z B2: n1-b1 {"sessions":1,"addedP95":392,"toolP95":49,"taskMedian":11575,"failures":0} cpu 11%
+2026-12-09T06:10:51.312Z start B6 (us-east-1 16/18 vCPU, ap-south-1 4/6)
+2026-12-09T06:10:54.005Z [B8] 2026-12-09T06:10:54.005Z B8: n1-b2 {"sessions":1,"addedP95":248,"toolP95":417,"taskMedian":12760,"failures":0} cpu 1% counterpart cpu 3% mem 13.7%
+2026-12-09T06:11:05.109Z [B7] 2026-12-09T06:11:05.109Z B7: n16-b8 {"sessions":16,"addedP95":3090,"toolP95":67,"taskMedian":19811,"failures":0} cpu 3% counterpart cpu 23% mem 22.5%
+2026-12-09T06:11:05.661Z [B1] 2026-12-09T06:11:05.661Z B1: n4-b5 {"sessions":4,"addedP95":1290,"toolP95":28,"taskMedian":17693,"failures":0} cpu 15%
+2026-12-09T06:11:05.937Z [B3] 2026-12-09T06:11:05.937Z B3: n4-b6 {"sessions":4,"addedP95":1219,"toolP95":48,"taskMedian":16397,"failures":0} cpu 15% counterpart cpu 1% mem 2.2%
+2026-12-09T06:11:06.277Z [B2] 2026-12-09T06:11:06.277Z B2: n1-b2 {"sessions":1,"addedP95":390,"toolP95":53,"taskMedian":14763,"failures":0} cpu 10%
+2026-12-09T06:11:08.983Z [B8] 2026-12-09T06:11:08.982Z B8: n1-b3 {"sessions":1,"addedP95":239,"toolP95":397,"taskMedian":14452,"failures":0} cpu 1% counterpart cpu 2% mem 13.8%
+2026-12-09T06:11:11.313Z start A (us-east-1 17/18 vCPU, ap-south-1 4/6)
+2026-12-09T06:11:12.840Z [B5] 2026-12-09T06:11:12.840Z B5: n1-b0 {"sessions":1,"addedP95":464,"toolP95":94,"taskMedian":14467,"failures":0} cpu 9% counterpart cpu 1% mem 4.6%
+2026-12-09T06:11:15.792Z [B4] 2026-12-09T06:11:15.792Z B4: n1-b0 {"sessions":1,"addedP95":457,"toolP95":756,"taskMedian":20714,"failures":0} cpu 7% counterpart cpu 1% mem 2.1%
+2026-12-09T06:11:21.093Z [B1] 2026-12-09T06:11:21.093Z B1: n4-b6 {"sessions":4,"addedP95":973,"toolP95":47,"taskMedian":12872,"failures":0} cpu 16%
+2026-12-09T06:11:21.193Z [B6] 2026-12-09T06:11:21.192Z B6: machines ready: b6-brain (e2b iio2mxan6dy0cm9ekb6tw 1 vCPU 2048 MiB), b6-hands (fargate ap-south-1 2 vCPU 4096 MiB)
+2026-12-09T06:11:21.527Z [B7] 2026-12-09T06:11:21.527Z B7: n16-b9 {"sessions":16,"addedP95":1492,"toolP95":31,"taskMedian":13617,"failures":0} cpu 4% counterpart cpu 21% mem 24.4%
+2026-12-09T06:11:21.677Z [B2] 2026-12-09T06:11:21.677Z B2: n1-b3 {"sessions":1,"addedP95":345,"toolP95":61,"taskMedian":15024,"failures":0} cpu 8%
+2026-12-09T06:11:21.704Z [B3] 2026-12-09T06:11:21.704Z B3: n4-b7 {"sessions":4,"addedP95":1105,"toolP95":62,"taskMedian":14068,"failures":0} cpu 17% counterpart cpu 1% mem 2.3%
+2026-12-09T06:11:21.705Z [B3] 2026-12-09T06:11:21.704Z B3: step 4 fails on added time at first token, task time
+2026-12-09T06:11:23.048Z [B6] 2026-12-09T06:11:23.048Z B6: brain → hand 219 ms (status 204)
+2026-12-09T06:11:23.634Z [B5] 2026-12-09T06:11:23.634Z B5: n1-b1 {"sessions":1,"addedP95":379,"toolP95":91,"taskMedian":10061,"failures":0} cpu 10% counterpart cpu 1% mem 4.5%
+2026-12-09T06:11:34.690Z [B4] 2026-12-09T06:11:34.690Z B4: n1-b1 {"sessions":1,"addedP95":343,"toolP95":807,"taskMedian":18062,"failures":0} cpu 7% counterpart cpu 0% mem 2.2%
+2026-12-09T06:11:39.893Z [B1] 2026-12-09T06:11:39.893Z B1: n4-b7 {"sessions":4,"addedP95":1167,"toolP95":61,"taskMedian":17238,"failures":0} cpu 16%
+2026-12-09T06:11:39.893Z [B1] 2026-12-09T06:11:39.893Z B1: step 4 fails on added time at first token, task time
+2026-12-09T06:11:40.295Z [B2] 2026-12-09T06:11:40.295Z B2: n1-b4 {"sessions":1,"addedP95":294,"toolP95":30,"taskMedian":17900,"failures":0} cpu 8%
+2026-12-09T06:11:42.746Z [B8] 2026-12-09T06:11:42.746Z B8: n1-b4 {"sessions":1,"addedP95":268,"toolP95":329,"taskMedian":33438,"failures":0} cpu 1% counterpart cpu 2% mem 13.8%
+2026-12-09T06:11:44.734Z [B5] 2026-12-09T06:11:44.733Z B5: n1-b2 {"sessions":1,"addedP95":419,"toolP95":116,"taskMedian":20373,"failures":0} cpu 7% counterpart cpu 1% mem 4.6%
+2026-12-09T06:11:45.015Z [B3] 2026-12-09T06:11:45.014Z B3: n16-b8 {"sessions":16,"addedP95":3612,"toolP95":48,"taskMedian":20892,"failures":0} cpu 36% counterpart cpu 2% mem 3.4%
+2026-12-09T06:11:50.375Z [B7] 2026-12-09T06:11:50.375Z B7: n16-b10 {"sessions":16,"addedP95":1293,"toolP95":28,"taskMedian":19312,"failures":0} cpu 2% counterpart cpu 13% mem 23.1%
+2026-12-09T06:11:50.375Z [B7] 2026-12-09T06:11:50.375Z B7: step 16 fails on added time at first token, task time
+2026-12-09T06:11:52.162Z [A] 72 |   return (await response.json()) as T
+2026-12-09T06:11:52.162Z [A] 73 | }
+2026-12-09T06:11:52.162Z [A] 74 | 
+2026-12-09T06:11:52.162Z [A] 75 | const post = async (url: string, auth: string, body: object) => {
+2026-12-09T06:11:52.162Z [A] 76 |   const response = await fetch(url, { method: "POST", headers: { authorization: auth, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) })
+2026-12-09T06:11:52.163Z [A] 77 |   if (!response.ok) throw new Error(`POST ${url.replace(/\?.*/, "")} answered ${response.status}: ${(await response.text()).slice(0, 300)}`)
+2026-12-09T06:11:52.163Z [A]                                    ^
+2026-12-09T06:11:52.163Z [A] error: POST https://str-pharmaceuticals-symptoms-mail.trycloudflare.com/bh/prepare answered 500: BH_FIXTURE is not set
+2026-12-09T06:11:52.163Z [A]       at <anonymous> (/opt/bh/brains-and-hands/rerun/batch.ts:77:31)
+2026-12-09T06:11:52.163Z [A] Bun v1.4.5 (Linux arm64)
+2026-12-09T06:11:52.165Z [A] exit 1
+2026-12-09T06:11:52.166Z start C (us-east-1 18/18 vCPU, ap-south-1 4/6)
+2026-12-09T06:11:58.670Z [B4] 2026-12-09T06:11:58.670Z B4: n1-b2 {"sessions":1,"addedP95":342,"toolP95":753,"taskMedian":23151,"failures":0} cpu 5% counterpart cpu 0% mem 2.1%
+2026-12-09T06:12:40.295Z [B2] 2026-12-09T06:12:40.295Z B2: n4-b5 {"sessions":4,"addedP95":1090,"toolP95":107,"taskMedian":46970,"failures":0} cpu 8%
+2026-12-09T06:12:44.280Z [B5] 2026-12-09T06:12:44.280Z B5: n1-b3 {"sessions":1,"addedP95":406,"toolP95":75,"taskMedian":59167,"failures":0} cpu 3% counterpart cpu 0% mem 4.6%
+2026-12-09T06:12:46.860Z [B8] 2026-12-09T06:12:46.860Z B8: n4-b5 {"sessions":4,"addedP95":820,"toolP95":423,"taskMedian":48547,"failures":0} cpu 1% counterpart cpu 2% mem 14.1%
+2026-12-09T06:12:59.203Z [B3] 2026-12-09T06:12:59.203Z B3: n16-b9 {"sessions":16,"addedP95":3570,"toolP95":32,"taskMedian":59569,"failures":0} cpu 12% counterpart cpu 1% mem 3.2%
+2026-12-09T06:13:02.924Z [B4] 2026-12-09T06:13:02.924Z B4: n1-b3 {"sessions":1,"addedP95":481,"toolP95":752,"taskMedian":63421,"failures":0} cpu 2% counterpart cpu 0% mem 2.9%
+2026-12-09T06:13:07.687Z [B6] 2026-12-09T06:13:07.687Z B6: n1-b0 {"sessions":1,"addedP95":763,"toolP95":875,"taskMedian":38157,"failures":0} cpu 5% counterpart cpu 0% mem 2.9%
+2026-12-09T06:13:08.834Z [B1] 2026-12-09T06:13:08.834Z B1: n16-b8 {"sessions":16,"addedP95":3862,"toolP95":83,"taskMedian":54964,"failures":0} cpu 13%
+2026-12-09T06:13:11.245Z [B5] 2026-12-09T06:13:11.245Z B5: n1-b4 {"sessions":1,"addedP95":371,"toolP95":86,"taskMedian":26198,"failures":0} cpu 6% counterpart cpu 0% mem 4.6%
+2026-12-09T06:13:14.163Z [B7] 2026-12-09T06:13:14.163Z B7: n64-b11 {"sessions":64,"addedP95":13104,"toolP95":45,"taskMedian":69649,"failures":0} cpu 3% counterpart cpu 28% mem 39.6%
+2026-12-09T06:13:18.637Z [B8] 2026-12-09T06:13:18.637Z B8: n4-b6 {"sessions":4,"addedP95":985,"toolP95":326,"taskMedian":28393,"failures":0} cpu 2% counterpart cpu 3% mem 14%
+2026-12-09T06:13:30.573Z [B2] 2026-12-09T06:13:30.573Z B2: n4-b6 {"sessions":4,"addedP95":1203,"toolP95":44,"taskMedian":29003,"failures":0} cpu 9%
+2026-12-09T06:13:46.761Z [B3] 2026-12-09T06:13:46.760Z B3: n16-b10 {"sessions":16,"addedP95":4226,"toolP95":56,"taskMedian":39484,"failures":0} cpu 21% counterpart cpu 1% mem 3.4%
+2026-12-09T06:13:46.761Z [B3] 2026-12-09T06:13:46.761Z B3: step 16 fails on added time at first token, task time
+2026-12-09T06:13:50.140Z [B6] 2026-12-09T06:13:50.140Z B6: n1-b1 {"sessions":1,"addedP95":400,"toolP95":871,"taskMedian":41436,"failures":0} cpu 4% counterpart cpu 0% mem 2.9%
+2026-12-09T06:13:50.745Z [B4] 2026-12-09T06:13:50.745Z B4: n1-b4 {"sessions":1,"addedP95":361,"toolP95":760,"taskMedian":46988,"failures":0} cpu 3% counterpart cpu 0% mem 2.8%
+2026-12-09T06:14:00.779Z [B3] 2026-12-09T06:14:00.779Z B3: n64-b11 {"sessions":64,"failures":64} cpu 94% counterpart cpu 0% mem 3.8%
+2026-12-09T06:14:01.447Z [B3] 71 |   if (!response.ok) throw new Error(`GET ${url.replace(/\?.*/, "")} answered ${response.status}`)
+2026-12-09T06:14:01.447Z [B3] 72 |   return (await response.json()) as T
+2026-12-09T06:14:01.447Z [B3] 73 | }
+2026-12-09T06:14:01.447Z [B3] 74 | 
+2026-12-09T06:14:01.448Z [B3] 75 | const post = async (url: string, auth: string, body: object) => {
+2026-12-09T06:14:01.448Z [B3] 76 |   const response = await fetch(url, { method: "POST", headers: { authorization: auth, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) })
+2026-12-09T06:14:01.448Z [B3]                               ^
+2026-12-09T06:14:01.448Z [B3] TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?
+2026-12-09T06:14:01.448Z [B3]   path: "http://10.77.1.22:4200/bh/sessions",
+2026-12-09T06:14:01.448Z [B3]  errno: 0,
+2026-12-09T06:14:01.448Z [B3]   code: "ECONNREFUSED"
+2026-12-09T06:14:01.448Z [B3]       at async <anonymous> (/opt/bh/brains-and-hands/rerun/batch.ts:76:26)
+2026-12-09T06:14:01.448Z [B3]       at async <anonymous> (/opt/bh/brains-and-hands/rerun/batch.ts:161:30)
+2026-12-09T06:14:01.448Z [B3] Bun v1.4.5 (Linux arm64)
+2026-12-09T06:14:01.451Z [B3] exit 1
+2026-12-09T06:14:08.256Z [B5] 2026-12-09T06:14:08.256Z B5: n4-b5 {"sessions":4,"addedP95":1125,"toolP95":84,"taskMedian":48020,"failures":0} cpu 7% counterpart cpu 1% mem 4.6%
+2026-12-09T06:14:10.100Z [B1] 2026-12-09T06:14:10.100Z B1: n16-b9 {"sessions":16,"addedP95":3834,"toolP95":64,"taskMedian":50741,"failures":0} cpu 16%
+2026-12-09T06:14:10.100Z [B1] 2026-12-09T06:14:10.100Z B1: step 16 fails on added time at first token, task time
+2026-12-09T06:14:24.080Z [B8] 2026-12-09T06:14:24.080Z B8: n4-b7 {"sessions":4,"addedP95":917,"toolP95":314,"taskMedian":59960,"failures":0} cpu 1% counterpart cpu 2% mem 15.3%
+2026-12-09T06:14:24.081Z [B8] 2026-12-09T06:14:24.081Z B8: step 4 fails on added time at first token, task time
+2026-12-09T06:14:24.473Z [B2] 2026-12-09T06:14:24.473Z B2: n4-b7 {"sessions":4,"addedP95":1407,"toolP95":38,"taskMedian":49120,"failures":0} cpu 8%
+2026-12-09T06:14:24.474Z [B2] 2026-12-09T06:14:24.473Z B2: step 4 fails on added time at first token, task time
+2026-12-09T06:14:25.216Z [B7] 2026-12-09T06:14:25.216Z B7: n64-b12 {"sessions":64,"addedP95":7068,"toolP95":27,"taskMedian":64104,"failures":0} cpu 3% counterpart cpu 25% mem 44.9%
+2026-12-09T06:14:25.217Z [B7] 2026-12-09T06:14:25.217Z B7: step 64 fails on added time at first token, task time
+2026-12-09T06:14:25.217Z [B7] 2026-12-09T06:14:25.217Z B7: all steps run (1, 4, 16, 64)
+2026-12-09T06:14:25.816Z [B7] exit 0
+2026-12-09T06:14:40.246Z [B1] 2026-12-09T06:14:40.246Z B1: n64-b10 {"sessions":64,"failures":64} cpu 71%
+2026-12-09T06:14:40.787Z [B1] 71 |   if (!response.ok) throw new Error(`GET ${url.replace(/\?.*/, "")} answered ${response.status}`)
+2026-12-09T06:14:40.788Z [B1] 72 |   return (await response.json()) as T
+2026-12-09T06:14:40.788Z [B1] 73 | }
+2026-12-09T06:14:40.788Z [B1] 74 | 
+2026-12-09T06:14:40.788Z [B1] 75 | const post = async (url: string, auth: string, body: object) => {
+2026-12-09T06:14:40.788Z [B1] 76 |   const response = await fetch(url, { method: "POST", headers: { authorization: auth, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) })
+2026-12-09T06:14:40.788Z [B1]                               ^
+2026-12-09T06:14:40.788Z [B1] TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?
+2026-12-09T06:14:40.788Z [B1]   path: "http://10.77.1.83:4200/bh/prepare",
+2026-12-09T06:14:40.788Z [B1]  errno: 0,
+2026-12-09T06:14:40.788Z [B1]   code: "ECONNREFUSED"
+2026-12-09T06:14:40.788Z [B1]       at async <anonymous> (/opt/bh/brains-and-hands/rerun/batch.ts:76:26)
+2026-12-09T06:14:40.788Z [B1] Bun v1.4.5 (Linux arm64)
+2026-12-09T06:14:40.790Z [B1] exit 1
+2026-12-09T06:14:47.629Z [B5] 2026-12-09T06:14:47.629Z B5: n4-b6 {"sessions":4,"addedP95":1225,"toolP95":96,"taskMedian":22635,"failures":0} cpu 10% counterpart cpu 1% mem 4.5%
+2026-12-09T06:14:56.663Z [B4] 2026-12-09T06:14:56.663Z B4: n4-b5 {"sessions":4,"addedP95":1071,"toolP95":821,"taskMedian":51445,"failures":0} cpu 6% counterpart cpu 1% mem 2.9%
+2026-12-09T06:14:58.487Z [B6] 2026-12-09T06:14:58.487Z B6: n1-b2 {"sessions":1,"addedP95":456,"toolP95":872,"taskMedian":67339,"failures":0} cpu 4% counterpart cpu 0% mem 2.9%
+2026-12-09T06:15:00.147Z [B2] 2026-12-09T06:15:00.147Z B2: n16-b8 {"sessions":16,"addedP95":4436,"toolP95":77,"taskMedian":33449,"failures":0} cpu 33%
+2026-12-09T06:15:00.613Z [B8] 2026-12-09T06:15:00.613Z B8: n16-b8 {"sessions":16,"addedP95":3147,"toolP95":470,"taskMedian":33296,"failures":0} cpu 4% counterpart cpu 15% mem 19.5%
+2026-12-09T06:15:03.927Z [B5] 2026-12-09T06:15:03.927Z B5: n4-b7 {"sessions":4,"addedP95":1874,"toolP95":99,"taskMedian":14063,"failures":0} cpu 22% counterpart cpu 1% mem 4.6%
+2026-12-09T06:15:03.928Z [B5] 2026-12-09T06:15:03.927Z B5: step 4 fails on added time at first token
+2026-12-09T06:15:22.118Z [B4] 2026-12-09T06:15:22.118Z B4: n4-b6 {"sessions":4,"addedP95":1004,"toolP95":847,"taskMedian":24015,"failures":0} cpu 9% counterpart cpu 1% mem 2.2%
+2026-12-09T06:15:24.598Z [B6] 2026-12-09T06:15:24.598Z B6: n1-b3 {"sessions":1,"addedP95":448,"toolP95":869,"taskMedian":25130,"failures":0} cpu 7% counterpart cpu 0% mem 2.8%
+2026-12-09T06:15:34.222Z [B8] 2026-12-09T06:15:34.222Z B8: n16-b9 {"sessions":16,"addedP95":1604,"toolP95":410,"taskMedian":30497,"failures":0} cpu 4% counterpart cpu 12% mem 21.1%
+2026-12-09T06:15:34.223Z [B8] 2026-12-09T06:15:34.222Z B8: step 16 fails on added time at first token, task time
+2026-12-09T06:15:36.932Z [B2] 2026-12-09T06:15:36.932Z B2: n16-b9 {"sessions":16,"addedP95":4371,"toolP95":92,"taskMedian":33075,"failures":0} cpu 35%
+2026-12-09T06:15:36.932Z [B2] 2026-12-09T06:15:36.932Z B2: step 16 fails on added time at first token, task time
+2026-12-09T06:15:38.044Z [B5] 2026-12-09T06:15:38.044Z B5: n16-b8 {"sessions":16,"addedP95":4327,"toolP95":125,"taskMedian":30870,"failures":0} cpu 35% counterpart cpu 1% mem 4.8%
+2026-12-09T06:16:11.413Z [B6] 2026-12-09T06:16:11.412Z B6: n1-b4 {"sessions":1,"addedP95":572,"toolP95":881,"taskMedian":45837,"failures":0} cpu 5% counterpart cpu 0% mem 2.1%
+2026-12-09T06:16:17.349Z [B4] 2026-12-09T06:16:17.349Z B4: n4-b7 {"sessions":4,"addedP95":1228,"toolP95":824,"taskMedian":42910,"failures":0} cpu 7% counterpart cpu 1% mem 2.3%
+2026-12-09T06:16:17.349Z [B4] 2026-12-09T06:16:17.349Z B4: step 4 fails on added time at first token
+2026-12-09T06:17:13.798Z [B5] 2026-12-09T06:17:13.798Z B5: n16-b9 {"sessions":16,"addedP95":4102,"toolP95":103,"taskMedian":78548,"failures":0} cpu 13% counterpart cpu 1% mem 4.8%
+2026-12-09T06:17:19.898Z [B8] 2026-12-09T06:17:19.898Z B8: n64-b10 {"sessions":64,"addedP95":13131,"toolP95":586,"taskMedian":91586,"failures":0} cpu 5% counterpart cpu 23% mem 39.2%
+2026-12-09T06:17:43.313Z [B6] 2026-12-09T06:17:43.313Z B6: n4-b5 {"sessions":4,"addedP95":1413,"toolP95":868,"taskMedian":76444,"failures":0} cpu 6% counterpart cpu 0% mem 2.2%
+2026-12-09T06:17:47.603Z [B2] 2026-12-09T06:17:47.603Z B2: n64-b10 {"sessions":64,"addedP95":27205,"toolP95":407,"taskMedian":108889,"failures":0} cpu 53%
+2026-12-09T06:17:50.150Z [B4] 2026-12-09T06:17:50.150Z B4: n16-b8 {"sessions":16,"addedP95":4161,"toolP95":872,"taskMedian":84680,"failures":0} cpu 12% counterpart cpu 1% mem 3.2%
+2026-12-09T06:17:55.685Z [B2] 2026-12-09T06:17:55.685Z B2: n64-b11 {"sessions":64,"failures":64} cpu 50%
+2026-12-09T06:17:55.686Z [B2] 2026-12-09T06:17:55.686Z B2: step 64 fails on added time at first token, task time, failures
+2026-12-09T06:17:55.686Z [B2] 2026-12-09T06:17:55.686Z B2: all steps run (1, 4, 16, 64)
+2026-12-09T06:17:55.790Z [B2] exit 0
+2026-12-09T06:18:19.746Z [B5] 2026-12-09T06:18:19.746Z B5: n16-b10 {"sessions":16,"addedP95":4018,"toolP95":106,"taskMedian":60566,"failures":0} cpu 24% counterpart cpu 1% mem 4.9%
+2026-12-09T06:18:19.746Z [B5] 2026-12-09T06:18:19.746Z B5: step 16 fails on added time at first token, task time
+2026-12-09T06:18:23.067Z [B8] 2026-12-09T06:18:23.067Z B8: n64-b11 {"sessions":64,"addedP95":6959,"toolP95":417,"taskMedian":57042,"failures":0} cpu 7% counterpart cpu 26% mem 42.2%
+2026-12-09T06:18:23.180Z [B6] 2026-12-09T06:18:23.180Z B6: n4-b6 {"sessions":4,"addedP95":1719,"toolP95":1351,"taskMedian":36775,"failures":0} cpu 12% counterpart cpu 1% mem 2.9%
+2026-12-09T06:18:24.667Z [C] C: ec2-running done
+2026-12-09T06:18:54.287Z [B4] 2026-12-09T06:18:54.287Z B4: n16-b9 {"sessions":16,"addedP95":4680,"toolP95":873,"taskMedian":33695,"failures":0} cpu 20% counterpart cpu 1% mem 2.7%
+2026-12-09T06:19:06.987Z [B6] 2026-12-09T06:19:06.987Z B6: n4-b7 {"sessions":4,"addedP95":1350,"toolP95":865,"taskMedian":30956,"failures":0} cpu 11% counterpart cpu 1% mem 2.2%
+2026-12-09T06:19:06.987Z [B6] 2026-12-09T06:19:06.987Z B6: step 4 fails on added time at first token
+2026-12-09T06:19:32.811Z [B8] 2026-12-09T06:19:32.811Z B8: n64-b12 {"sessions":64,"addedP95":6038,"toolP95":425,"taskMedian":51729,"failures":0} cpu 7% counterpart cpu 23% mem 46.9%
+2026-12-09T06:19:32.812Z [B8] 2026-12-09T06:19:32.812Z B8: step 64 fails on added time at first token, task time
+2026-12-09T06:19:32.812Z [B8] 2026-12-09T06:19:32.812Z B8: all steps run (1, 4, 16, 64)
+2026-12-09T06:19:33.375Z [B8] exit 0
+2026-12-09T06:20:01.171Z [B4] 2026-12-09T06:20:01.171Z B4: n16-b10 {"sessions":16,"addedP95":4375,"toolP95":811,"taskMedian":63189,"failures":0} cpu 16% counterpart cpu 1% mem 2.8%
+2026-12-09T06:20:01.171Z [B4] 2026-12-09T06:20:01.171Z B4: step 16 fails on added time at first token, task time
+2026-12-09T06:20:01.435Z [B5] 2026-12-09T06:20:01.435Z B5: n64-b11 {"sessions":64,"addedP95":38547,"toolP95":1610,"taskMedian":94385,"failures":0} cpu 68% counterpart cpu 2% mem 5.4%
+2026-12-09T06:20:11.759Z [B6] 2026-12-09T06:20:11.759Z B6: n16-b8 {"sessions":16,"addedP95":6111,"toolP95":1110,"taskMedian":51182,"failures":0} cpu 25% counterpart cpu 1% mem 2.7%
+2026-12-09T06:20:14.792Z [B4] 2026-12-09T06:20:14.792Z B4: n64-b11 {"sessions":64,"failures":64} cpu 97% counterpart cpu 1% mem 3.8%
+2026-12-09T06:20:16.276Z [B4] 71 |   if (!response.ok) throw new Error(`GET ${url.replace(/\?.*/, "")} answered ${response.status}`)
+2026-12-09T06:20:16.276Z [B4] 72 |   return (await response.json()) as T
+2026-12-09T06:20:16.277Z [B4] 73 | }
+2026-12-09T06:20:16.277Z [B4] 74 | 
+2026-12-09T06:20:16.277Z [B4] 75 | const post = async (url: string, auth: string, body: object) => {
+2026-12-09T06:20:16.277Z [B4] 76 |   const response = await fetch(url, { method: "POST", headers: { authorization: auth, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) })
+2026-12-09T06:20:16.277Z [B4]                               ^
+2026-12-09T06:20:16.277Z [B4] TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?
+2026-12-09T06:20:16.278Z [B4]   path: "http://10.77.1.142:4200/bh/sessions",
+2026-12-09T06:20:16.278Z [B4]  errno: 0,
+2026-12-09T06:20:16.278Z [B4]   code: "ECONNREFUSED"
+2026-12-09T06:20:16.278Z [B4]       at async <anonymous> (/opt/bh/brains-and-hands/rerun/batch.ts:76:26)
+2026-12-09T06:20:16.278Z [B4]       at async <anonymous> (/opt/bh/brains-and-hands/rerun/batch.ts:161:30)
+2026-12-09T06:20:16.278Z [B4] Bun v1.4.5 (Linux arm64)
+2026-12-09T06:20:16.279Z [B4] exit 1
+2026-12-09T06:20:41.539Z [B6] 2026-12-09T06:20:41.539Z B6: n16-b9 {"sessions":16,"addedP95":5259,"toolP95":930,"taskMedian":23179,"failures":0} cpu 52% counterpart cpu 2% mem 2.8%
+2026-12-09T06:21:23.887Z [B6] 2026-12-09T06:21:23.887Z B6: n16-b10 {"sessions":16,"addedP95":5544,"toolP95":884,"taskMedian":24378,"failures":0} cpu 39% counterpart cpu 1% mem 2.9%
+2026-12-09T06:21:23.888Z [B6] 2026-12-09T06:21:23.888Z B6: step 16 fails on added time at first token
+2026-12-09T06:23:27.025Z [B5] 2026-12-09T06:23:27.025Z B5: n64-b12 {"sessions":64,"addedP95":76378,"toolP95":14534,"taskMedian":190608,"failures":0} cpu 116% counterpart cpu 1% mem 5.5%
+2026-12-09T06:23:31.276Z [B6] 2026-12-09T06:23:31.276Z B6: n64-b11 {"sessions":64,"addedP95":45065,"toolP95":7384,"taskMedian":108464,"failures":0} cpu 97% counterpart cpu 2% mem 4.7%
+2026-12-09T06:28:45.446Z [B6] 2026-12-09T06:28:45.446Z B6: n64-b12 {"sessions":64,"addedP95":82710,"toolP95":114575,"failures":64} cpu 134% counterpart cpu 1% mem 4.9%
+2026-12-09T06:28:45.447Z [B6] 2026-12-09T06:28:45.447Z B6: step 64 fails on added time at first token, task time, failures
+2026-12-09T06:28:45.447Z [B6] 2026-12-09T06:28:45.447Z B6: all steps run (1, 4, 16, 64)
+2026-12-09T06:28:46.581Z [B6] exit 0
+2026-12-09T06:33:25.293Z [C] C: e2b done
+2026-12-09T06:33:25.911Z [C] exit 0
+2026-12-09T06:39:32.661Z [B5] 2026-12-09T06:39:32.661Z B5: n64-b13 {"sessions":64,"failures":64} cpu undefined% counterpart cpu 0% mem 5.5%
+2026-12-09T06:39:32.663Z [B5] 2026-12-09T06:39:32.662Z B5: step 64 fails on added time at first token, task time, failures
+2026-12-09T06:39:32.663Z [B5] 2026-12-09T06:39:32.662Z B5: all steps run (1, 4, 16, 64)
+2026-12-09T06:39:32.952Z [B5] exit 0
+2026-12-09T06:39:32.952Z wave done

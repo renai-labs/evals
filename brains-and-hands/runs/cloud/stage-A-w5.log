@@ -1,0 +1,4 @@
+3 steps
+[1/3] --cell ec2+own --workload w5: ec2+own: rtt {"clientMs":293,"modelMs":0} where {"host":"e6c63bc18216","pid":1,"uptimeS":6} | 20 of 20 runs ok in 213 s
+[2/3] --cell ec2+mac --workload w5: ec2+mac: rtt {"clientMs":231,"handMs":257,"modelMs":0} where {"host":"8bf6a448409a","pid":1,"uptimeS":73} | 20 of 20 runs ok in 1883 s
+[3/3] --cell ec2+e2b --workload w5: ec2+e2b: rtt {"clientMs":264,"handMs":73,"modelMs":0} where {"host":"210890ce588c","pid":1,"uptimeS":10} | 20 of 20 runs ok in 664 s

@@ -1,0 +1,4 @@
+2 steps
+[1/2] --cell mac+own --workload w3: mac+own: rtt {"clientMs":0,"modelMs":230} where {"host":"Parths-MacBook-Pro-2.local","pid":50455,"uptimeS":3} | 15 of 15 runs ok in 150 s
+[2/2] --cell do+mac --workload w3: do+mac: rtt {"clientMs":248,"handMs":260,"modelMs":32} where {"colo":"MIA","isolate":"98f8fa60","objectStartedAt":1796653872582,"built":true} | 3 of 15 runs ok in 325 s
+  errors: run 12: ClientError: UnexpectedStatus: 500 / run 13: ClientError: UnexpectedStatus: 500 / run 14: ClientError: UnexpectedStatus: 500
