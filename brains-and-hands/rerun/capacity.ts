@@ -179,7 +179,7 @@ export const runCapacity = async (input: { config: FleetConfig; run: RunId; max:
         }
         if (!voidReason) return rows
         // Rule 6: the step is void; run it again on a counterpart twice the size. Growing can pass the wave's vCPU cap
-        // (18 in us-east-1, shared with ren-v2-prod's quota), so it needs BH_ALLOW_GROW=1; else the run stops here.
+        // (18 in us-east-1, shared with another stack's quota), so it needs BH_ALLOW_GROW=1; else the run stops here.
         if (!process.env.BH_ALLOW_GROW || counterpartSize.vcpu >= 16 || attempt >= 2) throw new Error(`${input.run}: step ${sessions} void, counterpart needs more than ${counterpartSize.vcpu} vCPU: ${voidReason}`)
         counterpartSize.vcpu *= 2
         counterpartSize.memoryMiB *= 2

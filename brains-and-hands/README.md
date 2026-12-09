@@ -145,13 +145,13 @@ Runner is in Bangalore: us-east-1 265 ms, us-west-2 236 ms, ap-south-1 31 ms (TC
 | DO | Worker `brains-hands-brain` on `workers.dev`; `/do/<name>/…`; shared object for W3/L1; paid defaults. `/bh/abort`, `/bh/wipe`, `/bh/replay`, `/bh/where`. Workers Logs on. Risk: 1 s startup with 19 MB bundle (4.3 MB gz) |
 | E2B | Templates `brains-hands-brain`, `brains-hands-hand` (cf. Ren `packages/cell/e2b/stage.ts`). Explicit pause in resume tests only. ≤ 3 used, 5 enforced |
 | MacBook | runner (`caffeinate -i`, overnight OK), Mac brain/hand, tunnel per cell, Toxiproxy |
-| Models | Haiku 5.5 `ren/anthropic/claude-haiku-5-5` via `llm.useren.ai` (no `ren/` prefix → 403). Scripted at `model.bh.agentfactorio.com` |
+| Models | Haiku 5.5 `ren/anthropic/claude-haiku-5-5` via `the Ren gateway` (no `ren/` prefix → 403). Scripted at `model.bh.agentfactorio.com` |
 
 ## Production safety
 
 All three accounts are production; isolation is by resource and name.
 
-- AWS (`useren-admin`): own stack `infra/`, local state; own VPC `10.77.0.0/16`; tag `experiment=brains-hands`; SSM-only role; reads only the `agentfactorio.com` zone; plan must be create-only; `ren-v2-prod` untouched; Fargate ≤ 5/30 vCPU (calibration).
+- AWS (`useren-admin`): own stack `infra/`, local state; own VPC `10.77.0.0/16`; tag `experiment=brains-hands`; SSM-only role; reads only the `agentfactorio.com` zone; plan must be create-only; other stacks in the account untouched; Fargate ≤ 5/30 vCPU (calibration).
 - Cloudflare (`CLOUDFLARE_API_TOKEN`): `wrangler deploy`/`delete` on `brains-hands-brain` only.
 - E2B (prod key, read from `e2b.secrets.env.prod-backup` into memory): our two templates only (name check first), tagged sandboxes, 10 min timeout, ≤ 5 concurrent, tagged-only cleanup incl. paused.
 - Secrets stay in memory or their source file; gateway key also as Worker secret. Per-run passwords/keys.

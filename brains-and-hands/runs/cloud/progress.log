@@ -117,7 +117,7 @@
 2026-12-07T20:07:23.094Z end w6-L5-dev: exit 0 in 0 min
 2026-12-07T20:07:23.094Z teardown: terraform destroy of infra/ (our 19 resources only)
 2026-12-07T20:09:11.214Z terraform destroy exit 0: Destroy complete! Resources: 19 destroyed.
-2026-12-07T20:10:13.167Z still tagged (the tagging index can lag up to an hour): arn:aws:ecs:us-east-1:208575925065:task-definition/brains-hands-calibration:1 arn:aws:ec2:us-east-1:208575925065:volume/vol-0941fb1ed23ad5d3e arn:aws:ec2:us-east-1:208575925065:instance/i-0b290fb8caf159c71 arn:aws:ecs:us-east-1:208575925065:cluster/brains-hands-calibration
+2026-12-07T20:10:13.167Z still tagged (the tagging index can lag up to an hour): arn:aws:ecs:us-east-1:<account>:task-definition/brains-hands-calibration:1 arn:aws:ec2:us-east-1:<account>:volume/vol-0941fb1ed23ad5d3e arn:aws:ec2:us-east-1:<account>:instance/i-0b290fb8caf159c71 arn:aws:ecs:us-east-1:<account>:cluster/brains-hands-calibration
 2026-12-07T20:10:33Z end w6 L5 local: exit 0
 2026-12-07T20:29:14Z end w6 L4 local: exit 0
 2026-12-07T20:45:59Z w6 L3 local run 2 stopped at 1,300 calls (user: cap at 1,200)

@@ -27,7 +27,7 @@ model calls and hand calls for each session.
 | Two numbers per brain: **4** (extra wait under about 1.5 s) and **16** (no failures) | How the post shows them is open |
 | opencode keeps its defaults, including 60 min retention of finished sessions | The test measures opencode as it is |
 | One warm-up batch after each start is not counted | The first session after a start had 1.9 s extra wait; the next ones 0.26 s |
-| Fargate total at most 18 vCPU | ren-v2-prod shares the account's 30 vCPU quota |
+| Fargate total at most 18 vCPU | Another stack shares the account's 30 vCPU quota |
 
 ## 2. Part B: sessions per machine
 
@@ -154,7 +154,7 @@ known.
 | 3: valid certificate on hands | Certificate from the run's test CA; every brain and the runner trust it | No load balancer or DNS needed |
 | 3: opencode traces | Event times, model and hand call times, event-loop lag | opencode 2.4.4's server does not wire its tracing |
 | 8 rule 6: bigger counterpart when void | Not needed | No step was void |
-| Part C, Durable Objects | Run with the Cloudflare token of `ren-v2-prod/server`; Worker deleted after | – |
+| Part C, Durable Objects | Run with an existing Cloudflare token; Worker deleted after | – |
 | Part C, Durable Object times | On the runner's clock | In-object clocks only move across I/O |
 
 ## 9. Teardown
@@ -167,7 +167,7 @@ known.
 | E2B | Templates `brains-hands-rerun` and `brains-hands-rerun-big` deleted; 0 sandboxes left |
 | Cloudflare | Worker `brains-hands-brain` deleted (`Successfully deleted`); 0 Workers with that name left. No other Worker touched |
 | Tag index | Still lists stopped tasks and INACTIVE clusters for a while; these are not resources |
-| ren-v2-prod | 3 tasks, unchanged |
+| Other workloads in the account | Unchanged |
 
 ## 10. Open
 

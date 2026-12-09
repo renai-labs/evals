@@ -5,7 +5,7 @@
 //                                                       └── every 60 s: /tmp/rerun ──▶ s3://<bucket>/<runId>/results/
 //
 // A run starts only when its machines fit under the vCPU cap: 18 in us-east-1, the runner's 2 included, because
-// ren-v2-prod shares the account's 30 vCPU Fargate quota; 6 in ap-south-1 (the region's quota). E2B runs use none.
+// Another stack shares the account's 30 vCPU Fargate quota; 6 in ap-south-1 (the region's quota). E2B runs use none.
 // The runner's own CPU is sampled every 250 ms (rerun.md 3: keep it under 50%).
 //
 // Environment: BH_CONFIG (s3:// URL of the config), BH_RUNS (B1,B3,A,C,...), BH_MAX (largest step, default 64),
