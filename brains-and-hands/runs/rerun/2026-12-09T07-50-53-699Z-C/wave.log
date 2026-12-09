@@ -1,0 +1,7 @@
+2026-12-09T07:51:22.092Z wave 2026-12-09T07-50-53-699Z-C: C; cap 5 vCPU us-east-1, 6 ap-south-1
+2026-12-09T07:51:22.093Z start C (us-east-1 4/5 vCPU, ap-south-1 0/6)
+2026-12-09T07:52:23.842Z [C] C: ec2-running done
+2026-12-09T07:52:23.842Z [C] C: e2b done
+2026-12-09T08:25:21.878Z [C] C: do done
+2026-12-09T08:25:22.677Z [C] exit 0
+2026-12-09T08:25:22.679Z wave done

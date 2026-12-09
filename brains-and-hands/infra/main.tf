@@ -1,5 +1,9 @@
-# The cloud run's AWS resources. Own VPC, one EC2 box, two DNS records, and a Fargate task definition for the compute
-# calibration. Every resource is new and tagged experiment=brains-hands; the agentfactorio.com zone is only read.
+# The experiment's AWS resources. Every resource is new and tagged experiment=brains-hands; nothing here reads or
+# changes ren-v2 (same account, own VPC, own names, own state).
+#
+#   this file    the VPC 10.77.0.0/16, shared by both runs; the first cloud run's EC2 box, DNS records and Fargate
+#                calibration, created only with -var cloud_run=true (torn down, off by default)
+#   rerun.tf     the rerun (../rerun.md): Fargate machines in us-east-1 and ap-south-1, secrets, results bucket
 #
 #   terraform -chdir=infra init && terraform -chdir=infra plan -out plan.bin    review: create-only
 #   terraform -chdir=infra apply plan.bin
@@ -8,7 +12,8 @@
 terraform {
   required_version = ">= 1.5"
   required_providers {
-    aws = { source = "hashicorp/aws", version = "~> 6.0" }
+    aws    = { source = "hashicorp/aws", version = "~> 6.0" }
+    random = { source = "hashicorp/random", version = "~> 3.6" }
   }
   # Local state, in this folder; gitignored.
   backend "local" {}
@@ -22,18 +27,30 @@ provider "aws" {
   }
 }
 
+# The first cloud run's box, DNS records and calibration task. Off: the rerun does not use them.
+variable "cloud_run" {
+  type    = bool
+  default = false
+}
+
+locals {
+  box = var.cloud_run ? 1 : 0
+}
+
 variable "instance_type" {
   type    = string
   default = "c5.2xlarge"
 }
 
 data "aws_route53_zone" "root" {
+  count        = local.box
   name         = "agentfactorio.com."
   private_zone = false
 }
 
 data "aws_ssm_parameter" "al2023" {
-  name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
+  count = local.box
+  name  = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
 }
 
 resource "aws_vpc" "bh" {
@@ -71,6 +88,7 @@ resource "aws_route_table_association" "public" {
 
 # Ports 80 (ACME HTTP-01 and redirect) and 443 only. No SSH: the runner reaches the box through SSM.
 resource "aws_security_group" "box" {
+  count       = local.box
   name        = "brains-hands-box"
   description = "brains-hands: HTTPS in, all out"
   vpc_id      = aws_vpc.bh.id
@@ -98,6 +116,7 @@ resource "aws_security_group" "box" {
 
 # The calibration tasks need no inbound traffic.
 resource "aws_security_group" "calibration" {
+  count       = local.box
   name        = "brains-hands-calibration"
   description = "brains-hands: Fargate calibration, egress only"
   vpc_id      = aws_vpc.bh.id
@@ -110,7 +129,8 @@ resource "aws_security_group" "calibration" {
 }
 
 resource "aws_iam_role" "box" {
-  name = "brains-hands-box"
+  count = local.box
+  name  = "brains-hands-box"
   assume_role_policy = jsonencode({
     Version   = "2012-10-17"
     Statement = [{ Effect = "Allow", Principal = { Service = "ec2.amazonaws.com" }, Action = "sts:AssumeRole" }]
@@ -118,21 +138,24 @@ resource "aws_iam_role" "box" {
 }
 
 resource "aws_iam_role_policy_attachment" "box_ssm" {
-  role       = aws_iam_role.box.name
+  count      = local.box
+  role       = aws_iam_role.box[0].name
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
 resource "aws_iam_instance_profile" "box" {
-  name = "brains-hands-box"
-  role = aws_iam_role.box.name
+  count = local.box
+  name  = "brains-hands-box"
+  role  = aws_iam_role.box[0].name
 }
 
 resource "aws_instance" "box" {
-  ami                    = data.aws_ssm_parameter.al2023.value
+  count                  = local.box
+  ami                    = data.aws_ssm_parameter.al2023[0].value
   instance_type          = var.instance_type
   subnet_id              = aws_subnet.public.id
-  vpc_security_group_ids = [aws_security_group.box.id]
-  iam_instance_profile   = aws_iam_instance_profile.box.name
+  vpc_security_group_ids = [aws_security_group.box[0].id]
+  iam_instance_profile   = aws_iam_instance_profile.box[0].name
   user_data              = templatefile("${path.module}/user-data.sh", { caddyfile = local.caddyfile })
   # A new AMI in the parameter must not replace a running box.
   lifecycle { ignore_changes = [ami] }
@@ -148,26 +171,29 @@ resource "aws_instance" "box" {
 }
 
 resource "aws_eip" "box" {
+  count    = local.box
   domain   = "vpc"
-  instance = aws_instance.box.id
+  instance = aws_instance.box[0].id
   tags     = { Name = "brains-hands" }
 }
 
 resource "aws_route53_record" "bh" {
-  zone_id         = data.aws_route53_zone.root.zone_id
+  count           = local.box
+  zone_id         = data.aws_route53_zone.root[0].zone_id
   name            = "bh.agentfactorio.com"
   type            = "A"
   ttl             = 60
-  records         = [aws_eip.box.public_ip]
+  records         = [aws_eip.box[0].public_ip]
   allow_overwrite = false
 }
 
 resource "aws_route53_record" "bh_wildcard" {
-  zone_id         = data.aws_route53_zone.root.zone_id
+  count           = local.box
+  zone_id         = data.aws_route53_zone.root[0].zone_id
   name            = "*.bh.agentfactorio.com"
   type            = "A"
   ttl             = 60
-  records         = [aws_eip.box.public_ip]
+  records         = [aws_eip.box[0].public_ip]
   allow_overwrite = false
 }
 
@@ -193,16 +219,19 @@ locals {
 
 # Compute calibration: the same 30 s single-thread Bun workload as on the other places, on 1 vCPU / 2 GB Fargate.
 resource "aws_ecs_cluster" "calibration" {
-  name = "brains-hands-calibration"
+  count = local.box
+  name  = "brains-hands-calibration"
 }
 
 resource "aws_cloudwatch_log_group" "calibration" {
+  count             = local.box
   name              = "/brains-hands/calibration"
   retention_in_days = 7
 }
 
 resource "aws_iam_role" "task_execution" {
-  name = "brains-hands-task-execution"
+  count = local.box
+  name  = "brains-hands-task-execution"
   assume_role_policy = jsonencode({
     Version   = "2012-10-17"
     Statement = [{ Effect = "Allow", Principal = { Service = "ecs-tasks.amazonaws.com" }, Action = "sts:AssumeRole" }]
@@ -210,17 +239,19 @@ resource "aws_iam_role" "task_execution" {
 }
 
 resource "aws_iam_role_policy_attachment" "task_execution" {
-  role       = aws_iam_role.task_execution.name
+  count      = local.box
+  role       = aws_iam_role.task_execution[0].name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
 }
 
 resource "aws_ecs_task_definition" "calibration" {
+  count                    = local.box
   family                   = "brains-hands-calibration"
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
   cpu                      = "1024"
   memory                   = "2048"
-  execution_role_arn       = aws_iam_role.task_execution.arn
+  execution_role_arn       = aws_iam_role.task_execution[0].arn
   runtime_platform {
     operating_system_family = "LINUX"
     cpu_architecture        = "X86_64"
@@ -234,7 +265,7 @@ resource "aws_ecs_task_definition" "calibration" {
     logConfiguration = {
       logDriver = "awslogs"
       options = {
-        "awslogs-group"         = aws_cloudwatch_log_group.calibration.name
+        "awslogs-group"         = aws_cloudwatch_log_group.calibration[0].name
         "awslogs-region"        = "us-east-1"
         "awslogs-stream-prefix" = "bench"
       }
@@ -242,9 +273,10 @@ resource "aws_ecs_task_definition" "calibration" {
   }])
 }
 
-output "instance_id" { value = aws_instance.box.id }
-output "public_ip" { value = aws_eip.box.public_ip }
+# The first cloud run's outputs (cloud.ts infraOutputs); null while cloud_run is off.
+output "instance_id" { value = one(aws_instance.box[*].id) }
+output "public_ip" { value = one(aws_eip.box[*].public_ip) }
 output "subnet_id" { value = aws_subnet.public.id }
-output "security_group_id" { value = aws_security_group.calibration.id }
-output "calibration_cluster" { value = aws_ecs_cluster.calibration.name }
-output "calibration_task_definition" { value = aws_ecs_task_definition.calibration.arn }
+output "security_group_id" { value = one(aws_security_group.calibration[*].id) }
+output "calibration_cluster" { value = one(aws_ecs_cluster.calibration[*].name) }
+output "calibration_task_definition" { value = one(aws_ecs_task_definition.calibration[*].arn) }

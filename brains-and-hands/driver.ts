@@ -11,9 +11,23 @@ import { Failed, NotFound, WrongKind, type FileType, type FilesImpl } from "@ope
 import { CrossSpawnSpawner } from "@opencode/util/cross-spawn-spawner"
 import { Cause, Deferred, Effect, PlatformError, Queue, Redacted, Sink, Stream } from "effect"
 import { ChildProcessSpawner } from "effect/process"
+import { ring } from "./stats.js"
 
-/** A hand's address and token. `retry` turns on the F5 fix: retries with backoff, and re-attaching to processes. */
-export type Hand = { url: string; token: string; retry?: boolean }
+/**
+ * A hand's address and token. `retry` turns on the F5 fix: retries with backoff, and re-attaching to processes.
+ * `tag` names the session in the rerun's call log (`calls`) and goes to the hand as `x-bh-tag`.
+ */
+export type Hand = { url: string; token: string; retry?: boolean; tag?: string }
+
+/**
+ * One hand call as the driver saw it, on the brain's clock: sent, response headers in, done (a process: its stream
+ * ended). `headers - start` holds the connection setup, the network and the hand's wait; the hand's own log
+ * (hand.ts /bh/requests) splits off its part.
+ */
+export type DriverCall = { tag?: string; path: string; start: number; headers?: number; end?: number; status?: number; error?: string }
+
+/** The rerun's call log, read with GET /bh/calls on the brain (host.ts). */
+export const calls = ring<DriverCall>(200_000)
 
 /** How long the F5 fix keeps trying a hand that does not answer. */
 const retryForMs = 120_000
@@ -38,8 +52,23 @@ const withRetry = async <A>(retry: boolean | undefined, attempt: () => Promise<A
 const failure = (method: string) => (cause: unknown) =>
   PlatformError.systemError({ _tag: "Unknown", module: "ChildProcess", method, description: cause instanceof Error ? cause.message : String(cause), cause })
 
-const post = (hand: Hand, path: string, body: BodyInit, signal?: AbortSignal, headers: Record<string, string> = {}) =>
-  fetch(`${hand.url}${path}`, { method: "POST", body, signal, headers: { authorization: `Bearer ${hand.token}`, ...headers } })
+/** A POST to the hand, logged in `calls`. `call.end` is set here unless the caller ends it later (`keepOpen`). */
+const post = async (hand: Hand, path: string, body: BodyInit, signal?: AbortSignal, headers: Record<string, string> = {}, keepOpen?: (call: DriverCall) => void) => {
+  const call: DriverCall = { ...(hand.tag && { tag: hand.tag }), path, start: Date.now() }
+  calls.push(call)
+  try {
+    const response = await fetch(`${hand.url}${path}`, { method: "POST", body, signal, headers: { authorization: `Bearer ${hand.token}`, ...(hand.tag && { "x-bh-tag": hand.tag }), ...headers } })
+    call.headers = Date.now()
+    call.status = response.status
+    if (keepOpen) keepOpen(call)
+    else call.end = call.headers
+    return response
+  } catch (error) {
+    call.end = Date.now()
+    call.error = String(error).slice(0, 200)
+    throw error
+  }
+}
 
 type FileAnswer = { ok: true; result: unknown } | { ok: false; kind: "not-found" | "wrong-kind" | "failed"; message: string; actual?: FileType }
 
@@ -48,9 +77,14 @@ type FileFailure = NotFound | WrongKind | Failed
 const fileCall = <A>(hand: Hand, op: string, path: string, body: object): Effect.Effect<A, FileFailure> =>
   Effect.tryPromise({
     try: async () => {
-      const response = await withRetry(hand.retry, () => post(hand, `/files/${op}`, JSON.stringify(body), undefined, { "content-type": "application/json" }))
-      if (!response.ok) throw new Error(`hand answered ${response.status}: ${await response.text()}`)
-      return (await response.json()) as FileAnswer
+      let call: DriverCall | undefined
+      const response = await withRetry(hand.retry, () => post(hand, `/files/${op}`, JSON.stringify(body), undefined, { "content-type": "application/json" }, (each) => (call = each)))
+      try {
+        if (!response.ok) throw new Error(`hand answered ${response.status}: ${await response.text()}`)
+        return (await response.json()) as FileAnswer
+      } finally {
+        if (call) call.end = Date.now()
+      }
     },
     catch: (cause) => new Failed({ path, cause }),
   }).pipe(
@@ -150,8 +184,12 @@ const startProcess = Effect.fnUntraced(function* (hand: Hand, body: object) {
   const abort = new AbortController()
   // Aborting the request kills the process on the hand, so a scope that closes early leaves nothing running.
   yield* Effect.addFinalizer(() => Effect.sync(() => abort.abort()))
+  let call: DriverCall | undefined
+  const ended = () => call && (call.end ??= Date.now())
+  // A scope that closes before the stream ends (an aborted process) ends the call too.
+  yield* Effect.addFinalizer(() => Effect.sync(ended))
   const response = yield* Effect.tryPromise({
-    try: () => withRetry(hand.retry, () => post(hand, "/process", JSON.stringify(body), abort.signal, { "content-type": "application/json" }), abort.signal),
+    try: () => withRetry(hand.retry, () => post(hand, "/process", JSON.stringify(body), abort.signal, { "content-type": "application/json" }, (each) => (call = each)), abort.signal),
     catch: failure("spawn"),
   })
   if (!response.ok || !response.body) return yield* failure("spawn")(new Error(`hand answered ${response.status}: ${response.statusText}`))
@@ -160,8 +198,8 @@ const startProcess = Effect.fnUntraced(function* (hand: Hand, body: object) {
   yield* lines.pipe(
     Stream.runForEach((line) => Queue.offer(queue, line)),
     Effect.matchCauseEffect({
-      onSuccess: () => Queue.end(queue),
-      onFailure: (cause) => Queue.failCause(queue, cause),
+      onSuccess: () => Effect.andThen(Effect.sync(ended), Queue.end(queue)),
+      onFailure: (cause) => Effect.andThen(Effect.sync(ended), Queue.failCause(queue, cause)),
     }),
     Effect.forkScoped,
   )

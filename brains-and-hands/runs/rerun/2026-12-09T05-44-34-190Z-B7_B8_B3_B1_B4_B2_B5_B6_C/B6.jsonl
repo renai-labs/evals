@@ -1,0 +1,2 @@
+{"run":"B6","at":"2026-12-09T05:47:52.665Z","kind":"machines","machines":[{"name":"b6-brain","where":"e2b i62cfhscmcyij5vyzhlb8 1 vCPU 2048 MiB","role":"brain","cpuModel":"Intel(R) Xeon(R) Processor @ 2.60GHz","procs":1},{"name":"b6-hands","where":"fargate ap-south-1 2 vCPU 4096 MiB","role":"hand","cpuModel":"arm 0xd40","procs":16}]}
+{"run":"B6","at":"2026-12-09T05:47:54.560Z","kind":"rtt","brainToHandMs":217,"status":204}

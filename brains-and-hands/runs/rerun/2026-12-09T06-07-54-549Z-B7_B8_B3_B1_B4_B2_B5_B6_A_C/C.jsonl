@@ -1,0 +1,301 @@
+{"run":0,"at":"2026-12-09T06:12:31.566Z","event":"ec2-running","ok":true,"ready":7,"sessionOk":true,"firstToken":6852,"brainFirstToken":6809}
+{"run":1,"at":"2026-12-09T06:12:36.238Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":3402,"brainFirstToken":3392}
+{"run":2,"at":"2026-12-09T06:12:41.379Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":4086,"brainFirstToken":4075}
+{"run":3,"at":"2026-12-09T06:12:45.264Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":3012,"brainFirstToken":3002}
+{"run":4,"at":"2026-12-09T06:12:49.298Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":2641,"brainFirstToken":2630}
+{"run":5,"at":"2026-12-09T06:12:52.891Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":2424,"brainFirstToken":2412}
+{"run":6,"at":"2026-12-09T06:12:57.973Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":2576,"brainFirstToken":2550}
+{"run":7,"at":"2026-12-09T06:13:00.887Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":2278,"brainFirstToken":2266}
+{"run":8,"at":"2026-12-09T06:13:02.706Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":1442,"brainFirstToken":1433}
+{"run":9,"at":"2026-12-09T06:13:04.568Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":1344,"brainFirstToken":1336}
+{"run":10,"at":"2026-12-09T06:13:06.415Z","event":"ec2-running","ok":true,"ready":3,"sessionOk":true,"firstToken":1402,"brainFirstToken":1378}
+{"run":11,"at":"2026-12-09T06:13:08.430Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":1402,"brainFirstToken":1391}
+{"run":12,"at":"2026-12-09T06:13:10.266Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":1216,"brainFirstToken":1203}
+{"run":13,"at":"2026-12-09T06:13:11.896Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":1177,"brainFirstToken":1168}
+{"run":14,"at":"2026-12-09T06:13:14.366Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":1846,"brainFirstToken":1838}
+{"run":15,"at":"2026-12-09T06:13:15.986Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":1101,"brainFirstToken":1088}
+{"run":16,"at":"2026-12-09T06:13:18.661Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":1870,"brainFirstToken":1858}
+{"run":17,"at":"2026-12-09T06:13:24.511Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":4220,"brainFirstToken":4209}
+{"run":18,"at":"2026-12-09T06:13:29.496Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":3489,"brainFirstToken":3478}
+{"run":19,"at":"2026-12-09T06:13:37.971Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":6580,"brainFirstToken":6571}
+{"run":20,"at":"2026-12-09T06:13:43.858Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":4333,"brainFirstToken":4326}
+{"run":21,"at":"2026-12-09T06:13:50.052Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":5040,"brainFirstToken":5032}
+{"run":22,"at":"2026-12-09T06:13:54.434Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":2694,"brainFirstToken":2686}
+{"run":23,"at":"2026-12-09T06:13:59.325Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":3864,"brainFirstToken":3857}
+{"run":24,"at":"2026-12-09T06:14:08.791Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":7684,"brainFirstToken":7674}
+{"run":25,"at":"2026-12-09T06:14:12.821Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":2891,"brainFirstToken":2881}
+{"run":26,"at":"2026-12-09T06:14:16.074Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":1913,"brainFirstToken":1888}
+{"run":27,"at":"2026-12-09T06:14:18.850Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":2244,"brainFirstToken":2237}
+{"run":28,"at":"2026-12-09T06:14:20.808Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":1263,"brainFirstToken":1256}
+{"run":29,"at":"2026-12-09T06:14:22.923Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":1637,"brainFirstToken":1628}
+{"run":30,"at":"2026-12-09T06:14:24.116Z","event":"ec2-running","ok":true,"ready":3,"sessionOk":true,"firstToken":971,"brainFirstToken":948}
+{"run":31,"at":"2026-12-09T06:14:24.915Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":762,"brainFirstToken":738}
+{"run":32,"at":"2026-12-09T06:14:26.957Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":1153,"brainFirstToken":1145}
+{"run":33,"at":"2026-12-09T06:14:36.429Z","event":"ec2-running","ok":true,"ready":3,"sessionOk":true,"firstToken":6008,"brainFirstToken":5994}
+{"run":34,"at":"2026-12-09T06:14:42.680Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":5081,"brainFirstToken":5073}
+{"run":35,"at":"2026-12-09T06:14:45.462Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":2188,"brainFirstToken":2179}
+{"run":36,"at":"2026-12-09T06:14:47.154Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":1270,"brainFirstToken":1263}
+{"run":37,"at":"2026-12-09T06:14:48.857Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":1286,"brainFirstToken":1277}
+{"run":38,"at":"2026-12-09T06:14:49.943Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":843,"brainFirstToken":835}
+{"run":39,"at":"2026-12-09T06:14:52.310Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":1745,"brainFirstToken":1731}
+{"run":40,"at":"2026-12-09T06:14:54.399Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":1716,"brainFirstToken":1708}
+{"run":41,"at":"2026-12-09T06:14:56.435Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":1312,"brainFirstToken":1302}
+{"run":42,"at":"2026-12-09T06:14:57.792Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":1113,"brainFirstToken":1101}
+{"run":43,"at":"2026-12-09T06:14:58.961Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":990,"brainFirstToken":979}
+{"run":44,"at":"2026-12-09T06:14:59.995Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":818,"brainFirstToken":809}
+{"run":45,"at":"2026-12-09T06:15:00.980Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":914,"brainFirstToken":904}
+{"run":46,"at":"2026-12-09T06:15:01.709Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":665,"brainFirstToken":654}
+{"run":47,"at":"2026-12-09T06:15:02.883Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":848,"brainFirstToken":839}
+{"run":48,"at":"2026-12-09T06:15:03.726Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":689,"brainFirstToken":680}
+{"run":49,"at":"2026-12-09T06:15:05.869Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":1105,"brainFirstToken":1097}
+{"run":50,"at":"2026-12-09T06:15:08.197Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":1744,"brainFirstToken":1735}
+{"run":51,"at":"2026-12-09T06:15:11.100Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":2244,"brainFirstToken":2219}
+{"run":52,"at":"2026-12-09T06:15:14.471Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":2465,"brainFirstToken":2458}
+{"run":53,"at":"2026-12-09T06:15:20.463Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":5071,"brainFirstToken":5063}
+{"run":54,"at":"2026-12-09T06:15:22.937Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":1646,"brainFirstToken":1634}
+{"run":55,"at":"2026-12-09T06:15:25.406Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":1577,"brainFirstToken":1565}
+{"run":56,"at":"2026-12-09T06:15:28.022Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":1884,"brainFirstToken":1876}
+{"run":57,"at":"2026-12-09T06:15:30.785Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":2067,"brainFirstToken":2059}
+{"run":58,"at":"2026-12-09T06:15:32.690Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":1558,"brainFirstToken":1549}
+{"run":59,"at":"2026-12-09T06:15:34.294Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":1147,"brainFirstToken":1138}
+{"run":60,"at":"2026-12-09T06:15:35.755Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":1129,"brainFirstToken":1120}
+{"run":61,"at":"2026-12-09T06:15:36.681Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":814,"brainFirstToken":806}
+{"run":62,"at":"2026-12-09T06:15:37.424Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":699,"brainFirstToken":691}
+{"run":63,"at":"2026-12-09T06:15:38.398Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":876,"brainFirstToken":868}
+{"run":64,"at":"2026-12-09T06:15:39.384Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":923,"brainFirstToken":913}
+{"run":65,"at":"2026-12-09T06:15:40.346Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":910,"brainFirstToken":898}
+{"run":66,"at":"2026-12-09T06:15:41.408Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":809,"brainFirstToken":802}
+{"run":67,"at":"2026-12-09T06:15:42.501Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":719,"brainFirstToken":712}
+{"run":68,"at":"2026-12-09T06:15:44.954Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":2038,"brainFirstToken":2028}
+{"run":69,"at":"2026-12-09T06:15:47.662Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":1389,"brainFirstToken":1382}
+{"run":70,"at":"2026-12-09T06:15:51.864Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":3190,"brainFirstToken":3175}
+{"run":71,"at":"2026-12-09T06:15:57.518Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":3915,"brainFirstToken":3904}
+{"run":72,"at":"2026-12-09T06:16:01.639Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":3029,"brainFirstToken":3004}
+{"run":73,"at":"2026-12-09T06:16:09.065Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":4945,"brainFirstToken":4937}
+{"run":74,"at":"2026-12-09T06:16:15.274Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":4010,"brainFirstToken":4003}
+{"run":75,"at":"2026-12-09T06:16:22.733Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":5934,"brainFirstToken":5909}
+{"run":76,"at":"2026-12-09T06:16:31.895Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":6886,"brainFirstToken":6879}
+{"run":77,"at":"2026-12-09T06:16:44.833Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":9385,"brainFirstToken":9376}
+{"run":78,"at":"2026-12-09T06:17:03.782Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":17566,"brainFirstToken":17557}
+{"run":79,"at":"2026-12-09T06:17:10.353Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":4915,"brainFirstToken":4905}
+{"run":80,"at":"2026-12-09T06:17:15.237Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":3870,"brainFirstToken":3861}
+{"run":81,"at":"2026-12-09T06:17:19.196Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":2681,"brainFirstToken":2671}
+{"run":82,"at":"2026-12-09T06:17:24.171Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":3470,"brainFirstToken":3460}
+{"run":83,"at":"2026-12-09T06:17:29.916Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":4501,"brainFirstToken":4494}
+{"run":84,"at":"2026-12-09T06:17:36.730Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":5569,"brainFirstToken":5558}
+{"run":85,"at":"2026-12-09T06:17:41.871Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":3739,"brainFirstToken":3731}
+{"run":86,"at":"2026-12-09T06:17:46.158Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":3047,"brainFirstToken":3027}
+{"run":87,"at":"2026-12-09T06:17:50.933Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":3761,"brainFirstToken":3737}
+{"run":88,"at":"2026-12-09T06:17:54.566Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":2816,"brainFirstToken":2807}
+{"run":89,"at":"2026-12-09T06:17:57.722Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":2180,"brainFirstToken":2159}
+{"run":90,"at":"2026-12-09T06:18:01.379Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":2135,"brainFirstToken":2128}
+{"run":91,"at":"2026-12-09T06:18:09.136Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":6478,"brainFirstToken":6469}
+{"run":92,"at":"2026-12-09T06:18:13.568Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":3225,"brainFirstToken":3211}
+{"run":93,"at":"2026-12-09T06:18:16.947Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":2420,"brainFirstToken":2410}
+{"run":94,"at":"2026-12-09T06:18:19.160Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":1590,"brainFirstToken":1569}
+{"run":95,"at":"2026-12-09T06:18:20.729Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":1087,"brainFirstToken":1078}
+{"run":96,"at":"2026-12-09T06:18:22.536Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":1539,"brainFirstToken":1531}
+{"run":97,"at":"2026-12-09T06:18:23.276Z","event":"ec2-running","ok":true,"ready":2,"sessionOk":true,"firstToken":655,"brainFirstToken":648}
+{"run":98,"at":"2026-12-09T06:18:24.000Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":676,"brainFirstToken":669}
+{"run":99,"at":"2026-12-09T06:18:24.667Z","event":"ec2-running","ok":true,"ready":1,"sessionOk":true,"firstToken":624,"brainFirstToken":613}
+{"run":0,"at":"2026-12-09T06:18:30.489Z","event":"new-e2b","ok":true,"ready":3103,"sessionOk":true,"firstToken":4622,"brainFirstToken":1337}
+{"run":1,"at":"2026-12-09T06:18:37.638Z","event":"new-e2b","ok":true,"ready":2910,"sessionOk":true,"firstToken":6046,"brainFirstToken":2716}
+{"run":2,"at":"2026-12-09T06:18:43.655Z","event":"new-e2b","ok":true,"ready":1853,"sessionOk":true,"firstToken":4587,"brainFirstToken":2515}
+{"run":3,"at":"2026-12-09T06:18:50.067Z","event":"new-e2b","ok":true,"ready":2737,"sessionOk":true,"firstToken":5713,"brainFirstToken":2733}
+{"run":4,"at":"2026-12-09T06:18:58.420Z","event":"new-e2b","ok":true,"ready":2747,"sessionOk":true,"firstToken":6700,"brainFirstToken":3786}
+{"run":5,"at":"2026-12-09T06:19:18.925Z","event":"new-e2b","ok":true,"ready":2749,"sessionOk":true,"firstToken":17613,"brainFirstToken":14694}
+{"run":6,"at":"2026-12-09T06:19:28.157Z","event":"new-e2b","ok":true,"ready":1903,"sessionOk":true,"firstToken":7868,"brainFirstToken":5795}
+{"run":7,"at":"2026-12-09T06:19:33.972Z","event":"new-e2b","ok":true,"ready":1852,"sessionOk":true,"firstToken":4587,"brainFirstToken":2572}
+{"run":8,"at":"2026-12-09T06:19:39.998Z","event":"new-e2b","ok":true,"ready":1837,"sessionOk":true,"firstToken":4430,"brainFirstToken":2369}
+{"run":9,"at":"2026-12-09T06:19:48.545Z","event":"new-e2b","ok":true,"ready":2826,"sessionOk":true,"firstToken":5672,"brainFirstToken":2617}
+{"run":10,"at":"2026-12-09T06:19:55.341Z","event":"new-e2b","ok":true,"ready":950,"sessionOk":true,"firstToken":5737,"brainFirstToken":4606}
+{"run":11,"at":"2026-12-09T06:19:59.895Z","event":"new-e2b","ok":true,"ready":2817,"sessionOk":true,"firstToken":4088,"brainFirstToken":919}
+{"run":12,"at":"2026-12-09T06:20:04.989Z","event":"new-e2b","ok":true,"ready":3842,"sessionOk":true,"firstToken":4806,"brainFirstToken":722}
+{"run":13,"at":"2026-12-09T06:20:09.346Z","event":"new-e2b","ok":true,"ready":2997,"sessionOk":true,"firstToken":4031,"brainFirstToken":651}
+{"run":14,"at":"2026-12-09T06:20:13.749Z","event":"new-e2b","ok":true,"ready":2887,"sessionOk":true,"firstToken":4112,"brainFirstToken":1034}
+{"run":15,"at":"2026-12-09T06:20:18.142Z","event":"new-e2b","ok":true,"ready":2960,"sessionOk":true,"firstToken":3926,"brainFirstToken":791}
+{"run":16,"at":"2026-12-09T06:20:22.217Z","event":"new-e2b","ok":true,"ready":2916,"sessionOk":true,"firstToken":3760,"brainFirstToken":644}
+{"run":17,"at":"2026-12-09T06:20:26.463Z","event":"new-e2b","ok":true,"ready":2717,"sessionOk":true,"firstToken":3692,"brainFirstToken":711}
+{"run":18,"at":"2026-12-09T06:20:30.848Z","event":"new-e2b","ok":true,"ready":3020,"sessionOk":true,"firstToken":4055,"brainFirstToken":698}
+{"run":19,"at":"2026-12-09T06:20:34.601Z","event":"new-e2b","ok":true,"ready":2713,"sessionOk":true,"firstToken":3485,"brainFirstToken":607}
+{"run":20,"at":"2026-12-09T06:20:38.616Z","event":"new-e2b","ok":true,"ready":2814,"sessionOk":true,"firstToken":3674,"brainFirstToken":654}
+{"run":21,"at":"2026-12-09T06:20:41.512Z","event":"new-e2b","ok":true,"ready":1800,"sessionOk":true,"firstToken":2635,"brainFirstToken":660}
+{"run":22,"at":"2026-12-09T06:20:45.977Z","event":"new-e2b","ok":true,"ready":3141,"sessionOk":true,"firstToken":4006,"brainFirstToken":666}
+{"run":23,"at":"2026-12-09T06:20:50.707Z","event":"new-e2b","ok":true,"ready":3003,"sessionOk":true,"firstToken":4135,"brainFirstToken":962}
+{"run":24,"at":"2026-12-09T06:20:55.108Z","event":"new-e2b","ok":true,"ready":2988,"sessionOk":true,"firstToken":3983,"brainFirstToken":628}
+{"run":25,"at":"2026-12-09T06:20:59.396Z","event":"new-e2b","ok":true,"ready":2806,"sessionOk":true,"firstToken":3709,"brainFirstToken":653}
+{"run":26,"at":"2026-12-09T06:21:03.372Z","event":"new-e2b","ok":true,"ready":2806,"sessionOk":true,"firstToken":3678,"brainFirstToken":663}
+{"run":27,"at":"2026-12-09T06:21:06.849Z","event":"new-e2b","ok":true,"ready":2141,"sessionOk":true,"firstToken":3172,"brainFirstToken":696}
+{"run":28,"at":"2026-12-09T06:21:20.224Z","event":"new-e2b","ok":true,"ready":2954,"sessionOk":true,"firstToken":10883,"brainFirstToken":7754}
+{"run":29,"at":"2026-12-09T06:21:26.033Z","event":"new-e2b","ok":true,"ready":2843,"sessionOk":true,"firstToken":4664,"brainFirstToken":1596}
+{"run":30,"at":"2026-12-09T06:21:30.215Z","event":"new-e2b","ok":true,"ready":3049,"sessionOk":true,"firstToken":3882,"brainFirstToken":644}
+{"run":31,"at":"2026-12-09T06:21:34.240Z","event":"new-e2b","ok":true,"ready":2836,"sessionOk":true,"firstToken":3667,"brainFirstToken":629}
+{"run":32,"at":"2026-12-09T06:21:38.698Z","event":"new-e2b","ok":true,"ready":2988,"sessionOk":true,"firstToken":3844,"brainFirstToken":607}
+{"run":33,"at":"2026-12-09T06:21:42.776Z","event":"new-e2b","ok":true,"ready":2771,"sessionOk":true,"firstToken":3623,"brainFirstToken":655}
+{"run":34,"at":"2026-12-09T06:21:46.000Z","event":"new-e2b","ok":true,"ready":1955,"sessionOk":true,"firstToken":2914,"brainFirstToken":638}
+{"run":35,"at":"2026-12-09T06:21:49.772Z","event":"new-e2b","ok":true,"ready":2712,"sessionOk":true,"firstToken":3492,"brainFirstToken":601}
+{"run":36,"at":"2026-12-09T06:21:53.715Z","event":"new-e2b","ok":true,"ready":2769,"sessionOk":true,"firstToken":3618,"brainFirstToken":639}
+{"run":37,"at":"2026-12-09T06:21:57.849Z","event":"new-e2b","ok":true,"ready":2910,"sessionOk":true,"firstToken":3744,"brainFirstToken":657}
+{"run":38,"at":"2026-12-09T06:22:02.430Z","event":"new-e2b","ok":true,"ready":2846,"sessionOk":true,"firstToken":4035,"brainFirstToken":950}
+{"run":39,"at":"2026-12-09T06:22:06.654Z","event":"new-e2b","ok":true,"ready":2764,"sessionOk":true,"firstToken":3871,"brainFirstToken":738}
+{"run":40,"at":"2026-12-09T06:22:10.833Z","event":"new-e2b","ok":true,"ready":938,"sessionOk":true,"firstToken":3149,"brainFirstToken":2031}
+{"run":41,"at":"2026-12-09T06:22:14.271Z","event":"new-e2b","ok":true,"ready":1943,"sessionOk":true,"firstToken":2984,"brainFirstToken":711}
+{"run":42,"at":"2026-12-09T06:22:18.345Z","event":"new-e2b","ok":true,"ready":2763,"sessionOk":true,"firstToken":3756,"brainFirstToken":615}
+{"run":43,"at":"2026-12-09T06:22:27.892Z","event":"new-e2b","ok":true,"ready":3121,"sessionOk":true,"firstToken":8266,"brainFirstToken":4931}
+{"run":44,"at":"2026-12-09T06:22:31.753Z","event":"new-e2b","ok":true,"ready":739,"sessionOk":true,"firstToken":2954,"brainFirstToken":2091}
+{"run":45,"at":"2026-12-09T06:22:39.367Z","event":"new-e2b","ok":true,"ready":2743,"sessionOk":true,"firstToken":6425,"brainFirstToken":3512}
+{"run":46,"at":"2026-12-09T06:22:44.840Z","event":"new-e2b","ok":true,"ready":3099,"sessionOk":true,"firstToken":4779,"brainFirstToken":1454}
+{"run":47,"at":"2026-12-09T06:22:48.013Z","event":"new-e2b","ok":true,"ready":1197,"sessionOk":true,"firstToken":2331,"brainFirstToken":986}
+{"run":48,"at":"2026-12-09T06:22:53.433Z","event":"new-e2b","ok":true,"ready":2940,"sessionOk":true,"firstToken":4710,"brainFirstToken":1444}
+{"run":49,"at":"2026-12-09T06:22:58.125Z","event":"new-e2b","ok":true,"ready":1876,"sessionOk":true,"firstToken":3868,"brainFirstToken":1815}
+{"run":50,"at":"2026-12-09T06:23:03.500Z","event":"new-e2b","ok":true,"ready":2758,"sessionOk":true,"firstToken":4927,"brainFirstToken":1809}
+{"run":51,"at":"2026-12-09T06:23:07.769Z","event":"new-e2b","ok":true,"ready":2864,"sessionOk":true,"firstToken":3868,"brainFirstToken":788}
+{"run":52,"at":"2026-12-09T06:23:11.974Z","event":"new-e2b","ok":true,"ready":2757,"sessionOk":true,"firstToken":3864,"brainFirstToken":891}
+{"run":53,"at":"2026-12-09T06:23:15.679Z","event":"new-e2b","ok":true,"ready":2080,"sessionOk":true,"firstToken":3311,"brainFirstToken":1056}
+{"run":54,"at":"2026-12-09T06:23:21.691Z","event":"new-e2b","ok":true,"ready":3010,"sessionOk":true,"firstToken":4940,"brainFirstToken":1708}
+{"run":55,"at":"2026-12-09T06:23:25.895Z","event":"new-e2b","ok":true,"ready":3111,"sessionOk":true,"firstToken":3916,"brainFirstToken":627}
+{"run":56,"at":"2026-12-09T06:23:29.797Z","event":"new-e2b","ok":true,"ready":2764,"sessionOk":true,"firstToken":3612,"brainFirstToken":648}
+{"run":57,"at":"2026-12-09T06:23:33.734Z","event":"new-e2b","ok":true,"ready":2792,"sessionOk":true,"firstToken":3642,"brainFirstToken":658}
+{"run":58,"at":"2026-12-09T06:23:37.876Z","event":"new-e2b","ok":true,"ready":3040,"sessionOk":true,"firstToken":3821,"brainFirstToken":607}
+{"run":59,"at":"2026-12-09T06:23:41.806Z","event":"new-e2b","ok":true,"ready":2739,"sessionOk":true,"firstToken":3558,"brainFirstToken":629}
+{"run":60,"at":"2026-12-09T06:23:45.948Z","event":"new-e2b","ok":true,"ready":2941,"sessionOk":true,"firstToken":3832,"brainFirstToken":714}
+{"run":61,"at":"2026-12-09T06:23:49.957Z","event":"new-e2b","ok":true,"ready":2905,"sessionOk":true,"firstToken":3709,"brainFirstToken":606}
+{"run":62,"at":"2026-12-09T06:23:54.334Z","event":"new-e2b","ok":true,"ready":2993,"sessionOk":true,"firstToken":4057,"brainFirstToken":617}
+{"run":63,"at":"2026-12-09T06:23:58.243Z","event":"new-e2b","ok":true,"ready":2766,"sessionOk":true,"firstToken":3574,"brainFirstToken":629}
+{"run":64,"at":"2026-12-09T06:24:02.748Z","event":"new-e2b","ok":true,"ready":3199,"sessionOk":true,"firstToken":4213,"brainFirstToken":815}
+{"run":65,"at":"2026-12-09T06:24:05.967Z","event":"new-e2b","ok":true,"ready":1870,"sessionOk":true,"firstToken":2885,"brainFirstToken":632}
+{"run":66,"at":"2026-12-09T06:24:09.991Z","event":"new-e2b","ok":true,"ready":2911,"sessionOk":true,"firstToken":3722,"brainFirstToken":615}
+{"run":67,"at":"2026-12-09T06:24:14.015Z","event":"new-e2b","ok":true,"ready":2777,"sessionOk":true,"firstToken":3735,"brainFirstToken":717}
+{"run":68,"at":"2026-12-09T06:24:18.725Z","event":"new-e2b","ok":true,"ready":3360,"sessionOk":true,"firstToken":4429,"brainFirstToken":674}
+{"run":69,"at":"2026-12-09T06:24:23.316Z","event":"new-e2b","ok":true,"ready":2868,"sessionOk":true,"firstToken":3852,"brainFirstToken":744}
+{"run":70,"at":"2026-12-09T06:24:27.094Z","event":"new-e2b","ok":true,"ready":2744,"sessionOk":true,"firstToken":3493,"brainFirstToken":586}
+{"run":71,"at":"2026-12-09T06:24:31.149Z","event":"new-e2b","ok":true,"ready":2944,"sessionOk":true,"firstToken":3743,"brainFirstToken":602}
+{"run":72,"at":"2026-12-09T06:24:35.094Z","event":"new-e2b","ok":true,"ready":2765,"sessionOk":true,"firstToken":3641,"brainFirstToken":638}
+{"run":73,"at":"2026-12-09T06:24:39.044Z","event":"new-e2b","ok":true,"ready":2775,"sessionOk":true,"firstToken":3629,"brainFirstToken":681}
+{"run":74,"at":"2026-12-09T06:24:42.067Z","event":"new-e2b","ok":true,"ready":1869,"sessionOk":true,"firstToken":2734,"brainFirstToken":660}
+{"run":75,"at":"2026-12-09T06:24:45.957Z","event":"new-e2b","ok":true,"ready":2712,"sessionOk":true,"firstToken":3613,"brainFirstToken":669}
+{"run":76,"at":"2026-12-09T06:24:49.746Z","event":"new-e2b","ok":true,"ready":2693,"sessionOk":true,"firstToken":3512,"brainFirstToken":646}
+{"run":77,"at":"2026-12-09T06:24:52.749Z","event":"new-e2b","ok":true,"ready":1785,"sessionOk":true,"firstToken":2545,"brainFirstToken":609}
+{"run":78,"at":"2026-12-09T06:24:57.325Z","event":"new-e2b","ok":true,"ready":2916,"sessionOk":true,"firstToken":4100,"brainFirstToken":1004}
+{"run":79,"at":"2026-12-09T06:25:01.456Z","event":"new-e2b","ok":true,"ready":2796,"sessionOk":true,"firstToken":3841,"brainFirstToken":882}
+{"run":80,"at":"2026-12-09T06:25:05.486Z","event":"new-e2b","ok":true,"ready":2961,"sessionOk":true,"firstToken":3721,"brainFirstToken":591}
+{"run":81,"at":"2026-12-09T06:25:08.588Z","event":"new-e2b","ok":true,"ready":1941,"sessionOk":true,"firstToken":2771,"brainFirstToken":638}
+{"run":82,"at":"2026-12-09T06:25:12.481Z","event":"new-e2b","ok":true,"ready":2853,"sessionOk":true,"firstToken":3626,"brainFirstToken":595}
+{"run":83,"at":"2026-12-09T06:25:16.317Z","event":"new-e2b","ok":true,"ready":2806,"sessionOk":true,"firstToken":3567,"brainFirstToken":589}
+{"run":84,"at":"2026-12-09T06:25:20.613Z","event":"new-e2b","ok":true,"ready":2960,"sessionOk":true,"firstToken":3971,"brainFirstToken":725}
+{"run":85,"at":"2026-12-09T06:25:24.563Z","event":"new-e2b","ok":true,"ready":2874,"sessionOk":true,"firstToken":3661,"brainFirstToken":563}
+{"run":86,"at":"2026-12-09T06:25:28.498Z","event":"new-e2b","ok":true,"ready":2687,"sessionOk":true,"firstToken":3633,"brainFirstToken":618}
+{"run":87,"at":"2026-12-09T06:25:32.768Z","event":"new-e2b","ok":true,"ready":3069,"sessionOk":true,"firstToken":3788,"brainFirstToken":550}
+{"run":88,"at":"2026-12-09T06:25:39.515Z","event":"new-e2b","ok":true,"ready":3044,"sessionOk":true,"firstToken":6273,"brainFirstToken":2878}
+{"run":89,"at":"2026-12-09T06:25:45.757Z","event":"new-e2b","ok":true,"ready":2837,"sessionOk":true,"firstToken":5934,"brainFirstToken":2903}
+{"run":90,"at":"2026-12-09T06:25:49.757Z","event":"new-e2b","ok":true,"ready":2763,"sessionOk":true,"firstToken":3657,"brainFirstToken":720}
+{"run":91,"at":"2026-12-09T06:25:53.705Z","event":"new-e2b","ok":true,"ready":2717,"sessionOk":true,"firstToken":3621,"brainFirstToken":639}
+{"run":92,"at":"2026-12-09T06:25:56.857Z","event":"new-e2b","ok":true,"ready":1969,"sessionOk":true,"firstToken":2687,"brainFirstToken":564}
+{"run":93,"at":"2026-12-09T06:26:00.957Z","event":"new-e2b","ok":true,"ready":2706,"sessionOk":true,"firstToken":3615,"brainFirstToken":713}
+{"run":94,"at":"2026-12-09T06:26:05.218Z","event":"new-e2b","ok":true,"ready":3062,"sessionOk":true,"firstToken":3960,"brainFirstToken":535}
+{"run":95,"at":"2026-12-09T06:26:07.686Z","event":"new-e2b","ok":true,"ready":1176,"sessionOk":true,"firstToken":2197,"brainFirstToken":885}
+{"run":96,"at":"2026-12-09T06:26:11.608Z","event":"new-e2b","ok":true,"ready":2760,"sessionOk":true,"firstToken":3602,"brainFirstToken":606}
+{"run":97,"at":"2026-12-09T06:26:13.982Z","event":"new-e2b","ok":true,"ready":1064,"sessionOk":true,"firstToken":2103,"brainFirstToken":853}
+{"run":98,"at":"2026-12-09T06:26:16.776Z","event":"new-e2b","ok":true,"ready":1716,"sessionOk":true,"firstToken":2523,"brainFirstToken":625}
+{"run":99,"at":"2026-12-09T06:26:19.114Z","event":"new-e2b","ok":true,"ready":1147,"sessionOk":true,"firstToken":1932,"brainFirstToken":646}
+{"run":0,"at":"2026-12-09T06:26:24.669Z","event":"paused-e2b","ok":true,"ready":414,"kept":{"file":true,"process":true},"sessionOk":true,"firstToken":1789,"brainFirstToken":613}
+{"run":1,"at":"2026-12-09T06:26:30.029Z","event":"paused-e2b","ok":true,"ready":394,"kept":{"file":true,"process":true},"sessionOk":true,"firstToken":1712,"brainFirstToken":593}
+{"run":2,"at":"2026-12-09T06:26:35.627Z","event":"paused-e2b","ok":true,"ready":334,"kept":{"file":true,"process":true},"sessionOk":true,"firstToken":1519,"brainFirstToken":630}
+{"run":3,"at":"2026-12-09T06:26:41.666Z","event":"paused-e2b","ok":true,"ready":847,"kept":{"file":true,"process":true},"sessionOk":true,"firstToken":2018,"brainFirstToken":604}
+{"run":4,"at":"2026-12-09T06:26:47.243Z","event":"paused-e2b","ok":true,"ready":369,"kept":{"file":true,"process":true},"sessionOk":true,"firstToken":1637,"brainFirstToken":705}
+{"run":5,"at":"2026-12-09T06:26:52.999Z","event":"paused-e2b","ok":true,"ready":418,"kept":{"file":true,"process":true},"sessionOk":true,"firstToken":1784,"brainFirstToken":796}
+{"run":6,"at":"2026-12-09T06:26:57.293Z","event":"paused-e2b","ok":true,"ready":344,"kept":{"file":true,"process":true},"sessionOk":true,"firstToken":1286,"brainFirstToken":585}
+{"run":7,"at":"2026-12-09T06:27:02.846Z","event":"paused-e2b","ok":true,"ready":421,"kept":{"file":true,"process":true},"sessionOk":true,"firstToken":1660,"brainFirstToken":676}
+{"run":8,"at":"2026-12-09T06:27:08.322Z","event":"paused-e2b","ok":true,"ready":543,"kept":{"file":true,"process":true},"sessionOk":true,"firstToken":1871,"brainFirstToken":603}
+{"run":9,"at":"2026-12-09T06:27:11.932Z","event":"paused-e2b","ok":true,"ready":506,"kept":{"file":true,"process":true},"sessionOk":true,"firstToken":1937,"brainFirstToken":922}
+{"run":10,"at":"2026-12-09T06:27:16.653Z","event":"paused-e2b","ok":true,"ready":347,"kept":{"file":true,"process":true},"sessionOk":false,"failure":"ClientError: Transport: ECONNRESET: The socket connection was closed unexpectedly. For more information, pass `verbose: true` in the second argument to fetch()"}
+{"run":11,"at":"2026-12-09T06:27:19.415Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":12,"at":"2026-12-09T06:27:21.843Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":13,"at":"2026-12-09T06:27:26.582Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":14,"at":"2026-12-09T06:27:31.422Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":15,"at":"2026-12-09T06:27:34.900Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":16,"at":"2026-12-09T06:27:38.777Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":17,"at":"2026-12-09T06:27:43.388Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":18,"at":"2026-12-09T06:27:47.851Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":19,"at":"2026-12-09T06:27:52.227Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":20,"at":"2026-12-09T06:27:56.596Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":21,"at":"2026-12-09T06:27:59.393Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":22,"at":"2026-12-09T06:28:02.757Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":23,"at":"2026-12-09T06:28:07.159Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":24,"at":"2026-12-09T06:28:12.245Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":25,"at":"2026-12-09T06:28:15.731Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":26,"at":"2026-12-09T06:28:20.108Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":27,"at":"2026-12-09T06:28:25.210Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":28,"at":"2026-12-09T06:28:29.875Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":29,"at":"2026-12-09T06:28:32.651Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":30,"at":"2026-12-09T06:28:37.017Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":31,"at":"2026-12-09T06:28:41.749Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":32,"at":"2026-12-09T06:28:46.209Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":33,"at":"2026-12-09T06:28:48.976Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":34,"at":"2026-12-09T06:28:52.636Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":35,"at":"2026-12-09T06:28:57.225Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":36,"at":"2026-12-09T06:29:01.510Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":37,"at":"2026-12-09T06:29:06.023Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":38,"at":"2026-12-09T06:29:09.485Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":39,"at":"2026-12-09T06:29:13.786Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":40,"at":"2026-12-09T06:29:18.439Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":41,"at":"2026-12-09T06:29:21.407Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":42,"at":"2026-12-09T06:29:26.022Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":43,"at":"2026-12-09T06:29:30.960Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":44,"at":"2026-12-09T06:29:33.665Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":45,"at":"2026-12-09T06:29:37.980Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":46,"at":"2026-12-09T06:29:42.524Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":47,"at":"2026-12-09T06:29:47.330Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":48,"at":"2026-12-09T06:29:52.201Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":49,"at":"2026-12-09T06:29:55.373Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":50,"at":"2026-12-09T06:30:00.029Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":51,"at":"2026-12-09T06:30:04.276Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":52,"at":"2026-12-09T06:30:09.200Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":53,"at":"2026-12-09T06:30:11.983Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":54,"at":"2026-12-09T06:30:15.994Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":55,"at":"2026-12-09T06:30:19.485Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":56,"at":"2026-12-09T06:30:24.119Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":57,"at":"2026-12-09T06:30:28.586Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":58,"at":"2026-12-09T06:30:33.373Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":59,"at":"2026-12-09T06:30:36.959Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":60,"at":"2026-12-09T06:30:41.932Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":61,"at":"2026-12-09T06:30:46.691Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":62,"at":"2026-12-09T06:30:51.231Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":63,"at":"2026-12-09T06:30:56.128Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":64,"at":"2026-12-09T06:30:58.980Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":65,"at":"2026-12-09T06:31:03.311Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":66,"at":"2026-12-09T06:31:08.177Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":67,"at":"2026-12-09T06:31:12.550Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":68,"at":"2026-12-09T06:31:17.444Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":69,"at":"2026-12-09T06:31:22.716Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":70,"at":"2026-12-09T06:31:25.854Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":71,"at":"2026-12-09T06:31:30.291Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":72,"at":"2026-12-09T06:31:32.422Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":73,"at":"2026-12-09T06:31:37.266Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":74,"at":"2026-12-09T06:31:40.510Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":75,"at":"2026-12-09T06:31:45.126Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":76,"at":"2026-12-09T06:31:47.820Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":77,"at":"2026-12-09T06:31:52.048Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":78,"at":"2026-12-09T06:31:54.431Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":79,"at":"2026-12-09T06:31:59.072Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":80,"at":"2026-12-09T06:32:03.555Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":81,"at":"2026-12-09T06:32:08.296Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":82,"at":"2026-12-09T06:32:13.493Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":83,"at":"2026-12-09T06:32:17.812Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":84,"at":"2026-12-09T06:32:22.152Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":85,"at":"2026-12-09T06:32:26.784Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":86,"at":"2026-12-09T06:32:31.148Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":87,"at":"2026-12-09T06:32:33.430Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":88,"at":"2026-12-09T06:32:38.158Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":89,"at":"2026-12-09T06:32:42.792Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":90,"at":"2026-12-09T06:32:45.780Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":91,"at":"2026-12-09T06:32:49.997Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":92,"at":"2026-12-09T06:32:54.426Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":93,"at":"2026-12-09T06:32:57.651Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":94,"at":"2026-12-09T06:33:01.962Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":95,"at":"2026-12-09T06:33:07.679Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":96,"at":"2026-12-09T06:33:12.147Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":97,"at":"2026-12-09T06:33:17.263Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":98,"at":"2026-12-09T06:33:20.923Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":99,"at":"2026-12-09T06:33:25.187Z","event":"paused-e2b","ok":false,"failure":"TypeError: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"}
+{"run":"C","at":"2026-12-09T06:33:25.293Z","event":"do","skipped":"the Worker is not deployed (needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID)"}

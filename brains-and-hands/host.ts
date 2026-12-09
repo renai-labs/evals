@@ -9,6 +9,11 @@
 //          ── POST /bh/ping {url} ─────────────────────────────▶ the brain's own round trip to a hand or the model
 //          ── POST /bh/rebind {workspaceID, binding} ──────────▶ points a session's workspace at a replaced hand (F1)
 //          ── GET  /bh/where ──────────────────────────────────▶ host name and process, for the smoke test
+//          ── GET  /bh/events?session=… ───────────────────────▶ the rerun: the session's step, tool and turn events
+//                                                                 with their `created` times, from the bus
+//          ── GET  /bh/calls?tag=… | since=… ──────────────────▶ the rerun: the driver's hand calls (driver.ts)
+//          ── GET  /bh/lag?since=… ────────────────────────────▶ the rerun: this process's event-loop lag
+//          ── POST /bh/prepare {directory} ────────────────────▶ the rerun: copies the fixture (BH_FIXTURE) here
 //
 // opencode's `serve` takes no workspace driver, so this host builds the routes itself with `ServerFetch.makeWithContext`
 // from @opencode/server, which is not a documented API.
@@ -25,9 +30,21 @@ import { SessionRestart } from "@opencode/core/session/execution/restart"
 import { Workspace } from "@opencode/core/workspace"
 import { WorkspaceDriver } from "@opencode/core/workspace/driver"
 import { ServerFetch } from "@opencode/server/fetch"
-import { Cause, Context, Effect, Exit, Scope } from "effect"
+import { Cause, Context, Effect, Exit, Scope, Stream } from "effect"
+import { cp, rm } from "node:fs/promises"
 import os from "node:os"
-import { createSession, handProvider, handWorkspaceDriver, type CreateSession, type Hand, type Replay } from "./driver.js"
+import { calls, createSession, handProvider, handWorkspaceDriver, type CreateSession, type Hand, type Replay } from "./driver.js"
+import { checkFixture } from "./hand.js"
+import { after, lagSampler, sinceOf } from "./stats.js"
+
+/** A session event the rerun times: its type, `created` on this brain's clock, the tool call ID, and a failure's message. */
+export type SessionEvent = { type: string; created: number; id?: string; tool?: string; error?: string }
+
+/**
+ * The event types the rerun keeps: steps, tool calls (input.started carries the tool's name), model retries (a 429
+ * makes the batch void) and the turn's end. Text deltas are left out.
+ */
+const timedEvent = /^session\.(step\.(started|first-token|ended|failed)|tool\.(input\.started|called|success|failed)|retry\.scheduled|execution\.)/
 
 export type { Replay }
 import { notePrompt, pingResponse, timedFetch, timingsResponse } from "./timing.js"
@@ -95,6 +112,21 @@ export const startHost = async (input: { port: number; password: string; config:
     })
   const authorization = `Basic ${btoa(`opencode:${input.password}`)}`
 
+  const lag = lagSampler()
+  const sessionEvents = new Map<string, SessionEvent[]>()
+  Effect.runFork(
+    Stream.runForEach(bus.subscribe(), (event) =>
+      Effect.sync(() => {
+        if (!timedEvent.test(event.type)) return
+        const data = event.data as { sessionID?: string; id?: string; name?: string; tool?: string; error?: { message?: string } }
+        if (!data.sessionID) return
+        const list = sessionEvents.get(data.sessionID) ?? []
+        if (!list.length) sessionEvents.set(data.sessionID, list)
+        list.push({ type: event.type, created: (event as { created: number }).created, ...(data.id && { id: data.id }), ...((data.tool ?? data.name) && { tool: data.tool ?? data.name }), ...(data.error && { error: (data.error.message ?? JSON.stringify(data.error)).slice(0, 300) }) })
+      }),
+    ).pipe(Scope.provide(scope)),
+  )
+
   const server = Bun.serve({
     port: input.port,
     hostname: process.env.BRAIN_HOST ?? "127.0.0.1",
@@ -107,6 +139,20 @@ export const startHost = async (input: { port: number; password: string; config:
       if (url.pathname === "/bh/timings") return timingsResponse(url)
       if (url.pathname === "/bh/ping" && request.method === "POST") return pingResponse(request)
       if (url.pathname === "/bh/where") return Response.json({ host: os.hostname(), pid: process.pid, uptimeS: Math.round(process.uptime()) })
+      if (url.pathname === "/bh/events") return Response.json(sessionEvents.get(url.searchParams.get("session") ?? "") ?? [])
+      if (url.pathname === "/bh/calls") {
+        const tag = url.searchParams.get("tag")
+        return Response.json(tag ? calls.items.filter((call) => call.tag === tag) : calls.items.filter((call) => call.start >= sinceOf(url)))
+      }
+      if (url.pathname === "/bh/lag") return Response.json(after(lag.items, sinceOf(url)))
+      if (url.pathname === "/bh/prepare" && request.method === "POST") {
+        const { directory } = (await request.json()) as { directory: string }
+        if (!process.env.BH_FIXTURE) return new Response("BH_FIXTURE is not set", { status: 500 })
+        await rm(directory, { recursive: true, force: true })
+        await cp(process.env.BH_FIXTURE, directory, { recursive: true })
+        return new Response(null, { status: 204 })
+      }
+      if (url.pathname === "/bh/check" && request.method === "POST") return Response.json(await checkFixture(((await request.json()) as { directory: string }).directory))
       if (url.pathname === "/bh/rebind" && request.method === "POST") {
         const body = (await request.json()) as { workspaceID: string; binding: Hand }
         await Effect.runPromise(workspaces.attach({ id: body.workspaceID as never, provider: handProvider, binding: body.binding }))

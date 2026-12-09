@@ -9,7 +9,14 @@
 //
 // In a Durable Object, Date.now() only advances across I/O, so A and C there read close to 0 (known limit).
 
-export type Timing = { promptIn?: number; modelOut?: number; firstChunkIn?: number; modelStatus?: number }
+/**
+ * The turn's first model call (modelOut, firstChunkIn, modelStatus), and every model call of the session in `calls`:
+ * later requests carry the nonce too, because the first user message stays in the history.
+ */
+export type Timing = { promptIn?: number; modelOut?: number; firstChunkIn?: number; modelStatus?: number; calls?: ModelCallTiming[] }
+
+/** One model request on the brain's clock: sent, first body chunk in, body ended. */
+export type ModelCallTiming = { out: number; firstChunk?: number; end?: number; status?: number }
 
 const byNonce = new Map<string, Timing>()
 const promptIn = new Map<string, number>()
@@ -33,18 +40,29 @@ const nonceOf = (body: unknown) => {
 export const timedFetch: typeof fetch = Object.assign(
   async (input: RequestInfo | URL, init?: RequestInit) => {
     const nonce = nonceOf(init?.body)
-    if (!nonce || byNonce.get(nonce)?.modelOut) return fetch(input, init)
-    const timing: Timing = { modelOut: Date.now() }
-    remember(byNonce, nonce, timing)
+    if (!nonce) return fetch(input, init)
+    const existing = byNonce.get(nonce)
+    const first = !existing?.modelOut
+    const call: ModelCallTiming = { out: Date.now() }
+    const timing: Timing = existing ?? {}
+    if (first) timing.modelOut = call.out
+    ;(timing.calls ??= []).push(call)
+    if (!existing) remember(byNonce, nonce, timing)
     const response = await fetch(input, init)
-    timing.modelStatus = response.status
-    if (!response.body) return response
+    call.status = response.status
+    if (first) timing.modelStatus = response.status
+    if (!response.body) return ((call.end = Date.now()), response)
     let seen = false
     const tap = new TransformStream<Uint8Array, Uint8Array>({
       transform: (chunk, controller) => {
-        if (!seen) (seen = true), (timing.firstChunkIn = Date.now())
+        if (!seen) {
+          seen = true
+          call.firstChunk = Date.now()
+          if (first) timing.firstChunkIn = call.firstChunk
+        }
         controller.enqueue(chunk)
       },
+      flush: () => void (call.end = Date.now()),
     })
     return new Response(response.body.pipeThrough(tap), { status: response.status, statusText: response.statusText, headers: response.headers })
   },

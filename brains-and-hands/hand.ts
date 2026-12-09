@@ -11,6 +11,10 @@
 //   POST /process/<id>/kill  { signal }
 //   GET  /bh/noop            204, for the brain → hand round trip
 //   POST /bh/switch          { downMs }: the F5 link cut, done by the hand itself
+//   GET  /bh/requests?since= the rerun's per-request log: arrival, start of work, end, the driver's x-bh-tag, and
+//                            the client's source port (a new port is a new connection)
+//   GET  /bh/lag?since=      this process's event-loop lag every 250 ms
+//   POST /bh/prepare         { directory }: copies the rerun's fixture repository (BH_FIXTURE) into `directory`
 //
 // A process lives as long as its stream: when the brain's connection drops, the process is killed. With
 // HAND_KEEP_ORPHANS_MS set (the F5 fix), it outlives its stream that long, and the brain can re-attach.
@@ -19,8 +23,12 @@
 // HTTPS). Prints {"url": ...} when ready.
 
 import { createHmac, timingSafeEqual } from "node:crypto"
-import { appendFile, lstat, mkdir, readdir, rename, rm, stat } from "node:fs/promises"
+import { appendFile, cp, lstat, mkdir, readdir, rename, rm, stat } from "node:fs/promises"
 import path from "node:path"
+import { after, lagSampler, ring, sinceOf } from "./stats.js"
+
+/** One request as the hand saw it. Epoch ms; `start` is when its work began (body read), `end` when it answered. */
+export type HandRequest = { at: number; start?: number; end?: number; tag?: string; path: string; port?: number; status?: number }
 
 /** A token for HAND_KEY that expires at `exp` (epoch seconds): `<exp>.<hex hmac of exp>`. */
 export const handToken = (key: string, exp: number) => `${exp}.${createHmac("sha256", key).update(String(exp)).digest("hex")}`
@@ -201,72 +209,125 @@ const follow = (proc: Proc, after: number, signal: AbortSignal) => {
   })
 }
 
+/** Whether the fixture's tests pass in `directory` now: the rerun's check that a session fixed the code. */
+export const checkFixture = async (directory: string) => {
+  const child = Bun.spawn(["bun", "test"], { cwd: directory, env: commandEnv, stdout: "pipe", stderr: "pipe" })
+  const [stdout, stderr] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()])
+  const code = await child.exited
+  return { code, summary: `${stdout}${stderr}`.match(/\d+ pass[\s\S]*?\d+ fail/)?.[0].replace(/\s+/g, " ") ?? "" }
+}
+
+/** Calls `done` once, when a streamed body ends or its reader cancels. */
+const onEnd = (body: ReadableStream<Uint8Array>, done: () => void) => {
+  const reader = body.getReader()
+  return new ReadableStream<Uint8Array>({
+    pull: async (controller) => {
+      const chunk = await reader.read()
+      if (chunk.done) {
+        done()
+        controller.close()
+      } else controller.enqueue(chunk.value)
+    },
+    cancel: async (reason) => {
+      done()
+      await reader.cancel(reason)
+    },
+  })
+}
+
 export const startHand = (input: { key: string; port?: number; tls?: { cert: string; key: string } }) => {
+  const requests = ring<HandRequest>(200_000)
+  const lag = lagSampler()
   const serve = (port: number) => Bun.serve({
     port,
     hostname: process.env.HAND_HOST ?? "127.0.0.1",
     idleTimeout: 0,
     ...(input.tls && { tls: input.tls }),
-    fetch: async (request) => {
-      if (!verify(input.key, request.headers.get("authorization"))) return new Response("token refused", { status: 401 })
-      const url = new URL(request.url)
-      // The brain's round trip to the hand, for the RTTs each cell records at start.
-      if (url.pathname === "/bh/noop") return new Response(null, { status: 204 })
-      // F5 on links without Toxiproxy: the hand closes every connection, open streams included, and listens again
-      // after `downMs`. A proxy in front (Caddy, E2B) answers 502 meanwhile, as it does for a hand that is gone.
-      if (url.pathname === "/bh/switch" && request.method === "POST") {
-        const { downMs } = (await request.json()) as { downMs: number }
-        const port = server.port!
-        setTimeout(() => {
-          server.stop(true)
-          setTimeout(() => (server = serve(port)), downMs)
-        }, 50)
-        return new Response(null, { status: 204 })
-      }
-      // HAND_LOG names a file that gets one line for each call, to check which calls reached the hand.
-      const [, area, name, action] = url.pathname.split("/")
-      if (process.env.HAND_LOG) {
-        const detail = area === "files" || (area === "process" && !name) ? JSON.stringify(await request.clone().json()).slice(0, 160) : ""
-        await appendFile(process.env.HAND_LOG, `${Date.now()} ${url.pathname} ${detail}\n`)
-      }
-      if (area === "files" && name && files[name]) {
-        try {
-          return Response.json({ ok: true, result: (await files[name](await request.json())) ?? null })
-        } catch (error) {
-          const failure = fileError(error)
-          return Response.json({ ok: false, kind: failure.kind, message: failure.message, ...(failure.actual && { actual: failure.actual }) })
-        }
-      }
-      if (area === "process" && !name && request.method === "POST") {
-        try {
-          const { proc } = startProcess((await request.json()) as SpawnInput)
-          return new Response(follow(proc, -1, request.signal), { headers: { "content-type": "application/x-ndjson" } })
-        } catch (error) {
-          // Bun.spawn throws when the command does not exist.
-          return new Response(`${JSON.stringify({ type: "error", message: String(error) })}\n`, { headers: { "content-type": "application/x-ndjson" } })
-        }
-      }
-      const proc = name ? running.get(name) : undefined
-      const child = proc?.child
-      if (area === "process" && action === "output") {
-        if (!proc) return new Response("no such process", { status: 404 })
-        return new Response(follow(proc, Number(url.searchParams.get("after") ?? -1), request.signal), { headers: { "content-type": "application/x-ndjson" } })
-      }
-      if (area === "process" && action === "stdin") {
-        if (!child || typeof child.stdin !== "object") return new Response("no such process", { status: 404 })
-        child.stdin.write(new Uint8Array(await request.arrayBuffer()))
-        await child.stdin.flush()
-        if (request.headers.get("x-end") === "1") await child.stdin.end()
-        return new Response(null, { status: 204 })
-      }
-      if (area === "process" && action === "kill") {
-        if (!child) return new Response("no such process", { status: 404 })
-        child.kill(((await request.json()) as { signal?: NodeJS.Signals }).signal ?? "SIGTERM")
-        return new Response(null, { status: 204 })
-      }
-      return new Response("not found", { status: 404 })
+    fetch: async (request, server) => {
+      const record: HandRequest = { at: Date.now(), path: new URL(request.url).pathname, port: server.requestIP(request)?.port, ...(request.headers.get("x-bh-tag") && { tag: request.headers.get("x-bh-tag")! }) }
+      const response = await handle(request, record)
+      record.status = response.status
+      if (record.path.startsWith("/bh/")) return response
+      requests.push(record)
+      if (!response.body || record.path !== "/process") return ((record.end = Date.now()), response)
+      // A process call answers at once and streams until the process exits: its end is the stream's end.
+      return new Response(onEnd(response.body, () => (record.end ??= Date.now())), { status: response.status, headers: response.headers })
     },
   })
+  const handle = async (request: Request, record: HandRequest): Promise<Response> => {
+    if (!verify(input.key, request.headers.get("authorization"))) return new Response("token refused", { status: 401 })
+    const url = new URL(request.url)
+    if (url.pathname === "/bh/requests") return Response.json(after(requests.items, sinceOf(url)))
+    if (url.pathname === "/bh/lag") return Response.json(after(lag.items, sinceOf(url)))
+    if (url.pathname === "/bh/prepare" && request.method === "POST") {
+      const { directory } = (await request.json()) as { directory: string }
+      const fixture = process.env.BH_FIXTURE
+      if (!fixture) return new Response("BH_FIXTURE is not set", { status: 500 })
+      await rm(directory, { recursive: true, force: true })
+      await cp(fixture, directory, { recursive: true })
+      return new Response(null, { status: 204 })
+    }
+    if (url.pathname === "/bh/check" && request.method === "POST") return Response.json(await checkFixture(((await request.json()) as { directory: string }).directory))
+    // The brain's round trip to the hand, for the RTTs each cell records at start.
+    if (url.pathname === "/bh/noop") return new Response(null, { status: 204 })
+    // F5 on links without Toxiproxy: the hand closes every connection, open streams included, and listens again
+    // after `downMs`. A proxy in front (Caddy, E2B) answers 502 meanwhile, as it does for a hand that is gone.
+    if (url.pathname === "/bh/switch" && request.method === "POST") {
+      const { downMs } = (await request.json()) as { downMs: number }
+      const port = server.port!
+      setTimeout(() => {
+        server.stop(true)
+        setTimeout(() => (server = serve(port)), downMs)
+      }, 50)
+      return new Response(null, { status: 204 })
+    }
+    // HAND_LOG names a file that gets one line for each call, to check which calls reached the hand.
+    const [, area, name, action] = url.pathname.split("/")
+    if (process.env.HAND_LOG) {
+      const detail = area === "files" || (area === "process" && !name) ? JSON.stringify(await request.clone().json()).slice(0, 160) : ""
+      await appendFile(process.env.HAND_LOG, `${Date.now()} ${url.pathname} ${detail}\n`)
+    }
+    if (area === "files" && name && files[name]) {
+      try {
+        const body = await request.json()
+        record.start = Date.now()
+        return Response.json({ ok: true, result: (await files[name](body)) ?? null })
+      } catch (error) {
+        const failure = fileError(error)
+        return Response.json({ ok: false, kind: failure.kind, message: failure.message, ...(failure.actual && { actual: failure.actual }) })
+      }
+    }
+    if (area === "process" && !name && request.method === "POST") {
+      try {
+        const body = (await request.json()) as SpawnInput
+        record.start = Date.now()
+        const { proc } = startProcess(body)
+        return new Response(follow(proc, -1, request.signal), { headers: { "content-type": "application/x-ndjson" } })
+      } catch (error) {
+        // Bun.spawn throws when the command does not exist.
+        return new Response(`${JSON.stringify({ type: "error", message: String(error) })}\n`, { headers: { "content-type": "application/x-ndjson" } })
+      }
+    }
+    const proc = name ? running.get(name) : undefined
+    const child = proc?.child
+    if (area === "process" && action === "output") {
+      if (!proc) return new Response("no such process", { status: 404 })
+      return new Response(follow(proc, Number(url.searchParams.get("after") ?? -1), request.signal), { headers: { "content-type": "application/x-ndjson" } })
+    }
+    if (area === "process" && action === "stdin") {
+      if (!child || typeof child.stdin !== "object") return new Response("no such process", { status: 404 })
+      child.stdin.write(new Uint8Array(await request.arrayBuffer()))
+      await child.stdin.flush()
+      if (request.headers.get("x-end") === "1") await child.stdin.end()
+      return new Response(null, { status: 204 })
+    }
+    if (area === "process" && action === "kill") {
+      if (!child) return new Response("no such process", { status: 404 })
+      child.kill(((await request.json()) as { signal?: NodeJS.Signals }).signal ?? "SIGTERM")
+      return new Response(null, { status: 204 })
+    }
+    return new Response("not found", { status: 404 })
+  }
   let server = serve(input.port ?? 0)
   return { url: `${input.tls ? "https" : "http"}://${server.hostname}:${server.port}`, stop: () => server.stop(true) }
 }

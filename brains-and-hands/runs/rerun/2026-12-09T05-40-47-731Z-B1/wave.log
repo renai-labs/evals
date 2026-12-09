@@ -1,0 +1,14 @@
+2026-12-09T05:41:22.510Z wave 2026-12-09T05-40-47-731Z-B1: B1; cap 18 vCPU us-east-1, 6 ap-south-1
+2026-12-09T05:41:22.510Z start B1 (us-east-1 3/18 vCPU, ap-south-1 0/6)
+2026-12-09T05:41:54.302Z [B1] 2026-12-09T05:41:54.302Z B1: machines ready: b1-brain (fargate us-east-1 1 vCPU 2048 MiB)
+2026-12-09T05:42:04.354Z [B1] 2026-12-09T05:42:04.353Z B1: n1-b0 {"sessions":1,"addedP95":1930,"toolP95":93,"taskMedian":10004,"failures":0} cpu 25%
+2026-12-09T05:42:10.656Z [B1] 2026-12-09T05:42:10.656Z B1: n1-b1 {"sessions":1,"addedP95":319,"toolP95":25,"taskMedian":6279,"failures":0} cpu 11%
+2026-12-09T05:42:18.176Z [B1] 2026-12-09T05:42:18.176Z B1: n1-b2 {"sessions":1,"addedP95":274,"toolP95":21,"taskMedian":7502,"failures":0} cpu 10%
+2026-12-09T05:42:25.640Z [B1] 2026-12-09T05:42:25.640Z B1: n1-b3 {"sessions":1,"addedP95":260,"toolP95":21,"taskMedian":7440,"failures":0} cpu 9%
+2026-12-09T05:42:32.544Z [B1] 2026-12-09T05:42:32.544Z B1: n1-b4 {"sessions":1,"addedP95":256,"toolP95":29,"taskMedian":6888,"failures":0} cpu 10%
+2026-12-09T05:42:40.500Z [B1] 2026-12-09T05:42:40.500Z B1: n4-b5 {"sessions":4,"addedP95":1164,"toolP95":57,"taskMedian":7296,"failures":0} cpu 30%
+2026-12-09T05:42:49.338Z [B1] 2026-12-09T05:42:49.338Z B1: n4-b6 {"sessions":4,"addedP95":882,"toolP95":38,"taskMedian":8205,"failures":0} cpu 25%
+2026-12-09T05:42:49.338Z [B1] 2026-12-09T05:42:49.338Z B1: step 4 passes
+2026-12-09T05:42:49.338Z [B1] 2026-12-09T05:42:49.338Z B1: capacity 4 (≥ 4)
+2026-12-09T05:42:49.945Z [B1] exit 0
+2026-12-09T05:42:49.945Z wave done
